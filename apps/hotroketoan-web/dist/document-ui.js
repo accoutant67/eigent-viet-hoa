@@ -3,8 +3,8 @@
 const f=x=>document.getElementById('dc-'+x),e=(tag,t)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;return el;};
 const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','notice','enclosures','signRole'];
 const values=()=>Object.fromEntries(ids.map(k=>[k,f(k).value]));
-let latest=null, gen=0;
-const clear=()=>{latest=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
+let latest=null, latestPlan=null, gen=0;
+const clear=()=>{latest=null;latestPlan=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
 const busy=on=>{f('spinner').hidden=!on;f('run').disabled=on;f('run-label').textContent=on?'Đang kiểm tra nguồn và tạo…':'Tạo văn bản';f('result').setAttribute('aria-busy',String(on));};
 for(const id of ids) f(id).addEventListener('input',()=>{gen++;clear();busy(false);});
 function view(result){
@@ -23,8 +23,20 @@ f('form').addEventListener('invalid',event=>{
 f('form').addEventListener('submit',async event=>{
  event.preventDefault();if(f('run').disabled)return;
  const my=++gen;clear();const data=values();
- const route=DocumentDraft.routing(data);
- if(route==='invoice'){
+ const assessment=DossierPlan.assess(DocumentDraft,data);
+ if(assessment.kind==='checklist'){
+  latestPlan=assessment;
+  f('status').textContent='Đã lập bảng rà soát. Chưa tạo bộ hồ sơ để nộp.';
+  f('result').append(e('h2',assessment.title));
+  if(assessment.form)f('result').append(e('p','Mẫu cần đối chiếu: '+assessment.form));
+  else f('result').append(e('p','Chưa chốt biểu mẫu nộp.'));
+  const list=e('ol');for(const item of assessment.checklist)list.append(e('li',item));
+  f('result').append(list);
+  const sources=e('details');sources.append(e('summary','Nguồn chính thức'));
+  const sl=e('ul');for(const entry of assessment.sources){const li=e('li'),a=e('a',entry.label);a.href=entry.url;a.target='_blank';a.rel='noopener noreferrer';li.append(a);sl.append(li);}sources.append(sl);f('result').append(sources);
+  f('export').textContent='Tải bảng rà soát Word';f('export').hidden=false;return;
+ }
+ if(assessment.kind==='invoice'){
   busy(true);f('run-label').textContent='Đang đối chiếu mã mẫu…';
   f('status').textContent='Đang kiểm tra nguồn chính thức về hóa đơn. Chưa tạo văn bản.';
   try{
@@ -37,8 +49,8 @@ f('form').addEventListener('submit',async event=>{
   finally{if(my===gen)busy(false);}
   return;
  }
- let draft;
- try{draft=DocumentDraft.makeRequest(data);}catch(err){f('status').textContent=err.message;return;}
+ if(assessment.kind==='blocked'){f('status').textContent=assessment.issue;return;}
+ const draft=assessment.draft;
  busy(true);f('status').textContent='Đang đối chiếu bản mẫu tham khảo từ Cổng Chính phủ.';
  try{
   await DocumentDraft.verifySource();if(my!==gen)return;
@@ -48,7 +60,12 @@ f('form').addEventListener('submit',async event=>{
  }catch(err){if(my===gen)f('status').textContent='Không đối chiếu được bản mẫu chính thức. Thử lại sau. Web chưa tạo tệp.';}
  finally{if(my===gen)busy(false);}
 });
+function downloadWord(bytes,name){
+ const a=e('a'),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+ a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
 f('export').onclick=()=>{
+ if(latestPlan){downloadWord(DocumentDraft.checklistWord(latestPlan,VatDraft.zip),'BANG_RA_SOAT_NOI_BO.docx');return;}
  if(!latest)return;
  if(f('format').value==='pdf'){
   const x=latest, head=e('div'),left=e('div'),right=e('div'),sign=e('div');
@@ -64,7 +81,6 @@ f('export').onclick=()=>{
   f('status').textContent='Trong hộp in, chọn Lưu thành PDF nếu thiết bị hỗ trợ.';
   window.print();return;
  }
- const a=e('a'),blob=new Blob([DocumentDraft.make(latest,VatDraft.zip)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
- a.href=URL.createObjectURL(blob);a.download='CONG_VAN_DU_THAO.docx';document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ downloadWord(DocumentDraft.make(latest,VatDraft.zip),'CONG_VAN_DU_THAO.docx');
 };
 })();

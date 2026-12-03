@@ -164,11 +164,25 @@ const DocumentDraft=(()=>{
   const signing=block(line('Nơi nhận:',{bold:true,italic:true,size:23})+line('- Như trên;',{size:23})+line('- Lưu: [Cần xác định].',{size:23}),
     line(x.signRole.toLocaleUpperCase('vi'),{...center,bold:true})+line(' ',{...center,after:260})+line(' ',{...center,after:160})+line(x.representative,{...center,bold:true}),4550,4800);
   // A4; 30 mm left, 15 mm right, 20 mm top/bottom. No signature or stamp.
-  const doc=xml+'<w:document xmlns:w="'+word+'"><w:body>'+header+body+signing+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  return packageWord(header+body+signing,zip);
+ }
+ function packageWord(body,zip){
+  const doc=xml+'<w:document xmlns:w="'+word+'"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
   const content={'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
   return zip(content);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make};
+ function checklistWord(x,zip){
+  if(x?.kind!=='checklist'||!Array.isArray(x.checklist)||!x.sources?.length)throw Error('Chưa có bảng rà soát.');
+  const body=line('BẢNG RÀ SOÁT HỒ SƠ',{align:'center',bold:true,size:31,before:90,after:160})
+   +line('NỘI BỘ · KHÔNG DÙNG NỘP THAY HỒ SƠ',{align:'center',bold:true,size:21,after:240})
+   +line(x.title,{bold:true,after:160})
+   +(x.form?line('Mẫu cần đối chiếu: '+x.form,{after:170}):line('Chưa chốt biểu mẫu nộp.',{after:170}))
+   +x.checklist.map((s,i)=>line((i+1)+'. '+s)).join('')
+   +line('Nguồn đối chiếu',{bold:true,before:180})
+   +x.sources.map(({label,url})=>line(label+': '+url,{size:22})).join('');
+  return packageWord(body,zip);
+ }
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

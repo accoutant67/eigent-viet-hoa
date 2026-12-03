@@ -50,3 +50,11 @@
 
 - Nút tạo giữ trạng thái đang xử lý khi tải và đối chiếu bản chính thức của Thông tư 91/2026/TT-BTC, không gửi mã hay dữ liệu hồ sơ đến nguồn đó.
 - Mã mẫu chưa xác minh được hiển thị rõ. Hồ sơ khai bổ sung và xử lý hóa đơn không được đánh đồng. Không tạo Word chung thay thế mẫu chuyên ngành.
+
+## 100 ca đầu ra hồ sơ
+
+- Dữ liệu giả lập: 100 ca, 10 nhóm. Chạy bằng `node --test tests/*.cjs`. Chạy với biến `DOSSIER_QA_OUT` để giữ ma trận và tệp DOCX giả lập, ngoài thư mục công khai.
+- Kết quả: 10 công văn Word dự thảo, 60 bảng rà soát chuyên ngành nội bộ, 10 ca đối chiếu hóa đơn chưa xuất và 20 ca chặn vì thiếu dữ liệu/ngoài phạm vi. Không có bộ hồ sơ pháp định nào đã được nghiệm thu để nộp.
+- Sửa 6 ca bản cũ xuất nhầm công văn, thêm nhánh nhận diện thành lập/thay đổi hộ/công ty và không bắt nhập MST đã có cho hồ sơ mới. Có rà soát đăng ký/kê khai thuế và một số thủ tục BHXH.
+- Đọc lại cấu trúc gói và XML của 70 file. Mẫu đăng ký tham chiếu Văn bản hợp nhất 28/2026/VBHN-TT-BTC, đối chiếu Nghị định 168/2025 và văn bản sửa đổi 296/2026.
+- Cách tái tạo trang báo cáo: chạy suite với `DOSSIER_QA_OUT`, lấy `dist/document-core.js` của bản trước thay đổi từ Git ra tệp riêng, rồi dùng `node scripts/dossier-report.cjs <matrix.json> <baseline.cjs> dist/kiem-thu-ho-so.html`.
