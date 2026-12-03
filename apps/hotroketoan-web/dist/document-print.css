@@ -1,0 +1,13 @@
+#dc-print{display:none}.vat-fields textarea{display:block;width:100%;max-width:100%;margin-top:4px;padding:9px;border:1px solid #a7bcad;border-radius:9px;background:#fbfdfb;color:#17342a;font:inherit;resize:vertical}
+@page{size:A4;margin:20mm 15mm 20mm 30mm}
+@media print{
+  body:has(#dc-print:not(:empty))>header,body:has(#dc-print:not(:empty))>main{display:none!important}
+  html,body{display:block!important;margin:0!important;background:#fff!important;color:#000!important;min-height:0!important}
+  #dc-print:not(:empty){display:block;font:13pt/1.35 "Times New Roman",serif;overflow-wrap:anywhere}
+  #dc-print p{margin:0 0 .55em;color:#000}
+  .doc-print-head,.doc-print-sign{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:6mm;break-inside:avoid}
+  .doc-print-head{font-size:12pt;text-align:center}
+  .doc-print-mid{margin:6mm 0 5mm;text-align:center}
+  #dc-print .doc-print-body{text-align:justify;white-space:pre-wrap;orphans:3;widows:3}
+  .doc-print-sign>div:last-child{text-align:center}
+}

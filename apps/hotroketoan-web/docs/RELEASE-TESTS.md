@@ -31,3 +31,5 @@
 - Từ khóa tìm kiếm chỉ lấy từ danh mục công khai trong mã; không gửi dữ liệu người dùng đến công cụ tìm kiếm.
 - Nút sao chép chuẩn bị yêu cầu đầy đủ ngay trong trình duyệt; người dùng tự dán vào chat riêng. Không tự gửi, lưu hồ sơ hoặc tự chọn mẫu pháp định.
 - Kiểm thử bằng dữ liệu giả: chọn nguồn theo nhóm, kiểm nội dung truy vấn, sao chép kỳ và các trường có dữ liệu, chặn thay hồ sơ chuyên ngành bằng công văn chung, kiểm tệp DOCX của công văn chung.
+
+- Định dạng: công văn chung có Word và bản in A4 qua hộp in của trình duyệt (có thể lưu PDF nếu hệ điều hành hỗ trợ). Với Excel hoặc mẫu pháp định, giữ yêu cầu định dạng khi chuyển riêng; không biến công văn thành bảng tính. Đã bỏ nút TXT cũ ở nghiệp vụ soạn văn bản.

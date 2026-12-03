@@ -36,9 +36,13 @@ const DocumentDraft=(()=>{
   const q=query+' ('+hosts.split(' ').map(x=>'site:'+x).join(' OR ')+')';
   return {key:selected,label,source,search:'https://www.google.com/search?'+new URLSearchParams({q})};
  }
+ const formats=Object.freeze({docx:'Word (.docx)',pdf:'PDF',xlsx:'Excel (.xlsx)',official:'Theo định dạng cơ quan tiếp nhận yêu cầu'});
+ function output(kind,dossier,format){
+  return {direct:classify(kind,dossier).allow&&(format==='docx'||format==='pdf'),format:Object.hasOwn(formats,format)?formats[format]:formats.official};
+ }
  function privateRequest(x){
   const fields=[['Hồ sơ cần soạn','dossier'],['Kỳ/ngày áp dụng','period'],['Thông tin công ty','company'],['Kính gửi','recipient'],['Người đại diện','representative'],['Chức danh','signRole'],['Số/ký hiệu','number'],['Địa danh','place'],['Ngày ký dự kiến','date'],['Nội dung','body']];
-  return 'Tra nguồn chính thức và chọn mẫu áp dụng đúng thủ tục, đối tượng, cơ quan nhận và kỳ hồ sơ dưới đây. Đối chiếu hiệu lực và phụ lục; nếu không có mẫu bắt buộc, dùng thể thức phù hợp. Hỏi tôi đúng mục còn thiếu nếu không thể xác định mẫu. Điền đúng dữ liệu, dẫn nguồn và gửi bản Word chỉnh sửa được (hoặc báo nếu thủ tục bắt buộc định dạng khác). Không tự suy diễn, ký, gửi hay nộp hồ sơ.\n\n'+fields.flatMap(([label,k])=>clean(x[k])?[label+': '+clean(x[k])]:[]).join('\n');
+  return 'Tra nguồn chính thức và chọn mẫu áp dụng đúng thủ tục, đối tượng, cơ quan nhận và kỳ hồ sơ dưới đây. Đối chiếu hiệu lực và phụ lục; nếu không có mẫu bắt buộc, dùng thể thức phù hợp. Hỏi tôi đúng mục còn thiếu nếu không thể xác định mẫu. Điền đúng dữ liệu, dẫn nguồn và gửi bản Word chỉnh sửa được (hoặc báo nếu thủ tục bắt buộc định dạng khác). Không tự suy diễn, ký, gửi hay nộp hồ sơ.\n\n'+[...fields.flatMap(([label,k])=>clean(x[k])?[label+': '+clean(x[k])]:[]),'Định dạng muốn nhận: '+output(x.kind,x.dossier,x.format).format].join('\n');
  }
  function classify(kind,dossier){
   const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
@@ -91,6 +95,6 @@ const DocumentDraft=(()=>{
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
   return zip(content);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,privateRequest,prepare,make};
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,privateRequest,prepare,make};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

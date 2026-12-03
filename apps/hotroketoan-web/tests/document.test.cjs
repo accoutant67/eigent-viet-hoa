@@ -24,3 +24,11 @@ t('Private handoff includes only supplied fields and preserves applicable period
  for(const value of [basic.company,basic.recipient,basic.body,basic.representative,'Quý III/2026'])a.ok(p.includes(value));
  a.doesNotMatch(p,/Số\/ký hiệu:/);a.match(p,/Không tự suy diễn/);
 });
+t('DOCX and PDF can use general-letter data; Excel and prescribed formats require source matching',()=>{
+ a.equal(D.output('letter','Bổ sung chứng từ','docx').direct,true);
+ a.equal(D.output('letter','Bổ sung chứng từ','pdf').direct,true);
+ a.equal(D.output('letter','Bổ sung chứng từ','xlsx').direct,false);
+ a.equal(D.output('prescribed','BHXH 600','pdf').direct,false);
+ a.equal(D.output('letter','Bổ sung chứng từ','__proto__').direct,false);
+ a.match(D.privateRequest({...basic,format:'xlsx'}),/Định dạng muốn nhận: Excel \(\.xlsx\)/);
+});

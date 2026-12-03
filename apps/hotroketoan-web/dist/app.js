@@ -147,17 +147,8 @@ function render(){
     }));
   }
   if(id==='van-ban'){
-    work.append(mk('h3','Soạn khung công văn / giải trình'));
-    const fields=[['donvi','Đơn vị lập'],['noinhan','Kính gửi'],['trichyeu','Trích yếu'],['sukien','Sự việc và căn cứ đã xác minh'],['dexuat','Nội dung giải trình / đề nghị']];
-    const inputs={};fields.forEach(([k,l])=>{const p=mk('label',l,'drop');const input=mk('textarea');input.rows=2;input.style.minHeight='0';p.append(input);inputs[k]=input;work.append(p);});
-    work.append(action('Tạo khung văn bản',()=>{
-      const values=Object.fromEntries(fields.map(([k])=>[k,inputs[k].value.trim()]));
-      if(!values.sukien&&!values.dexuat){status.textContent='Nhập sự việc hoặc đề nghị trước khi tạo.';return;}
-      const q=k=>values[k]||'[Cần bổ sung]';
-      const content=['BẢN NHÁP – CHƯA KÝ',q('donvi'),'Số: [Cần bổ sung]','Ngày: [Cần bổ sung]','','V/v: '+q('trichyeu'),'Kính gửi: '+q('noinhan'),'','1. Sự việc và căn cứ',q('sukien'),'','2. Nội dung giải trình / đề nghị',q('dexuat'),'','Nơi nhận: [Cần bổ sung]','Người ký và chức danh: [Cần xác minh]'].join('\n');
-      const pre=mk('textarea');pre.rows=14;pre.value=content;
-      area.replaceChildren(mk('h3','Khung văn bản dự thảo'),pre,action('Tải bản nháp TXT',()=>download('cong-van-du-thao.txt',pre.value)));status.textContent='Đã tạo khung từ nội dung bạn nhập; chưa đọc tệp và chưa điền mẫu Word.';
-    }));
+    work.append(mk('h3','Soạn văn bản theo hồ sơ'),mk('p','Chọn Word, PDF hoặc gửi yêu cầu đối chiếu biểu mẫu theo định dạng cơ quan tiếp nhận.'),link('Mở Soạn văn bản','/document.html'));
+    return;
   }
   work.append(status,area);
   const guide=mk('div',undefined,'notice');guide.append(mk('h3','Xử lý đầy đủ theo skill'),mk('p','Đầu ra mong muốn: '+out),mk('p','Sao chép yêu cầu, mở chat riêng, dán và đính kèm tệp cần xử lý. Trang không đọc hay tự gửi tệp cho AI ở bước này.'));
