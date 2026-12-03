@@ -183,6 +183,23 @@ const DocumentDraft=(()=>{
    +x.sources.map(({label,url})=>line(label+': '+url,{size:22})).join('');
   return packageWord(body,zip);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord};
+ function hrWord(x,zip){
+  if(x?.kind!=='hr-draft'||!Array.isArray(x.lines)||!x.basis?.length)throw Error('Chưa có dự thảo quyết định hợp lệ.');
+  const mid={align:'center',after:90};
+  const head=block(line(x.company.toLocaleUpperCase('vi'),{...mid,bold:true})+line('Số: '+x.number,mid),
+   line('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{...mid,bold:true,size:25})+line('Độc lập - Tự do - Hạnh phúc',{...mid,bold:true})+line(x.dateText,{...mid,italic:true}));
+  const title=line(x.title,{align:'center',bold:true,before:150,after:160,size:30})+line('DỰ THẢO NỘI BỘ · CHƯA KÝ',{align:'center',bold:true,size:20,after:210});
+  const body=x.basis.map(s=>line('Căn cứ: '+s,{italic:true})).join('')+line('QUYẾT ĐỊNH:',{align:'center',bold:true,before:130,after:120})+x.lines.flatMap(s=>s.split(/\r?\n/)).map(s=>line(s,{after:125})).join('');
+  const signing=block(line('Nơi nhận:',{bold:true,italic:true,size:23})+line('- Các bên nêu trong quyết định;',{size:23})+line('- Lưu hồ sơ nội bộ.',{size:23}),
+   line(x.role.toLocaleUpperCase('vi'),{...mid,bold:true})+line('(Ký, ghi rõ họ tên)',{...mid,italic:true,after:600})+line(x.signer,{...mid,bold:true}),4550,4800);
+  return packageWord(head+title+body+signing,zip);
+ }
+ function transcriptionWord(pages,zip){
+  if(!Array.isArray(pages)||pages.length===0||pages.length>12||pages.some(p=>typeof p!=='string'||!p.trim()||p.length>18000)||pages.join('').length>75000)throw Error('Bản chép thiếu trang hoặc vượt phạm vi hỗ trợ.');
+  const content=line('BẢN CHÉP ĐỂ ĐỐI CHIẾU, CHƯA XÁC MINH BỐ CỤC',{align:'center',bold:true,after:200})+
+   pages.map((p,i)=>(i===0?'':'<w:p><w:r><w:br w:type="page"/></w:r></w:p>')+p.split(/\r?\n/).map(s=>line(s||' ',{after:40})).join('')).join('');
+  return packageWord(content,zip);
+ }
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

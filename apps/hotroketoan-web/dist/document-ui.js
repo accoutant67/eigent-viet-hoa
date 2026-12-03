@@ -2,11 +2,71 @@
 (()=>{
 const f=x=>document.getElementById('dc-'+x),e=(tag,t)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;return el;};
 const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','notice','enclosures','signRole'];
-const values=()=>Object.fromEntries(ids.map(k=>[k,f(k).value]));
-let latest=null, latestPlan=null, gen=0;
-const clear=()=>{latest=null;latestPlan=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
+const hrIds={employee:'hrEmployee',position:'hrPosition',effective:'hrEffective',number:'hrNumber',oldSalary:'hrOldSalary',newSalary:'hrNewSalary',payBasis:'hrPayBasis',newPosition:'hrNewPosition',term:'hrTerm',termEnd:'hrTermEnd',basis:'hrBasis'};
+const values=()=>({...Object.fromEntries(ids.map(k=>[k,f(k).value])),hr:{...Object.fromEntries(Object.entries(hrIds).map(([k,id])=>[k,f(id).value])),authorityConfirmed:f('hrAuthority').checked,reason:f('body').value}});
+let latest=null, latestPlan=null, latestHR=null, latestTemplate=null, gen=0;
+const clear=()=>{latest=null;latestPlan=null;latestHR=null;latestTemplate=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
 const busy=on=>{f('spinner').hidden=!on;f('run').disabled=on;f('run-label').textContent=on?'Đang kiểm tra nguồn và tạo…':'Tạo văn bản';f('result').setAttribute('aria-busy',String(on));};
-for(const id of ids) f(id).addEventListener('input',()=>{gen++;clear();busy(false);});
+function fields(){
+ const kind=HrDecisions.identify(f('dossier').value), open=!!kind;
+ f('hr-box').hidden=!open;f('hr-box').open=open;
+ f('hrSalary').hidden=kind!=='salary-decision';f('hrAppointment').hidden=kind!=='appointment-decision';
+}
+for(const id of [...ids,...Object.values(hrIds),'hrAuthority','template']) f(id).addEventListener(id==='template'||id==='hrAuthority'?'change':'input',()=>{gen++;clear();busy(false);if(id==='dossier'||id==='template')fields();});
+fields();
+const dateVal=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'';
+function templateValues(x){return {
+ TEN_CONG_TY:x.company,MA_SO_THUE:x.taxId,DIA_CHI:x.address,KINH_GUI:x.recipient,
+ NGUOI_DAI_DIEN:x.representative,DIA_DANH:x.place,NGAY_LAP:dateVal(x.date),NOI_DUNG:x.body,
+ CHUC_DANH:x.signRole,HO_SO_DINH_KEM:x.enclosures,TEN_HO_SO:x.dossier,NGAY_HIEU_LUC:dateVal(x.hr.effective),
+ TEN_NHAN_VIEN:x.hr.employee,LUONG_CU:x.hr.oldSalary,LUONG_MOI:x.hr.newSalary,CHUC_VU:x.hr.newPosition||x.hr.position,SO_VAN_BAN:x.hr.number
+};}
+function sourcesFor(x){
+ if(typeof DocumentSourceIndex==='undefined')return;
+ const hits=DocumentSourceIndex.match(x,{limit:3});if(!Array.isArray(hits)||hits.length===0)return;
+ const panel=e('details'), list=e('ul');panel.append(e('summary','Gợi ý nguồn chính thức để đối chiếu'));
+ for(const hit of hits){const parsed=new URL(hit.url);if(parsed.protocol!=='https:')continue;const li=e('li'),a=e('a',hit.code?hit.code+' · '+hit.title:hit.title);a.href=hit.url;a.target='_blank';a.rel='noopener noreferrer';li.append(a);if(hit.limits)li.append(e('small',' '+hit.limits));list.append(li);}
+ if(list.children.length){panel.append(list);f('result').append(panel);}
+}
+function fillText(page,values){
+ return page.replace(/\{\{([^{}]{1,80})\}\}/g,(original,key)=>String(Object.hasOwn(values,key.trim())?values[key.trim()]??'':'').trim()||original);
+}
+async function templateAction(file,data,my){
+ if(data.format!=='docx'){f('status').textContent='Khi dùng tệp mẫu, hãy chọn đầu ra Word (.docx).';return;}
+ const suffix=file.name?.split('.').at(-1)?.toLowerCase();
+ busy(true);f('run-label').textContent='Đang đọc tệp mẫu…';
+ f('status').textContent='Đang xử lý trên thiết bị. Không gửi tệp hoặc dữ liệu đi.';
+ try{
+  const map=templateValues(data);
+  if(suffix==='docx'){
+   if(typeof TemplateDocx==='undefined')throw Error('Trình đọc Word chưa sẵn sàng.');
+   const inspection=await TemplateDocx.inspect(file);if(my!==gen)return;
+   if(inspection.unknown?.length)throw Error('Mẫu có ô chưa nhận diện: '+inspection.unknown.join(', ')+'. Không sửa nội dung chưa rõ.');
+   if(!inspection.keys?.length)throw Error('Mẫu chưa có ô đánh dấu. Thêm mã vào đúng vị trí trong Word, ví dụ {{TEN_CONG_TY}}, rồi chọn lại tệp. Web không tự đoán chỗ điền.');
+   const result=await TemplateDocx.fill(file,map,VatDraft.zip);if(my!==gen)return;
+   latestTemplate={bytes:result.bytes};
+   f('status').textContent='Đã điền các ô được đánh dấu trong bản sao Word. Chưa xác minh tính pháp định của mẫu bạn cung cấp.';
+   const items=e('ul');for(const k of result.keys??inspection.keys)items.append(e('li',k+' × '+((result.counts??inspection.counts)?.[k]??1)));
+   f('result').append(items);f('export').textContent='Tải bản Word đã điền';f('export').hidden=false;
+  }else{
+   if(!['pdf','png','jpg','jpeg'].includes(suffix))throw Error('Chỉ hỗ trợ tệp .docx, PDF, PNG và JPG.');
+   if(typeof TemplateReading==='undefined')throw Error('Trình đọc PDF/ảnh chưa sẵn sàng.');
+   const result=await TemplateReading.read(file,{onProgress:msg=>{if(my===gen&&msg)f('status').textContent=msg;}});if(my!==gen)return;
+   const review=e('div');review.className='notice';review.append(e('h2','Bản chép cần đối chiếu'));
+   review.append(e('p','So lại từng trang với tệp gốc, nhất là họ tên, số, ngày, chữ trong bảng và phần chữ ký. Bản Word chép lại chữ, không bảo đảm khớp bố cục từng dòng/bảng hoặc giữ hình ảnh, dấu và chữ ký.'));
+   if(result.warnings?.length){const warnings=e('ul');for(const w of result.warnings)warnings.append(e('li',String(w)));review.append(warnings);}
+   const editors=[];
+   for(const [i,p] of result.pages.entries()){const label=e('label','Trang '+(i+1)),editor=e('textarea');editor.className='doc-template-page';editor.rows=9;editor.maxLength=18000;editor.value=fillText(String(p.text??''),map);label.append(editor);review.append(label);editors.push(editor);}
+   const label=e('label','Tôi đã so khớp chữ và số với tệp gốc; chấp nhận đây là bản chép, không phải bản sao bố cục.'), confirmed=e('input');confirmed.type='checkbox';label.className='doc-check';label.prepend(confirmed);review.append(label);
+   const check=()=>{const ok=confirmed.checked&&editors.every(x=>x.value.trim()&&!/\{\{|\}\}/.test(x.value));f('export').hidden=!ok;f('export').textContent='Tải bản chép Word';};
+   for(const editor of editors)editor.addEventListener('input',()=>{confirmed.checked=false;check();});
+   confirmed.addEventListener('change',check);
+   f('result').append(review);latestTemplate={editors,confirmed};
+   f('status').textContent='Đã đọc chữ trong tệp. Chỉ xuất bản chép sau khi bạn đối chiếu.';
+  }
+ }catch(err){if(my===gen)f('status').textContent=err?.message||'Không đọc được tệp mẫu.';}
+ finally{if(my===gen)busy(false);}
+}
 function view(result){
  const section=e('div');section.className='notice';
  section.append(e('h2','Bản dự thảo chưa ký'),e('p',result.company),e('p','Mã số thuế: '+result.taxId),e('p','Địa chỉ: '+result.address),e('p',result.place+', '+result.date),e('p','V/v: '+result.dossier),e('p','Kính gửi: '+result.to));
@@ -23,6 +83,15 @@ f('form').addEventListener('invalid',event=>{
 f('form').addEventListener('submit',async event=>{
  event.preventDefault();if(f('run').disabled)return;
  const my=++gen;clear();const data=values();
+ const file=f('template').files?.[0];if(file){await templateAction(file,data,my);return;}
+ const hr=HrDecisions.assess(data);
+ if(hr){
+  if(hr.kind==='blocked'){f('status').textContent=hr.issue;sourcesFor(data);return;}
+  latestHR=hr;f('status').textContent='Đã soạn bản dự thảo nội bộ. Kiểm lại thẩm quyền và căn cứ trước khi ký.';
+  f('result').append(e('h2',hr.title),e('p',hr.dateText));for(const line of hr.lines)f('result').append(e('p',line));
+  addLink('Nguồn pháp luật để đối chiếu',hr.source);sourcesFor(data);
+  f('export').textContent='Tải dự thảo Word';f('export').hidden=false;return;
+ }
  const assessment=DossierPlan.assess(DocumentDraft,data);
  if(assessment.kind==='checklist'){
   latestPlan=assessment;
@@ -34,7 +103,7 @@ f('form').addEventListener('submit',async event=>{
   f('result').append(list);
   const sources=e('details');sources.append(e('summary','Nguồn chính thức'));
   const sl=e('ul');for(const entry of assessment.sources){const li=e('li'),a=e('a',entry.label);a.href=entry.url;a.target='_blank';a.rel='noopener noreferrer';li.append(a);sl.append(li);}sources.append(sl);f('result').append(sources);
-  f('export').textContent='Tải bảng rà soát Word';f('export').hidden=false;return;
+  sourcesFor(data);f('export').textContent='Tải bảng rà soát Word';f('export').hidden=false;return;
  }
  if(assessment.kind==='invoice'){
   busy(true);f('run-label').textContent='Đang đối chiếu mã mẫu…';
@@ -46,10 +115,10 @@ f('form').addEventListener('submit',async event=>{
    if(found.filing)f('result').append(e('p','Xử lý hóa đơn và khai bổ sung tờ khai là hai việc khác nhau. Cần xác định kỳ khai và năm/ngày lập hóa đơn thay thế trước khi chọn hồ sơ.'));
    addLink('Đối chiếu Thông tư 91/2026/TT-BTC trên Cổng Chính phủ',found.source);
   }catch(err){if(my===gen){f('status').textContent='Chưa kết nối hoặc chưa xác nhận được bản nguồn về hóa đơn. Chưa xuất văn bản; bạn có thể thử lại.';addLink('Mở nguồn chính thức',DocumentDraft.invoiceRules);}}
-  finally{if(my===gen)busy(false);}
+  finally{if(my===gen){busy(false);sourcesFor(data);}}
   return;
  }
- if(assessment.kind==='blocked'){f('status').textContent=assessment.issue;return;}
+ if(assessment.kind==='blocked'){f('status').textContent=assessment.issue;sourcesFor(data);return;}
  const draft=assessment.draft;
  busy(true);f('status').textContent='Đang đối chiếu bản mẫu tham khảo từ Cổng Chính phủ.';
  try{
@@ -65,6 +134,17 @@ function downloadWord(bytes,name){
  a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 f('export').onclick=()=>{
+ if(latestTemplate){
+  try{
+   if(latestTemplate.bytes)downloadWord(latestTemplate.bytes,'MAU_WORD_DA_DIEN.docx');
+   else if(latestTemplate.confirmed.checked){
+    const pages=latestTemplate.editors.map(x=>x.value);
+    if(pages.some(p=>/\{\{|\}\}/.test(p)))throw Error('Còn ô đánh dấu chưa điền.');
+    downloadWord(DocumentDraft.transcriptionWord(pages,VatDraft.zip),'BAN_CHEP_CAN_DOI_CHIEU.docx');
+   }
+  }catch(err){f('status').textContent=err.message;}return;
+ }
+ if(latestHR){downloadWord(DocumentDraft.hrWord(latestHR,VatDraft.zip),'QUYET_DINH_DU_THAO.docx');return;}
  if(latestPlan){downloadWord(DocumentDraft.checklistWord(latestPlan,VatDraft.zip),'BANG_RA_SOAT_NOI_BO.docx');return;}
  if(!latest)return;
  if(f('format').value==='pdf'){

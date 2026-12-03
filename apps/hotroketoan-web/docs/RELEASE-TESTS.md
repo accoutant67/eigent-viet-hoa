@@ -58,3 +58,12 @@
 - Sửa 6 ca bản cũ xuất nhầm công văn, thêm nhánh nhận diện thành lập/thay đổi hộ/công ty và không bắt nhập MST đã có cho hồ sơ mới. Có rà soát đăng ký/kê khai thuế và một số thủ tục BHXH.
 - Đọc lại cấu trúc gói và XML của 70 file. Mẫu đăng ký tham chiếu Văn bản hợp nhất 28/2026/VBHN-TT-BTC, đối chiếu Nghị định 168/2025 và văn bản sửa đổi 296/2026.
 - Cách tái tạo trang báo cáo: chạy suite với `DOSSIER_QA_OUT`, lấy `dist/document-core.js` của bản trước thay đổi từ Git ra tệp riêng, rồi dùng `node scripts/dossier-report.cjs <matrix.json> <baseline.cjs> dist/kiem-thu-ho-so.html`.
+
+## 500 ca, quyết định nội bộ và mẫu tải lên
+
+- Bộ 500 ca giả lập: 34 công văn Word, 20 quyết định nội bộ Word, 220 bảng rà soát Word, 51 đối chiếu hóa đơn không xuất, 127 ca chặn, 8 kiểm điều kiện in PDF, 40 kiểm phản hồi nguồn mô phỏng. Đọc lại cấu trúc và XML của 274 tệp DOCX; không nộp hồ sơ thực.
+- Quyết định tăng lương và bổ nhiệm: ngày lập/hiệu lực, mức tiền hoặc nhiệm kỳ, chức danh người ký và căn cứ theo dữ liệu cung cấp. Không đoán mức đóng BHXH hoặc coi quyết định thay thỏa thuận hợp đồng lao động.
+- DOCX tải lên: chỉ điền các ô đánh dấu, không sửa bản gốc. PDF/PNG/JPG: trích chữ hoặc OCR tiếng Việt tại thiết bị, cần so lại từng trang; Word chép lại không cam kết khớp bố cục bảng, dấu, chữ ký. Tệp chứa nội dung không đọc được thì không xuất giả.
+- Danh mục 28 mục nguồn chính thức; chọn liên kết tham chiếu từ mã, chủ thể và thời điểm đã lập chỉ mục. Không xác nhận tự áp dụng mẫu hoặc giữ mọi mẫu luôn mới.
+- Tái chạy: `DOSSIER_QA_500_OUT=/tmp/ketoan-qa500 node --test tests/dossier-500.test.cjs`, rồi `node scripts/dossier-500-report.cjs /tmp/ketoan-qa500/matrix-500.json dist/kiem-thu-500.html`. Các ca tệp tải lên chạy bộ riêng.
+- Bản triển khai Sites có thư viện đọc mẫu đã đóng gói. Từ GitHub, dùng `bash scripts/vendor-template-reading.sh` để tái tạo thư viện mở đã ghim phiên bản và hàm băm trước khi kiểm thử PDF/ảnh.

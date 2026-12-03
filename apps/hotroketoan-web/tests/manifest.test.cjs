@@ -21,7 +21,11 @@ t('Published app navigation and static assets resolve locally',()=>{
 });
 t('Data-handling pages deny network requests, forms and external scripts',()=>{
  for(const n of fs.readdirSync(d).filter(x=>x.endsWith('.html'))){
-  const s=read(n);a.ok(s.includes(n==='document.html'?'connect-src https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf':"connect-src 'none'"),n);a.ok(s.includes("form-action 'none'"),n);a.doesNotMatch(s,/<script[^>]*src=["']https?:/);
+  const s=read(n);a.ok(s.includes(n==='document.html'?"connect-src 'self' https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf":"connect-src 'none'"),n);a.ok(s.includes("form-action 'none'"),n);a.doesNotMatch(s,/<script[^>]*src=["']https?:/);
  }
- a.deepEqual(fs.readdirSync(d).filter(n=>!/[.](html|js|css)$/.test(n)),[]);
+ a.deepEqual(fs.readdirSync(d).filter(n=>n!=='template-reading-vendor'&&!/[.](html|js|css)$/.test(n)),[]);
+ const v=path.join(d,'template-reading-vendor');if(fs.existsSync(v))for(const entry of fs.readdirSync(v,{recursive:true,withFileTypes:true})){
+  if(entry.isDirectory())continue;
+  a.match(entry.name,/^(?:[A-Z][A-Z_.-]*|[a-z0-9_.-]+\.(?:js|mjs|wasm|gz|md|bcmap|pfb|ttf|otf|LICENSE|txt))$/i);
+ }
 });
