@@ -33,3 +33,9 @@
 - Kiểm thử bằng dữ liệu giả: chọn nguồn theo nhóm, kiểm nội dung truy vấn, sao chép kỳ và các trường có dữ liệu, chặn thay hồ sơ chuyên ngành bằng công văn chung, kiểm tệp DOCX của công văn chung.
 
 - Định dạng: công văn chung có Word và bản in A4 qua hộp in của trình duyệt (có thể lưu PDF nếu hệ điều hành hỗ trợ). Với Excel hoặc mẫu pháp định, giữ yêu cầu định dạng khi chuyển riêng; không biến công văn thành bảng tính. Đã bỏ nút TXT cũ ở nghiệp vụ soạn văn bản.
+
+## Một nút tạo văn bản
+
+- Hai loại có thể tạo: công văn chung và công văn giải trình chung. So khớp PDF tham khảo công khai trên Cổng Chính phủ với bản đã duyệt trước khi tạo. Đây không phải tìm kiếm hoặc xác minh hiệu lực toàn bộ biểu mẫu chuyên ngành.
+- Tên công ty, MST, địa chỉ, nơi nhận, người đại diện và nội dung không đi kèm yêu cầu kiểm PDF. Kết quả xuất trên trình duyệt; không còn chuyển sang chat.
+- Nếu không khớp nhóm đã duyệt, nguồn thay đổi hoặc Excel không đúng loại văn bản, không xuất một tệp thay thế.

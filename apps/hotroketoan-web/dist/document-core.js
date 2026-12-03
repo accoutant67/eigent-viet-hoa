@@ -40,9 +40,39 @@ const DocumentDraft=(()=>{
  function output(kind,dossier,format){
   return {direct:classify(kind,dossier).allow&&(format==='docx'||format==='pdf'),format:Object.hasOwn(formats,format)?formats[format]:formats.official};
  }
- function privateRequest(x){
-  const fields=[['Hồ sơ cần soạn','dossier'],['Kỳ/ngày áp dụng','period'],['Thông tin công ty','company'],['Kính gửi','recipient'],['Người đại diện','representative'],['Chức danh','signRole'],['Số/ký hiệu','number'],['Địa danh','place'],['Ngày ký dự kiến','date'],['Nội dung','body']];
-  return 'Tra nguồn chính thức và chọn mẫu áp dụng đúng thủ tục, đối tượng, cơ quan nhận và kỳ hồ sơ dưới đây. Đối chiếu hiệu lực và phụ lục; nếu không có mẫu bắt buộc, dùng thể thức phù hợp. Hỏi tôi đúng mục còn thiếu nếu không thể xác định mẫu. Điền đúng dữ liệu, dẫn nguồn và gửi bản Word chỉnh sửa được (hoặc báo nếu thủ tục bắt buộc định dạng khác). Không tự suy diễn, ký, gửi hay nộp hồ sơ.\n\n'+[...fields.flatMap(([label,k])=>clean(x[k])?[label+': '+clean(x[k])]:[]),'Định dạng muốn nhận: '+output(x.kind,x.dossier,x.format).format].join('\n');
+ function selectRequest(dossier,body=''){
+  const d=fold(dossier), detail=fold(body);
+  if (/mau\s+(?:so|bat buoc)|form\s+\d|phu luc\s+(?:[ivx]+|\d+)\b/.test(d+' '+detail)
+   || /\b(?:to khai|bao cao|bang ke|bien ban|giay uy quyen|hop dong|quyet dinh|xac nhan|don de nghi)\b/.test(d.replace(/^cong van (?:de nghi|giai trinh)(?: ve)? /,'')) && !/^cong van/.test(d)) return 'prescribed';
+  if(/^cong van(?:\s|$)/.test(d)) {
+   if(gates.test(detail)||classify('letter',dossier).kind==='prescribed')return 'prescribed';
+   return /giai trinh/.test(d)?'explanation':'letter';
+  }
+  return 'prescribed';
+ }
+ const evidence=Object.freeze({url:SOURCE.split('#')[0],sha256:'be2514460c953141923579e4a0ddd0249c611643a59514976790dc1d90589178',size:3027818});
+ async function verifySource({fetcher=globalThis.fetch,digest=globalThis.crypto?.subtle}={}){
+  const abort=AbortSignal.timeout(18000);
+  const res=await fetcher(evidence.url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort});
+  if(!res.ok||!res.headers.get('content-type')?.toLowerCase().startsWith('application/pdf')||!res.body)throw Error('Nguồn PDF chính thức chưa phản hồi đúng.');
+  const reader=res.body.getReader(),buffer=new Uint8Array(evidence.size);
+  let offset=0;
+  try{
+   for(;;){const {value,done}=await reader.read();if(done)break;if(offset+value.byteLength>buffer.byteLength)throw Error('Nguồn đã thay đổi.');buffer.set(value,offset);offset+=value.byteLength;}
+  }catch(error){void reader.cancel().catch(()=>{});throw error;}finally{reader.releaseLock();}
+  if(offset!==buffer.byteLength)throw Error('Nguồn đã thay đổi.');
+  const hash=Array.from(new Uint8Array(await digest.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hash!==evidence.sha256)throw Error('Nguồn đã thay đổi.');
+  return true;
+ }
+ function makeRequest(x){
+  if(!clean(x?.dossier))throw Error('Nhập tên văn bản cần soạn.');
+  const kind=selectRequest(x.dossier,x.body);
+  if(kind==='prescribed')throw Error('Chưa có mẫu đã đối chiếu cho yêu cầu này. Web không tự lấy công văn chung thay thế.');
+  if(!output(kind,x.dossier,x.format).direct)throw Error('Công văn này có thể xuất Word hoặc PDF, không có mẫu Excel phù hợp.');
+  const taxId=short(x.taxId,'mã số thuế',14), address=short(x.address,'địa chỉ công ty',450);
+  if(!/^\d{10}(?:-\d{3})?$/.test(taxId))throw Error('Kiểm tra lại mã số thuế: nhập 10 chữ số hoặc 10 số-3 số.');
+  return prepare({...x,kind,confirmed:true,taxId,address});
  }
  function classify(kind,dossier){
   const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
@@ -65,9 +95,10 @@ const DocumentDraft=(()=>{
   const company=short(x.company,'thông tin công ty',500),to=short(x.recipient,'nơi nhận',250),
   body=short(x.body,'nội dung',9000),representative=short(x.representative,'người đại diện',180);
   if(company.split(/\r?\n/).length>20)throw Error('Thông tin công ty vượt 20 dòng.');
+  const taxId=clean(x.taxId), address=clean(x.address);
   const signRole=clean(x.signRole), place=clean(x.place), number=clean(x.number);
   for(const [v,l,len] of [[signRole,'Chức danh',120],[place,'Địa danh',80],[number,'Số/ký hiệu',80]])if(v.length>len)throw Error(l+' quá dài.');
-  return {method,company,to,dossier,body,representative,signRole:signRole||'[Chức danh cần kiểm tra]',place:place||'[Địa danh]',number:number||'[Số/ký hiệu]',date:date(x.date)};
+  return {method,company,to,dossier,body,representative,taxId,address,signRole:signRole||'[Chức danh cần kiểm tra]',place:place||'[Địa danh]',number:number||'[Số/ký hiệu]',date:date(x.date)};
  }
  const E=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[<>&"'']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', word='http://schemas.openxmlformats.org/wordprocessingml/2006/main', ros='http://schemas.openxmlformats.org/officeDocument/2006/relationships',rp='http://schemas.openxmlformats.org/package/2006/relationships';
@@ -82,7 +113,7 @@ const DocumentDraft=(()=>{
   if(!x?.method?.allow)throw Error('Cần xác minh loại mẫu.');
   const center={align:'center',after:90};
   const company=x.company.split(/\r?\n/).slice(0,20);
-  const header=block(company.map((s,i)=>line(i===0?s.toLocaleUpperCase('vi'):s,{...center,bold:i===0,size:26})).join('')+line('Số: '+x.number,center)+line('V/v: '+x.dossier,{...center,size:24}),
+  const header=block(company.map((s,i)=>line(i===0?s.toLocaleUpperCase('vi'):s,{...center,bold:i===0,size:26})).join('')+(x.taxId?line('Mã số thuế: '+x.taxId,{...center,size:22}):'')+(x.address?line('Địa chỉ: '+x.address,{...center,size:22}):'')+line('Số: '+x.number,center)+line('V/v: '+x.dossier,{...center,size:24}),
    line('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{...center,bold:true,size:25})+line('Độc lập - Tự do - Hạnh phúc',{...center,bold:true,size:27})+line('________________',center)+line(x.place+', '+x.date,{...center,italic:true,size:24}));
   const body=line('DỰ THẢO · CHƯA KÝ',{align:'center',bold:true,size:22,before:130,after:155})+
     line('Kính gửi: '+x.to,{align:'center',after:220})+
@@ -95,6 +126,6 @@ const DocumentDraft=(()=>{
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
   return zip(content);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,privateRequest,prepare,make};
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,verifySource,selectRequest,makeRequest,prepare,make};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

@@ -19,16 +19,25 @@ t('Official lookup routes by dossier; search query never includes user-entered t
  }
  a.equal(D.lookup('letter','Đề nghị bổ sung chứng từ').key,'general');
 });
-t('Private handoff includes only supplied fields and preserves applicable period',()=>{
- const p=D.privateRequest({...basic,period:'Quý III/2026'});
- for(const value of [basic.company,basic.recipient,basic.body,basic.representative,'Quý III/2026'])a.ok(p.includes(value));
- a.doesNotMatch(p,/Số\/ký hiệu:/);a.match(p,/Không tự suy diễn/);
-});
 t('DOCX and PDF can use general-letter data; Excel and prescribed formats require source matching',()=>{
  a.equal(D.output('letter','Bổ sung chứng từ','docx').direct,true);
  a.equal(D.output('letter','Bổ sung chứng từ','pdf').direct,true);
  a.equal(D.output('letter','Bổ sung chứng từ','xlsx').direct,false);
  a.equal(D.output('prescribed','BHXH 600','pdf').direct,false);
  a.equal(D.output('letter','Bổ sung chứng từ','__proto__').direct,false);
- a.match(D.privateRequest({...basic,format:'xlsx'}),/Định dạng muốn nhận: Excel \(\.xlsx\)/);
+});
+t('Single request fills address and textual tax number, but never falls back for prescribed or unknown records',()=>{
+ const q={...basic,dossier:'Công văn đề nghị bổ sung chứng từ',body:'Nội dung kiểm thử.',taxId:'0012345678-012',address:'Địa chỉ & thử',format:'docx'};
+ let parts;D.make(D.makeRequest(q),v=>parts=v);
+ a.match(parts['word/document.xml'],/Mã số thuế: 0012345678-012/);a.match(parts['word/document.xml'],/Địa chỉ: Địa chỉ &amp; thử/);
+ for(const dossier of ['Mẫu 03/TNDN','Hồ sơ điều chỉnh','Công văn kèm mẫu số 01','Công văn đăng ký thuế'])a.throws(()=>D.makeRequest({...q,dossier}),/Chưa có mẫu/);
+ a.throws(()=>D.makeRequest({...q,taxId:'9'}),/mã số thuế/);a.throws(()=>D.makeRequest({...q,format:'xlsx'}),/không có mẫu Excel/);
+});
+t('Public evidence lookup sends only a fixed anonymous GET and stops on a changed source hash',async()=>{
+ const verify=D.verifySource;
+ const fetcher=async(url,o)=>{a.equal(url,D.evidence.url);a.equal(o.method,'GET');a.equal(o.credentials,'omit');a.equal(o.referrerPolicy,'no-referrer');a.ok(!('body' in o));return new Response(new Uint8Array(D.evidence.size),{headers:{'content-type':'application/pdf'}});};
+ const digest={digest:async()=>Buffer.from(D.evidence.sha256,'hex')};
+ a.equal(await verify({fetcher,digest}),true);
+ await a.rejects(()=>verify({fetcher,digest:{digest:async()=>new Uint8Array(32)}}),/Nguồn đã thay đổi/);
+ await a.rejects(()=>verify({fetcher:async()=>new Response('oops'),digest}),/chưa phản hồi/);
 });
