@@ -43,7 +43,7 @@ const DocumentDraft=(()=>{
  function classify(kind,dossier){
   const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
   if(k==='prescribed'||gates.test(d)||category(d)!=='unknown')return {kind:'prescribed',allow:false,source:categorySources[category(d)][1]};
-  return {kind:k,allow:true,source:SOURCE};
+  return {kind:k,allow:true,source:SOURCE,label:routes[k].label};
  }
  function short(x,label,max){const s=clean(x);if(!s)throw Error('Thiếu '+label+'.');if(s.length>max)throw Error(label+' dài quá '+max+' ký tự.');return s;}
  function date(x){
