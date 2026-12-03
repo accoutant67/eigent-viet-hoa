@@ -1,0 +1,27 @@
+'use strict';
+const t=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const R=require('../dist/workflow-registry.js'),d=path.resolve(__dirname,'../dist');
+const read=n=>fs.readFileSync(path.join(d,n),'utf8');
+t('38 stable card IDs are identical to the capability registry',()=>{
+ const line=read('app.js').match(/^const catalog=(\[.*\]);$/m);
+ const rows=JSON.parse(line[1]);a.equal(rows.length,38);a.equal(R.records.length,38);
+ a.deepEqual(R.records.map(x=>x.id).sort(),rows.map(x=>x[0]).sort());
+ a.equal(new Set(R.records.map(x=>x.id)).size,38);
+ for(const x of R.records){a.ok(R.labels.includes(x.status));a.ok(x.processing&&x.output&&x.test&&x.blocker&&x.next);a.notEqual(x.status,'Hoàn thiện thực tế');}
+});
+t('Published app navigation and static assets resolve locally',()=>{
+ for(const n of fs.readdirSync(d).filter(x=>x.endsWith('.html'))){
+  for(const m of read(n).matchAll(/(?:src|href)="(\/[^"]+)"/g)){
+   const route=m[1].slice(1).split('#')[0];if(route)a.equal(fs.existsSync(path.join(d,route)),true,n+':'+route);
+  }
+ }
+ for(const x of R.records){if(!x.route||x.route.startsWith('/#'))continue;
+  a.ok(fs.existsSync(path.join(d,x.route.slice(1)+'.html')),x.route);
+ }
+});
+t('Data-handling pages deny network requests, forms and external scripts',()=>{
+ for(const n of fs.readdirSync(d).filter(x=>x.endsWith('.html'))){
+  const s=read(n);a.ok(s.includes("connect-src 'none'"),n);a.ok(s.includes("form-action 'none'"),n);a.doesNotMatch(s,/<script[^>]*src=["']https?:/);
+ }
+ a.deepEqual(fs.readdirSync(d).filter(n=>!/[.](html|js|css)$/.test(n)),[]);
+});
