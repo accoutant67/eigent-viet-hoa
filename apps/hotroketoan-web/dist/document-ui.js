@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const f=x=>document.getElementById('dc-'+x),e=(tag,t)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;return el;};
-const ids=['dossier','format','company','taxId','address','recipient','representative','body'];
+const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','notice','enclosures','signRole'];
 const values=()=>Object.fromEntries(ids.map(k=>[k,f(k).value]));
 let latest=null, gen=0;
 const clear=()=>{latest=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
@@ -9,7 +9,7 @@ const busy=on=>{f('spinner').hidden=!on;f('run').disabled=on;f('run-label').text
 for(const id of ids) f(id).addEventListener('input',()=>{gen++;clear();busy(false);});
 function view(result){
  const section=e('div');section.className='notice';
- section.append(e('h2','Bản dự thảo chưa ký'),e('p',result.company),e('p','Mã số thuế: '+result.taxId),e('p','Địa chỉ: '+result.address),e('p','V/v: '+result.dossier),e('p','Kính gửi: '+result.to));
+ section.append(e('h2','Bản dự thảo chưa ký'),e('p',result.company),e('p','Mã số thuế: '+result.taxId),e('p','Địa chỉ: '+result.address),e('p',result.place+', '+result.date),e('p','V/v: '+result.dossier),e('p','Kính gửi: '+result.to));
  for(const s of result.body.split(/\r?\n/))section.append(e('p',s));
  section.append(e('p','Người đại diện: '+result.representative));
  const a=e('a','Xem nguồn tham khảo: Mẫu 1.5');a.href=result.method.source;a.target='_blank';a.rel='noopener noreferrer';
@@ -19,12 +19,18 @@ function view(result){
 f('form').addEventListener('submit',async event=>{
  event.preventDefault();if(f('run').disabled)return;
  const my=++gen;clear();const data=values();let draft;
- try{draft=DocumentDraft.makeRequest(data);}catch(err){f('status').textContent=err.message;return;}
+ try{draft=DocumentDraft.makeRequest(data);}catch(err){
+  f('status').textContent=err.message;
+  if(DocumentDraft.needsInvoiceCheck(data.dossier+' '+data.body+' '+data.notice)){
+   const a=e('a','Xem biểu mẫu hóa đơn trong Thông tư 91/2026/TT-BTC (từ 01/07/2026)');a.href=DocumentDraft.invoiceRules;a.target='_blank';a.rel='noopener noreferrer';f('result').append(a);
+  }
+  return;
+ }
  busy(true);f('status').textContent='Đang đối chiếu bản mẫu tham khảo từ Cổng Chính phủ.';
  try{
   await DocumentDraft.verifySource();if(my!==gen)return;
   latest=draft;view(draft);
-  f('status').textContent='Đã kiểm tra bản mẫu tham khảo và tạo bản dự thảo.';
+  f('status').textContent='Đã đối chiếu thể thức tham khảo và soạn bản dự thảo.';
   f('export').textContent=data.format==='pdf'?'In / lưu PDF':'Tải Word';f('export').hidden=false;
  }catch(err){if(my===gen)f('status').textContent='Không đối chiếu được bản mẫu chính thức. Thử lại sau. Web chưa tạo tệp.';}
  finally{if(my===gen)busy(false);}

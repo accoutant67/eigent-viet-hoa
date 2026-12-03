@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Soạn văn bản · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><link rel="stylesheet" href="/document-print.css"><script src="/vat-engine.js" defer></script><script src="/document-core.js" defer></script><script src="/document-ui.js" defer></script></head>
 <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>HỒ SƠ &amp; VĂN BẢN</small></div></a><span class="private">Chạy trên thiết bị</span></header><main>
-<section class="hero htkk-hero"><div><p class="eyebrow">SOẠN VĂN BẢN</p><h1>Tạo văn bản</h1><p>Nhập yêu cầu và tải kết quả ngay tại đây.</p></div></section>
+<section class="hero htkk-hero"><div><p class="eyebrow">SOẠN VĂN BẢN</p><h1>Tạo văn bản</h1><p>Soạn công văn tự do. Hồ sơ có mẫu bắt buộc cần đối chiếu theo thủ tục trước khi xuất.</p></div></section>
 <section class="workspace vat-panel doc-single" id="dc-panel">
 <form id="dc-form">
 <div class="vat-fields">
@@ -10,7 +10,11 @@
 <label class="doc-wide">Địa chỉ công ty<input id="dc-address" maxlength="450" required autocomplete="street-address"></label>
 <label>Kính gửi<input id="dc-recipient" maxlength="250" required></label>
 <label>Người đại diện<input id="dc-representative" maxlength="180" required></label>
-<label class="doc-wide">Nội dung<textarea id="dc-body" maxlength="9000" rows="5" required placeholder="Nêu sự việc, đề nghị và kỳ hồ sơ nếu có"></textarea></label>
+<label>Địa danh lập văn bản<input id="dc-place" maxlength="80" placeholder="Ví dụ: Đồng Nai" required></label>
+<label>Ngày lập văn bản<input id="dc-date" type="date" min="1900-01-01" max="2099-12-31" required></label>
+<label class="doc-wide">Lý do hoặc nội dung bạn muốn trình bày<textarea id="dc-body" maxlength="8000" rows="5" required placeholder="Bạn có thể viết bằng lời bình thường. Nêu sự việc, lý do và đề nghị cụ thể."></textarea></label>
+<label class="doc-wide">Mã mẫu hoặc số thông báo của cơ quan nhận <small>(nếu có)</small><input id="dc-notice" maxlength="160" placeholder="Ví dụ: 04/SS-HĐĐT"></label>
+<details class="doc-wide"><summary>Thông tin bổ sung (nếu có)</summary><div class="vat-fields"><label>Hồ sơ đính kèm<textarea id="dc-enclosures" maxlength="700" rows="3" placeholder="Mỗi tài liệu một dòng"></textarea></label><label>Chức danh người ký<input id="dc-signRole" maxlength="120"></label></div></details>
 <label>Định dạng muốn nhận<select id="dc-format"><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="xlsx">Excel (.xlsx, cần mẫu bảng phù hợp)</option></select></label>
 </div>
 <button id="dc-run" type="submit" class="action"><span id="dc-spinner" class="doc-spinner" hidden aria-hidden="true"></span><span id="dc-run-label">Tạo văn bản</span></button>

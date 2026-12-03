@@ -27,7 +27,7 @@ t('DOCX and PDF can use general-letter data; Excel and prescribed formats requir
  a.equal(D.output('letter','Bổ sung chứng từ','__proto__').direct,false);
 });
 t('Single request fills address and textual tax number, but never falls back for prescribed or unknown records',()=>{
- const q={...basic,dossier:'Công văn đề nghị bổ sung chứng từ',body:'Nội dung kiểm thử.',taxId:'0012345678-012',address:'Địa chỉ & thử',format:'docx'};
+ const q={...basic,dossier:'Công văn đề nghị bổ sung chứng từ',body:'Nội dung kiểm thử.',taxId:'0012345678-012',address:'Địa chỉ & thử',place:'Đồng Nai',date:'2026-11-04',format:'docx'};
  let parts;D.make(D.makeRequest(q),v=>parts=v);
  a.match(parts['word/document.xml'],/Mã số thuế: 0012345678-012/);a.match(parts['word/document.xml'],/Địa chỉ: Địa chỉ &amp; thử/);
  for(const dossier of ['Mẫu 03/TNDN','Hồ sơ điều chỉnh','Công văn kèm mẫu số 01','Công văn đăng ký thuế'])a.throws(()=>D.makeRequest({...q,dossier}),/Chưa có mẫu/);
@@ -40,4 +40,14 @@ t('Public evidence lookup sends only a fixed anonymous GET and stops on a change
  a.equal(await verify({fetcher,digest}),true);
  await a.rejects(()=>verify({fetcher,digest:{digest:async()=>new Uint8Array(32)}}),/Nguồn đã thay đổi/);
  await a.rejects(()=>verify({fetcher:async()=>new Response('oops'),digest}),/chưa phản hồi/);
+});
+
+t('The issued date lands below the national heading, and explanation text is edited without inventing facts',()=>{
+ const info={...basic,dossier:'Công văn giải trình về giao dịch cung ứng dịch vụ',company:'Công ty A',taxId:'0123456789',address:'Địa chỉ giả',place:'Đồng Nai',date:'2026-11-04',format:'docx',body:'do bên em chưa tập hợp đủ 03 chứng từ vào ngày 06/10/2026 ạ',enclosures:'Hợp đồng số 01'};
+ const d=D.makeRequest(info);a.match(d.body,/Do Công ty A chưa tập hợp đủ 03 chứng từ vào ngày 06\/10\/2026\./);
+ a.match(d.body,/Tài liệu kèm theo:\n– Hợp đồng số 01/);a.doesNotMatch(d.body,/chịu trách nhiệm|cam kết|căn cứ Luật|bên em/i);
+ let parts;D.make(d,v=>parts=v);
+ a.match(parts['word/document.xml'],/CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM[\s\S]*Đồng Nai, ngày 04 tháng 11 năm 2026/);
+ for(const x of [{notice:'04/SS-HĐĐT'},{body:'Do hóa đơn lập sai mã số thuế'},{dossier:'Công văn xử lý hóa đơn có sai sót'}])a.throws(()=>D.makeRequest({...info,...x}),/đối chiếu thông báo/);
+ a.throws(()=>D.makeRequest({...info,date:''}),/ngày lập văn bản/);
 });

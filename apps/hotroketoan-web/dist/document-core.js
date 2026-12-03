@@ -40,15 +40,35 @@ const DocumentDraft=(()=>{
  function output(kind,dossier,format){
   return {direct:classify(kind,dossier).allow&&(format==='docx'||format==='pdf'),format:Object.hasOwn(formats,format)?formats[format]:formats.official};
  }
+ const invoiceRules='https://vanban.chinhphu.vn/?docid=219006&pageid=27160';
+ const invoiceGate=/(?:\b04\s*[/.-]\s*ss\s*[- ]?\s*hddt\b|\b01\s*[/.-]\s*tb\s*[- ]?\s*(?:bstt|rsdt)|(?:sai sot|sua|dieu chinh|thay the|huy|ra soat)\s+(?:hoa don|hddt)|hoa don[^.\n]{0,45}\b(?:lap sai|xuat sai|bi sai|co sai sot|xuat nham|lap nham|sai thong tin|sai ngay|sai ky|sai ma so thue)\b|hddt[^.\n]{0,35}\b(?:lap sai|bi sai|sai sot)\b)/;
+ function needsInvoiceCheck(text){return invoiceGate.test(fold(text));}
  function selectRequest(dossier,body=''){
-  const d=fold(dossier), detail=fold(body);
-  if (/mau\s+(?:so|bat buoc)|form\s+\d|phu luc\s+(?:[ivx]+|\d+)\b/.test(d+' '+detail)
-   || /\b(?:to khai|bao cao|bang ke|bien ban|giay uy quyen|hop dong|quyet dinh|xac nhan|don de nghi)\b/.test(d.replace(/^cong van (?:de nghi|giai trinh)(?: ve)? /,'')) && !/^cong van/.test(d)) return 'prescribed';
-  if(/^cong van(?:\s|$)/.test(d)) {
-   if(gates.test(detail)||classify('letter',dossier).kind==='prescribed')return 'prescribed';
-   return /giai trinh/.test(d)?'explanation':'letter';
-  }
-  return 'prescribed';
+  const d=fold(dossier), detail=fold(body), both=d+' '+detail;
+  if(!/^cong van(?:\s|$)/.test(d)||/mau\s+(?:so|bat buoc)|form\s+\d|phu luc\s+(?:[ivx]+|\d+)\b/.test(both)||needsInvoiceCheck(both)||gates.test(detail)||classify('letter',dossier).kind==='prescribed')return 'prescribed';
+  return /giai trinh/.test(d)?'explanation':'letter';
+ }
+ const endSentence=s=>/[.!?…;:]$/.test(s)?s:s+'.';
+ function polishedBody(company,body,enclosures){
+  const c=company.split(/\r?\n/)[0];
+  const prose=body.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+   line=line.replace(/^[-–•]\s+/,'')
+    .replace(/^(?:em|mình|bên em|bên mình|bên tôi|công ty em|công ty mình)\s+(?:xin\s+)?(?:muốn|nhờ|mong)\s+(?:bên|quý)\s+[^,.;:]{1,100}?(?=\s+(?:xem xét|hỗ trợ|kiểm tra|tiếp nhận)|$)/iu,'Kính đề nghị Quý cơ quan')
+    .replace(/(?<![\p{L}\p{N}])(?:bên em|công ty em|công ty mình|bên mình|bên tôi)(?=\s|[,.;:]|$)/giu,()=>c)
+    .replace(/^em(?=\s)/iu,()=>c)
+    .replace(/\s+(?:ạ|nha|nhé)(?=[.!?…]?$)/iu,'');
+   const upper=line.charAt(0).toLocaleUpperCase('vi')+line.slice(1);
+   return endSentence(upper);
+  });
+  const annex=enclosures.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>'– '+x.replace(/^[-–•]\s+/,''));
+  const hasRequest=prose.some(p=>/de nghi|kinh mong/.test(fold(p)));
+  return [
+   c+' kính trình bày nội dung giải trình như sau:',
+   ...prose,
+   ...(annex.length?['Tài liệu kèm theo:',...annex]:[]),
+   ...(hasRequest?[]:['Kính đề nghị xem xét nội dung giải trình nêu trên.']),
+   'Trân trọng.'
+  ].join('\n');
  }
  const evidence=Object.freeze({url:SOURCE.split('#')[0],sha256:'be2514460c953141923579e4a0ddd0249c611643a59514976790dc1d90589178',size:3027818});
  async function verifySource({fetcher=globalThis.fetch,digest=globalThis.crypto?.subtle}={}){
@@ -67,12 +87,17 @@ const DocumentDraft=(()=>{
  }
  function makeRequest(x){
   if(!clean(x?.dossier))throw Error('Nhập tên văn bản cần soạn.');
+  if(clean(x.notice)||needsInvoiceCheck(x.dossier+' '+x.body))throw Error('Cần đối chiếu thông báo, thủ tục và mẫu đang áp dụng trước khi xuất. Web không dùng công văn chung thay thế.');
   const kind=selectRequest(x.dossier,x.body);
   if(kind==='prescribed')throw Error('Chưa có mẫu đã đối chiếu cho yêu cầu này. Web không tự lấy công văn chung thay thế.');
   if(!output(kind,x.dossier,x.format).direct)throw Error('Công văn này có thể xuất Word hoặc PDF, không có mẫu Excel phù hợp.');
   const taxId=short(x.taxId,'mã số thuế',14), address=short(x.address,'địa chỉ công ty',450);
   if(!/^\d{10}(?:-\d{3})?$/.test(taxId))throw Error('Kiểm tra lại mã số thuế: nhập 10 chữ số hoặc 10 số-3 số.');
-  return prepare({...x,kind,confirmed:true,taxId,address});
+  const place=short(x.place,'địa danh lập văn bản',80);
+  const issued=short(x.date,'ngày lập văn bản',10);date(issued);
+  const body=short(x.body,'nội dung',8000), enclosures=clean(x.enclosures);
+  if(enclosures.length>700)throw Error('Danh sách hồ sơ kèm theo quá dài.');
+  return prepare({...x,kind,confirmed:true,taxId,address,place,body:kind==='explanation'?polishedBody(short(x.company,'tên công ty',180),body,enclosures):body});
  }
  function classify(kind,dossier){
   const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
@@ -126,6 +151,6 @@ const DocumentDraft=(()=>{
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
   return zip(content);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,verifySource,selectRequest,makeRequest,prepare,make};
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,verifySource,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;
