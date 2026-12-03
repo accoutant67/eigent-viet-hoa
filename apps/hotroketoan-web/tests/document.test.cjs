@@ -51,3 +51,12 @@ t('The issued date lands below the national heading, and explanation text is edi
  for(const x of [{notice:'04/SS-HĐĐT'},{body:'Do hóa đơn lập sai mã số thuế'},{dossier:'Công văn xử lý hóa đơn có sai sót'}])a.throws(()=>D.makeRequest({...info,...x}),/đối chiếu thông báo/);
  a.throws(()=>D.makeRequest({...info,date:''}),/ngày lập văn bản/);
 });
+t('Invoice and tax-return correction are distinguished; a similar-looking code never selects a legal form',async()=>{
+ const x={dossier:'Công văn giải trình',notice:'01/HDDT-HDTT',body:'Hóa đơn thay thế và sai sót trong tờ khai'};
+ a.equal(D.routing(x),'invoice');a.match(D.invoiceResult(x).issue,/Chưa xác minh được mã “01\/HDDT-HDTT”/);
+ a.equal(D.invoiceResult(x).filing,true);
+ a.match(D.invoiceResult({...x,notice:'04/SS-HĐĐT'}).issue,/chưa thể xuất/);
+ a.match(D.invoiceResult({...x,notice:'01/TB-BSTT-NNT'}).issue,/không phải một mẫu Word/);
+ const opts={fetcher:async(url,o)=>{a.equal(url,D.invoiceEvidence.url);a.ok(!('body' in o));a.ok(!url.includes(x.notice));return new Response(new Uint8Array(D.invoiceEvidence.size),{headers:{'content-type':'application/pdf'}})},digest:{digest:async()=>Buffer.from(D.invoiceEvidence.sha256,'hex')}};
+ a.equal(await D.verifySource({...opts,kind:'invoice'}),true);
+});

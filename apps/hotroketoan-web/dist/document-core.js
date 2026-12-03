@@ -70,19 +70,37 @@ const DocumentDraft=(()=>{
    'Trân trọng.'
   ].join('\n');
  }
+ const invoiceEvidence=Object.freeze({url:'https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/91-btc.signed.pdf',size:3423905,sha256:'3986d7970bd3658ce66523d8f8fcfca22c34abffb807e733b459e4729e06aab6'});
+ function routing(x){
+  const text=fold([x.dossier,x.body,x.notice].join(' '));
+  const form=fold(x.notice).replace(/\s/g,'');
+  if(/hoa don|hddt/.test(text)&&(clean(x.notice)||needsInvoiceCheck(text)||/to khai/.test(text)))return 'invoice';
+  return 'document';
+ }
+ function invoiceResult(x){
+  const recorded=clean(x.notice);
+  const form=fold(recorded).replace(/\s/g,'');
+  const known=form==='04/ss-hddt'?'04/SS-HĐĐT':form==='01/tb-bstt-nnt'?'01/TB-BSTT-NNT':null;
+  const issue=known==='04/SS-HĐĐT'?'Đã tìm thấy 04/SS-HĐĐT trong danh mục tham chiếu của Thông tư 91/2026/TT-BTC. Đây là mẫu liên quan thông báo/giải trình về hóa đơn; web chưa đủ thông tin để chọn đúng thủ tục và chưa thể xuất mẫu này.'
+   :known==='01/TB-BSTT-NNT'?'Đây là mã thông báo của cơ quan quản lý thuế, không phải một mẫu Word giải trình của doanh nghiệp. Cần căn cứ nội dung thông báo để xác định tài liệu trả lời.'
+   :recorded?'Chưa xác minh được mã “'+recorded+'” trong danh mục web đã đối chiếu. Hãy kiểm tra mã và tên mẫu trên thông báo gốc; chưa xuất Word để tránh dùng sai biểu mẫu.'
+   :'Yêu cầu có nội dung xử lý hóa đơn. Chưa đủ căn cứ để chọn mẫu, nên chưa tạo Word.';
+  return {issue,filing:/to khai|khai bo sung/.test(fold(x.dossier+' '+x.body)),source:invoiceRules};
+ }
  const evidence=Object.freeze({url:SOURCE.split('#')[0],sha256:'be2514460c953141923579e4a0ddd0249c611643a59514976790dc1d90589178',size:3027818});
- async function verifySource({fetcher=globalThis.fetch,digest=globalThis.crypto?.subtle}={}){
+ async function verifySource({fetcher=globalThis.fetch,digest=globalThis.crypto?.subtle,kind='document'}={}){
+  const proof=kind==='invoice'?invoiceEvidence:evidence;
   const abort=AbortSignal.timeout(18000);
-  const res=await fetcher(evidence.url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort});
+  const res=await fetcher(proof.url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort});
   if(!res.ok||!res.headers.get('content-type')?.toLowerCase().startsWith('application/pdf')||!res.body)throw Error('Nguồn PDF chính thức chưa phản hồi đúng.');
-  const reader=res.body.getReader(),buffer=new Uint8Array(evidence.size);
+  const reader=res.body.getReader(),buffer=new Uint8Array(proof.size);
   let offset=0;
   try{
    for(;;){const {value,done}=await reader.read();if(done)break;if(offset+value.byteLength>buffer.byteLength)throw Error('Nguồn đã thay đổi.');buffer.set(value,offset);offset+=value.byteLength;}
   }catch(error){void reader.cancel().catch(()=>{});throw error;}finally{reader.releaseLock();}
   if(offset!==buffer.byteLength)throw Error('Nguồn đã thay đổi.');
   const hash=Array.from(new Uint8Array(await digest.digest('SHA-256',buffer)),b=>b.toString(16).padStart(2,'0')).join('');
-  if(hash!==evidence.sha256)throw Error('Nguồn đã thay đổi.');
+  if(hash!==proof.sha256)throw Error('Nguồn đã thay đổi.');
   return true;
  }
  function makeRequest(x){
@@ -151,6 +169,6 @@ const DocumentDraft=(()=>{
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
   return zip(content);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,verifySource,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make};
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

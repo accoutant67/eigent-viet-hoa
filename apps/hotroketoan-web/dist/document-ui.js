@@ -16,16 +16,29 @@ function view(result){
  const note=e('details');note.append(e('summary','Nguồn và phạm vi'),e('p',DocumentDraft.sourceNote),a);
  f('result').append(section,note);
 }
+const addLink=(title,href)=>{const a=e('a',title);a.href=href;a.target='_blank';a.rel='noopener noreferrer';f('result').append(a);};
+f('form').addEventListener('invalid',event=>{
+ if(!f('status').textContent){const label=event.target.closest('label')?.firstChild?.textContent?.trim();f('status').textContent=label?'Kiểm tra ô “'+label+'” trước khi tạo.':'Kiểm tra các ô bắt buộc.';}
+},true);
 f('form').addEventListener('submit',async event=>{
  event.preventDefault();if(f('run').disabled)return;
- const my=++gen;clear();const data=values();let draft;
- try{draft=DocumentDraft.makeRequest(data);}catch(err){
-  f('status').textContent=err.message;
-  if(DocumentDraft.needsInvoiceCheck(data.dossier+' '+data.body+' '+data.notice)){
-   const a=e('a','Xem biểu mẫu hóa đơn trong Thông tư 91/2026/TT-BTC (từ 01/07/2026)');a.href=DocumentDraft.invoiceRules;a.target='_blank';a.rel='noopener noreferrer';f('result').append(a);
-  }
+ const my=++gen;clear();const data=values();
+ const route=DocumentDraft.routing(data);
+ if(route==='invoice'){
+  busy(true);f('run-label').textContent='Đang đối chiếu mã mẫu…';
+  f('status').textContent='Đang kiểm tra nguồn chính thức về hóa đơn. Chưa tạo văn bản.';
+  try{
+   await DocumentDraft.verifySource({kind:'invoice'});if(my!==gen)return;
+   const found=DocumentDraft.invoiceResult(data);
+   f('status').textContent=found.issue;
+   if(found.filing)f('result').append(e('p','Xử lý hóa đơn và khai bổ sung tờ khai là hai việc khác nhau. Cần xác định kỳ khai và năm/ngày lập hóa đơn thay thế trước khi chọn hồ sơ.'));
+   addLink('Đối chiếu Thông tư 91/2026/TT-BTC trên Cổng Chính phủ',found.source);
+  }catch(err){if(my===gen){f('status').textContent='Chưa kết nối hoặc chưa xác nhận được bản nguồn về hóa đơn. Chưa xuất văn bản; bạn có thể thử lại.';addLink('Mở nguồn chính thức',DocumentDraft.invoiceRules);}}
+  finally{if(my===gen)busy(false);}
   return;
  }
+ let draft;
+ try{draft=DocumentDraft.makeRequest(data);}catch(err){f('status').textContent=err.message;return;}
  busy(true);f('status').textContent='Đang đối chiếu bản mẫu tham khảo từ Cổng Chính phủ.';
  try{
   await DocumentDraft.verifySource();if(my!==gen)return;

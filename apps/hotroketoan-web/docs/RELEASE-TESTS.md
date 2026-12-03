@@ -45,3 +45,8 @@
 - Ngày lập và địa danh được điền dưới quốc hiệu, tiêu ngữ. Bản soạn dùng dữ liệu giả để kiểm bảo toàn số/ngày, chuẩn hóa một số cách nói thông thường và chỉ liệt kê tài liệu do người dùng khai.
 - Mã mẫu/số thông báo hoặc nội dung thể hiện sai sót hóa đơn dẫn đến dừng xuất. Đối chiếu nguồn hóa đơn: Thông tư 91/2026/TT-BTC trên Cổng Chính phủ, có hiệu lực 01/07/2026. Không khẳng định công văn chung thay được hồ sơ điện tử cụ thể.
 - Chưa thực hiện truy tìm và xác minh hiệu lực tự động cho mọi thủ tục. Soạn lại câu chữ theo quy tắc chỉ dùng cho nhánh công văn giải trình chung.
+
+## Trạng thái tra mã hóa đơn
+
+- Nút tạo giữ trạng thái đang xử lý khi tải và đối chiếu bản chính thức của Thông tư 91/2026/TT-BTC, không gửi mã hay dữ liệu hồ sơ đến nguồn đó.
+- Mã mẫu chưa xác minh được hiển thị rõ. Hồ sơ khai bổ sung và xử lý hóa đơn không được đánh đồng. Không tạo Word chung thay thế mẫu chuyên ngành.
