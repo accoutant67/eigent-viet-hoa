@@ -1,0 +1,23 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Soạn văn bản · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><script src="/vat-engine.js" defer></script><script src="/document-core.js" defer></script><script src="/document-ui.js" defer></script></head>
+<body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>HỒ SƠ &amp; VĂN BẢN</small></div></a><span class="private">Chạy trên thiết bị</span></header><main>
+<section class="hero htkk-hero"><div><p class="eyebrow">SOẠN VĂN BẢN</p><h1>Không cần <em>tải mẫu</em></h1><p>Nhập thông tin công ty, nơi nhận, hồ sơ, nội dung và người đại diện. Công văn chung dùng mẫu tham khảo đã xác minh nguồn; hồ sơ đặc thù phải kiểm mẫu áp dụng.</p></div></section>
+<div class="vat-layout"><section class="workspace vat-panel"><h2>Thông tin cần điền</h2>
+<div class="vat-fields">
+<label>Loại văn bản<select id="dc-kind"><option value="letter">Công văn chung</option><option value="explanation">Công văn giải trình chung</option><option value="prescribed">Hồ sơ có mẫu bắt buộc / chưa rõ</option></select></label>
+<label>Hồ sơ hoặc trích yếu<input id="dc-dossier" maxlength="180" placeholder="Ví dụ: Báo cáo tình hình bổ sung chứng từ"></label>
+<label>Thông tin công ty<textarea id="dc-company" maxlength="500" rows="3" placeholder="Tên công ty trên dòng đầu, thông tin khác nếu cần"></textarea></label>
+<label>Kính gửi<input id="dc-recipient" maxlength="250" placeholder="Tên cơ quan hoặc bên nhận chính xác"></label>
+<label>Người đại diện<input id="dc-representative" maxlength="180" placeholder="Họ tên người đại diện"></label>
+<label>Nội dung cần trình bày<textarea id="dc-body" maxlength="9000" rows="5" placeholder="Nhập các thông tin và đề nghị đã xác minh"></textarea></label>
+</div><details><summary>Thông tin thể thức không bắt buộc khi tạo nháp</summary><div class="vat-fields">
+<label>Chức danh người ký<input id="dc-signRole" maxlength="120"></label>
+<label>Số và ký hiệu<input id="dc-number" maxlength="80"></label>
+<label>Địa danh<input id="dc-place" maxlength="80"></label>
+<label>Ngày ký<input id="dc-date" type="date"></label>
+</div></details>
+<label class="vat-check"><input type="checkbox" id="dc-confirmed"> Đây là công văn chung; nơi nhận không yêu cầu một biểu mẫu bắt buộc riêng.</label><div class="row"><button id="dc-run" type="button" class="action">Chọn mẫu và soạn</button><button id="dc-demo" type="button" class="action alt">Thử thông tin giả</button></div>
+</section><section class="workspace vat-panel"><h2>Kiểm tra trước khi tải</h2>
+<p id="dc-status" role="status" class="status">Chưa soạn.</p>
+<div id="dc-result"></div><div class="row"><button id="dc-word" type="button" class="action" disabled>Tải Word dự thảo</button><button id="dc-help" type="button" class="action alt" hidden>Sao chép yêu cầu tra mẫu</button></div>
+<p class="hint">Không tự ký hay đóng dấu. Nếu cơ quan tiếp nhận yêu cầu biểu mẫu riêng, hãy đối chiếu bản hiện hành trước khi dùng; web không chuyển dữ liệu sang ChatGPT hoặc máy chủ.</p>
+</section></div><footer><a href="/">Về Skill Kế Toán</a> · Nội dung chỉ nằm trên thiết bị trong phiên đang mở.</footer></main></body></html>

@@ -1,0 +1,69 @@
+'use strict';
+const DocumentDraft=(()=>{
+ const SOURCE='https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf#page=48';
+ const lawBase='https://vanban.chinhphu.vn/?docid=199378&pageid=27160';
+ const taxSource='https://vanban.chinhphu.vn/?classid=1&docid=218974&orggroupid=4&pageid=27160';
+ const portal='https://dichvucong.gov.vn/';
+ const sourceNote='Tham khảo cách trình bày mẫu 1.5, Phụ lục III Nghị định 30/2020/NĐ-CP. Đối với doanh nghiệp tư nhân, đây là tham khảo thể thức; kiểm tra yêu cầu riêng của cơ quan nhận.';
+ const routes=Object.freeze({
+  letter:Object.freeze({label:'Công văn hành chính chung',source:SOURCE}),
+  explanation:Object.freeze({label:'Công văn giải trình chung',source:SOURCE}),
+  prescribed:Object.freeze({label:'Hồ sơ có mẫu bắt buộc hoặc chưa xác định',source:portal})
+ });
+ const clean=s=>String(s??'').trim();
+ const fold=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
+ const gates=/(?:\b(?:01\s*[/.-]\s*gtgt|03\s*[/.-]\s*tndn|05\s*[/.-]\s*(?:qtt|dk)|bctc|htkk|tk1\s*[- ]\s*ts|d02\s*[- ]\s*lt|bhxh\s*(?:600|607|608|630)|mau\s+bat\s+buoc|to\s+khai|bang\s+ke\s+dang\s+ky\s+thue|hop\s+dong\s+lao\s+dong|giay\s+uy\s+quyen)\b)/;
+ function classify(kind,dossier){
+  const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
+  if(k==='prescribed'||gates.test(d))return {kind:'prescribed',allow:false,source:/gtgt|tndn|tncn|thue|htkk/.test(d)?taxSource:portal};
+  return {kind:k,allow:true,source:SOURCE};
+ }
+ function short(x,label,max){const s=clean(x);if(!s)throw Error('Thiếu '+label+'.');if(s.length>max)throw Error(label+' dài quá '+max+' ký tự.');return s;}
+ function date(x){
+  const s=clean(x);
+  if(!s)return '[Ngày ký cần bổ sung]';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw Error('Ngày ký không đúng định dạng.');
+  const d=new Date(s+'T00:00Z');
+  if(Number.isNaN(+d)||d.toISOString().slice(0,10)!==s)throw Error('Ngày ký không tồn tại.');
+  return 'ngày '+s.slice(8)+' tháng '+s.slice(5,7)+' năm '+s.slice(0,4);
+ }
+ function prepare(x){
+  const dossier=short(x?.dossier,'hồ sơ/trích yếu',180),method=classify(x.kind,dossier);
+  if(!method.allow)throw Error('Loại này cần tra đúng mẫu của thủ tục; không xuất công văn chung thay thế.');
+  if(x.confirmed!==true)throw Error('Xác nhận nơi nhận không yêu cầu mẫu riêng trước khi soạn công văn chung.');
+  const company=short(x.company,'thông tin công ty',500),to=short(x.recipient,'nơi nhận',250),
+  body=short(x.body,'nội dung',9000),representative=short(x.representative,'người đại diện',180);
+  if(company.split(/\r?\n/).length>20)throw Error('Thông tin công ty vượt 20 dòng.');
+  const signRole=clean(x.signRole), place=clean(x.place), number=clean(x.number);
+  for(const [v,l,len] of [[signRole,'Chức danh',120],[place,'Địa danh',80],[number,'Số/ký hiệu',80]])if(v.length>len)throw Error(l+' quá dài.');
+  return {method,company,to,dossier,body,representative,signRole:signRole||'[Chức danh cần kiểm tra]',place:place||'[Địa danh]',number:number||'[Số/ký hiệu]',date:date(x.date)};
+ }
+ const E=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[<>&"'']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
+ const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', word='http://schemas.openxmlformats.org/wordprocessingml/2006/main', ros='http://schemas.openxmlformats.org/officeDocument/2006/relationships',rp='http://schemas.openxmlformats.org/package/2006/relationships';
+ function line(t,{align='',size=26,bold=false,italic=false,after=110,before=0}={}){
+  return '<w:p><w:pPr>'+ (align?'<w:jc w:val="'+align+'"/>':'')+'<w:spacing w:before="'+before+'" w:after="'+after+'" w:line="300" w:lineRule="auto"/></w:pPr>'+
+  '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'+ (bold?'<w:b/>':'')+(italic?'<w:i/>':'')+'<w:color w:val="000000"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+E(t)+'</w:t></w:r></w:p>';
+ }
+ function block(a,b,left=3900,right=5450){
+  return '<w:tbl><w:tblPr><w:tblW w:w="'+(left+right)+'" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="'+left+'"/><w:gridCol w:w="'+right+'"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="'+left+'" w:type="dxa"/></w:tcPr>'+a+'</w:tc><w:tc><w:tcPr><w:tcW w:w="'+right+'" w:type="dxa"/></w:tcPr>'+b+'</w:tc></w:tr></w:tbl>';
+ }
+ function make(x,zip){
+  if(!x?.method?.allow)throw Error('Cần xác minh loại mẫu.');
+  const center={align:'center',after:90};
+  const company=x.company.split(/\r?\n/).slice(0,20);
+  const header=block(company.map((s,i)=>line(i===0?s.toLocaleUpperCase('vi'):s,{...center,bold:i===0,size:26})).join('')+line('Số: '+x.number,center)+line('V/v: '+x.dossier,{...center,size:24}),
+   line('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{...center,bold:true,size:25})+line('Độc lập - Tự do - Hạnh phúc',{...center,bold:true,size:27})+line('________________',center)+line(x.place+', '+x.date,{...center,italic:true,size:24}));
+  const body=line('DỰ THẢO · CHƯA KÝ',{align:'center',bold:true,size:22,before:130,after:155})+
+    line('Kính gửi: '+x.to,{align:'center',after:220})+
+    x.body.split(/\r?\n/).map(s=>line(s,{align:'both',after:125})).join('');
+  const signing=block(line('Nơi nhận:',{bold:true,italic:true,size:23})+line('- Như trên;',{size:23})+line('- Lưu: [Cần xác định].',{size:23}),
+    line(x.signRole.toLocaleUpperCase('vi'),{...center,bold:true})+line(' ',{...center,after:260})+line(' ',{...center,after:160})+line(x.representative,{...center,bold:true}),4550,4800);
+  // A4; 30 mm left, 15 mm right, 20 mm top/bottom. No signature or stamp.
+  const doc=xml+'<w:document xmlns:w="'+word+'"><w:body>'+header+body+signing+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const content={'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+   '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
+  return zip(content);
+ }
+ return {routes,sourceNote,lawBase,taxSource,classify,prepare,make};
+})();
+if(typeof module!=='undefined')module.exports=DocumentDraft;

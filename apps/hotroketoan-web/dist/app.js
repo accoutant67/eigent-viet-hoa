@@ -107,6 +107,7 @@ function render(){
   const heading=mk('h2',title);heading.id='workflow-name';heading.tabIndex=-1;work.append(heading,mk('p',desc,'subtitle'));
   const target=typeof WorkflowRegistry!=='undefined'?WorkflowRegistry.get(id):null;
   if(target&&target.route&&target.route!=='/#mst'){const own=mk('div',undefined,'row');const a=mk('a','Mở công cụ · '+target.status,'action');a.href=target.route;own.append(a);work.append(own);}
+  if(id==='quyet-toan'){const own=mk('div',undefined,'row');const a=mk('a','Rà nguồn TNDN','action alt');a.href='/tndn.html';own.append(a);work.append(own);}
   work.append(mk('h3','Tệp đầu vào'));
   const hint=mk('p','Tệp chỉ ở trong trình duyệt. Không có tệp nào tự chuyển sang chat.','hint');work.append(hint);
   const status=mk('p','','status'), area=mk('section');status.setAttribute('role','status');area.setAttribute('aria-live','polite');
