@@ -13,9 +13,36 @@ const DocumentDraft=(()=>{
  const clean=s=>String(s??'').trim();
  const fold=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
  const gates=/(?:\b(?:01\s*[/.-]\s*gtgt|03\s*[/.-]\s*tndn|05\s*[/.-]\s*(?:qtt|dk)|bctc|htkk|tk1\s*[- ]\s*ts|d02\s*[- ]\s*lt|bhxh\s*(?:600|607|608|630)|mau\s+bat\s+buoc|to\s+khai|bang\s+ke\s+dang\s+ky\s+thue|hop\s+dong\s+lao\s+dong|giay\s+uy\s+quyen)\b)/;
+ const categorySources=Object.freeze({
+  registration:['Đăng ký thuế','https://vpcp.dichvucong.gov.vn/p/home/dvc-chi-tiet-thu-tuc-nganh-doc.html?ma_thu_tuc=1.010241','đăng ký thuế cá nhân qua cơ quan chi trả 05-ĐK-TH-TCT','gdt.gov.vn dichvucong.gov.vn vanban.chinhphu.vn'],
+  tax:['Kê khai, quyết toán thuế','https://www.gdt.gov.vn/wps/portal','biểu mẫu kê khai quyết toán thuế','gdt.gov.vn vanban.chinhphu.vn dichvucong.gov.vn'],
+  insurance:['Bảo hiểm xã hội','https://baohiemxahoi.gov.vn/dich-vu-cong/Pages/default.aspx?ItemId=3','thành phần hồ sơ đăng ký điều chỉnh đóng BHXH','baohiemxahoi.gov.vn dichvucong.gov.vn'],
+  labor:['Hồ sơ lao động','https://vbpl.vn/','quy định nội dung mẫu hợp đồng lao động','vbpl.vn vanban.chinhphu.vn dichvucong.gov.vn'],
+  general:['Văn bản hành chính',SOURCE,'mẫu 1.5 công văn Nghị định 30/2020/NĐ-CP','vanban.chinhphu.vn datafiles.chinhphu.vn vbpl.vn'],
+  unknown:['Chưa xác định nhóm thủ tục',portal,'biểu mẫu thành phần hồ sơ thủ tục hành chính','dichvucong.gov.vn vanban.chinhphu.vn vbpl.vn']
+ });
+ const category=d=>{
+  d=fold(d);
+  if(/dang ky (?:ma so )?thue|dang ky mst|05[\s/.-]*dk/.test(d))return 'registration';
+  if(/\bbhxh\b|bao hiem xa hoi|\btk1\b|\bd02\b/.test(d))return 'insurance';
+  if(/hop dong lao dong|bao cao lao dong/.test(d))return 'labor';
+  if(/\b(?:gtgt|tncn|tndn|htkk|bctc)\b|quyet toan|to khai|khai thue/.test(d))return 'tax';
+  return 'unknown';
+ };
+ function lookup(kind,dossier){
+  const k=category(dossier), selected=k==='unknown'&&clean(dossier)&&kind!=='prescribed'&&classify(kind,dossier).allow?'general':k;
+  const [label,source,query,hosts]=categorySources[selected];
+  // Search URL uses only controlled public terms, never any form field contents.
+  const q=query+' ('+hosts.split(' ').map(x=>'site:'+x).join(' OR ')+')';
+  return {key:selected,label,source,search:'https://www.google.com/search?'+new URLSearchParams({q})};
+ }
+ function privateRequest(x){
+  const fields=[['Hồ sơ cần soạn','dossier'],['Kỳ/ngày áp dụng','period'],['Thông tin công ty','company'],['Kính gửi','recipient'],['Người đại diện','representative'],['Chức danh','signRole'],['Số/ký hiệu','number'],['Địa danh','place'],['Ngày ký dự kiến','date'],['Nội dung','body']];
+  return 'Tra nguồn chính thức và chọn mẫu áp dụng đúng thủ tục, đối tượng, cơ quan nhận và kỳ hồ sơ dưới đây. Đối chiếu hiệu lực và phụ lục; nếu không có mẫu bắt buộc, dùng thể thức phù hợp. Hỏi tôi đúng mục còn thiếu nếu không thể xác định mẫu. Điền đúng dữ liệu, dẫn nguồn và gửi bản Word chỉnh sửa được (hoặc báo nếu thủ tục bắt buộc định dạng khác). Không tự suy diễn, ký, gửi hay nộp hồ sơ.\n\n'+fields.flatMap(([label,k])=>clean(x[k])?[label+': '+clean(x[k])]:[]).join('\n');
+ }
  function classify(kind,dossier){
   const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
-  if(k==='prescribed'||gates.test(d))return {kind:'prescribed',allow:false,source:/gtgt|tndn|tncn|thue|htkk/.test(d)?taxSource:portal};
+  if(k==='prescribed'||gates.test(d)||category(d)!=='unknown')return {kind:'prescribed',allow:false,source:categorySources[category(d)][1]};
   return {kind:k,allow:true,source:SOURCE};
  }
  function short(x,label,max){const s=clean(x);if(!s)throw Error('Thiếu '+label+'.');if(s.length>max)throw Error(label+' dài quá '+max+' ký tự.');return s;}
@@ -64,6 +91,6 @@ const DocumentDraft=(()=>{
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
   return zip(content);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,prepare,make};
+ return {routes,sourceNote,lawBase,taxSource,classify,lookup,privateRequest,prepare,make};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

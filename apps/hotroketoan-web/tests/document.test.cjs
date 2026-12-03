@@ -5,3 +5,22 @@ t('Select general letter by scope and leave unsigned unknown numbering/role',()=
 t('Block statutory shortcuts, unknown kind and no user scope confirmation',()=>{for(const dossier of ['01/GTGT kỳ Q3','Bảng kê đăng ký thuế','Hồ sơ HTKK','Giấy ủy quyền'])a.throws(()=>D.prepare({...basic,dossier}),/mẫu của thủ tục/);a.throws(()=>D.prepare({...basic,kind:'other'}),/mẫu của thủ tục/);a.throws(()=>D.prepare({...basic,confirmed:false}),/Xác nhận/);});
 t('Preserve original words and escape XML; valid A4 local DOCX archive',()=>{const q=D.prepare({...basic,date:'2026-12-03'});let raw;D.make(q,parts=>raw=parts);const x=raw['word/document.xml'];a.equal(Object.keys(raw).length,3);a.match(x,/Chứng từ &amp; bổ sung/);a.match(x,/&lt;Nhận giả&gt;/);a.match(x,/Hai dòng &amp; dấu\./);a.match(x,/ngày 03 tháng 12 năm 2026/);a.match(x,/w:left="1701"/);a.match(x,/DỰ THẢO · CHƯA KÝ/);a.equal(Buffer.from(D.make(q,V.zip)).readUInt32LE(),0x04034b50);});
 t('Missing body, invalid dates and oversized company blocks; no silently clipped data',()=>{a.throws(()=>D.prepare({...basic,body:''}),/Thiếu nội dung/);a.throws(()=>D.prepare({...basic,date:'2026-02-30'}),/không tồn tại/);a.throws(()=>D.prepare({...basic,company:Array(22).fill('X').join('\n')}),/20 dòng/);});
+t('Official lookup routes by dossier; search query never includes user-entered text',()=>{
+ for(const [dossier,key,host] of [
+   ['Đăng ký MST 05ĐK-TH bí mật','registration','vpcp.dichvucong.gov.vn'],
+   ['BHXH báo tăng bí mật','insurance','baohiemxahoi.gov.vn'],
+   ['Quyết toán TNDN bí mật','tax','www.gdt.gov.vn'],
+   ['Hợp đồng lao động bí mật','labor','vbpl.vn'],
+   ['Hồ sơ lạ bí mật','unknown','dichvucong.gov.vn']
+ ]){
+   const r=D.lookup('prescribed',dossier);a.equal(r.key,key);a.equal(new URL(r.source).hostname,host);
+   const u=new URL(r.search);a.equal(u.origin,'https://www.google.com');a.match(u.searchParams.get('q'),/site:/);
+   a.doesNotMatch(u.searchParams.get('q'),/bí mật/);a.throws(()=>D.prepare({...basic,dossier,kind:'prescribed'}),/mẫu của thủ tục/);
+ }
+ a.equal(D.lookup('letter','Đề nghị bổ sung chứng từ').key,'general');
+});
+t('Private handoff includes only supplied fields and preserves applicable period',()=>{
+ const p=D.privateRequest({...basic,period:'Quý III/2026'});
+ for(const value of [basic.company,basic.recipient,basic.body,basic.representative,'Quý III/2026'])a.ok(p.includes(value));
+ a.doesNotMatch(p,/Số\/ký hiệu:/);a.match(p,/Không tự suy diễn/);
+});

@@ -24,3 +24,10 @@
 - Tài liệu: đã thêm dòng trắng quanh heading/danh sách để sửa MD022/MD032. Kiểm tra markdown và bộ test web chạy riêng. Lỗi Frontend Guardrails của ChatBox cũng xuất hiện trên nhánh main trước PR; không sửa hay bỏ kiểm đó trong gói web.
 - Các mẫu XML/XSD đối chứng và nhập HTKK vẫn chưa được thử trong vòng này.
 - Soạn công văn: 4 nhóm test; đã thử trên Chrome mẫu giả, tải DOCX và đọc lại 2 bảng thể thức, nội dung chỉnh được, chữ ký để trống. Thử loại 03/TNDN: công văn chung bị chặn và có đường dẫn cơ quan chính thức.
+
+## Soạn Word: tra nguồn và chuyển yêu cầu riêng
+
+- Mục Soạn Word nhận thêm kỳ/ngày áp dụng. Nút tra nguồn phân nhóm hồ sơ và đưa liên kết đến cổng chính thức.
+- Từ khóa tìm kiếm chỉ lấy từ danh mục công khai trong mã; không gửi dữ liệu người dùng đến công cụ tìm kiếm.
+- Nút sao chép chuẩn bị yêu cầu đầy đủ ngay trong trình duyệt; người dùng tự dán vào chat riêng. Không tự gửi, lưu hồ sơ hoặc tự chọn mẫu pháp định.
+- Kiểm thử bằng dữ liệu giả: chọn nguồn theo nhóm, kiểm nội dung truy vấn, sao chép kỳ và các trường có dữ liệu, chặn thay hồ sơ chuyên ngành bằng công văn chung, kiểm tệp DOCX của công văn chung.
