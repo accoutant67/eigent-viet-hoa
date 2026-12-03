@@ -1,0 +1,65 @@
+'use strict';
+const VatInput=(()=>{
+function xmlDoc(str){if(/<!DOCTYPE|<!ENTITY/i.test(str))throw Error('XML có khai báo DOCTYPE/ENTITY; không mở loại tệp này.');const d=new DOMParser().parseFromString(str,'text/xml');if(d.getElementsByTagName('parsererror').length)throw Error('XML không hợp lệ về cú pháp.');return d;}
+const els=(d,tag)=>Array.from(d.getElementsByTagNameNS('*',tag));
+const decode=new TextDecoder();
+async function zipReader(file){
+  const buf=await file.arrayBuffer(), v=new DataView(buf);let end=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===buf.byteLength){end=i;break;}
+  if(end<0)throw Error('Không đọc được gói Excel.');
+  let off=v.getUint32(end+16,true);const count=v.getUint16(end+10,true), entries=new Map();
+  if(count>2500)throw Error('Workbook có quá nhiều thành phần.');
+  for(let i=0;i<count;i++){
+    if(v.getUint32(off,true)!==0x02014b50)throw Error('Gói Excel bị lỗi.');
+    const method=v.getUint16(off+10,true), n=v.getUint32(off+20,true), size=v.getUint32(off+24,true), len=v.getUint16(off+28,true), start=v.getUint32(off+42,true);
+    const path=decode.decode(new Uint8Array(buf,off+46,len));
+    entries.set(path,{method,n,size,start});off+=46+len+v.getUint16(off+30,true)+v.getUint16(off+32,true);
+  }
+  let total=0;
+  return async function(path,optional=false){
+    const en=entries.get(path);if(!en){if(optional)return null;throw Error('Thiếu nội dung workbook: '+path);}
+    if(en.size>18*1024*1024||total+en.size>45*1024*1024)throw Error('Nội dung Excel quá lớn để xử lý trong trình duyệt.');
+    total+=en.size;
+    const p=en.start;if(v.getUint32(p,true)!==0x04034b50||v.getUint16(p+6,true)&1)throw Error('Gói Excel bị lỗi hoặc có mật khẩu.');
+    const start=p+30+v.getUint16(p+26,true)+v.getUint16(p+28,true);
+    const bytes=new Uint8Array(buf,start,en.n);
+    if(en.method===0&&bytes.length===en.size)return decode.decode(bytes);
+    if(en.method!==8||typeof DecompressionStream==='undefined')throw Error('Định dạng nén không được hỗ trợ; hãy xuất CSV UTF-8.');
+    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const out=new Uint8Array(en.size);let pos=0;
+    try{while(true){const q=await reader.read();if(q.done)break;if(pos+q.value.length>en.size)throw Error('Dữ liệu nén có kích thước bất thường.');out.set(q.value,pos);pos+=q.value.length;}}finally{await reader.cancel().catch(()=>{});}
+    if(pos!==en.size)throw Error('Dữ liệu Excel bị thiếu.');return decode.decode(out);
+  };
+}
+const colNo=s=>{let i=0;for(const c of (s.match(/^[A-Z]{1,3}/)||[''])[0])i=i*26+c.charCodeAt(0)-64;return i-1;};
+async function getSheets(file){
+  if(!file)throw Error('Chọn một bảng hóa đơn CSV hoặc XLSX.');
+  if(/\.csv$|\.tsv$/i.test(file.name))return [{name:file.name,rows:SkillEngine.csv(await file.text())}];
+  if(!/\.xlsx$/i.test(file.name))throw Error('Chỉ nhận CSV hoặc XLSX cho bảng hóa đơn.');
+  const read=await zipReader(file);
+  const wb=xmlDoc(await read('xl/workbook.xml')), rel=xmlDoc(await read('xl/_rels/workbook.xml.rels'));
+  const ss=await read('xl/sharedStrings.xml',true);const strings=ss?els(xmlDoc(ss),'si').map(s=>els(s,'t').map(t=>t.textContent).join('')):[];
+  const refs=new Map(els(rel,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+  const out=[];let n=0;
+  for(const sh of els(wb,'sheet')){
+    const id=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    const raw=refs.get(id)||'';const path=raw.startsWith('/')?raw.slice(1):'xl/'+raw;
+    if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path))throw Error('Có sheet không phải bảng tính tiêu chuẩn.');
+    const rows=[];
+    for(const r of els(xmlDoc(await read(path)),'row')){
+      const at=Number(r.getAttribute('r'))-1;if(!Number.isInteger(at)||at<0||at>50000||++n>50000)throw Error('Workbook vượt giới hạn 50.000 dòng.');
+      const row=[];
+      for(const c of els(r,'c')){
+        const i=colNo(c.getAttribute('r')||''), t=c.getAttribute('t');
+        if(i<0||i>=1024)continue;
+        if(els(c,'f').length)throw Error('Bảng có ô công thức. Hãy xác minh dữ liệu và dán giá trị vào bản sao trước khi rà.');
+        const val=els(c,'v')[0]?.textContent||'';
+        row[i]=t==='s'?(strings[Number(val)]||''):t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):val;
+      }rows[at]=Array.from(row,x=>x??'');
+    }
+    out.push({name:sh.getAttribute('name')||'Sheet',rows:Array.from(rows,r=>r||[])});
+  }
+  return out;
+}
+return {getSheets};
+})();
