@@ -1,4 +1,5 @@
 # Phạm vi kiểm thử bản web nghiệp vụ
+
 - Tất cả dữ liệu thử là giả lập. Không để file Excel, XML, ZIP, dữ liệu đầu vào hoặc kết quả thật trong GitHub hoặc thư mục triển khai.
 - Chạy từ thư mục web: `node --test tests/*.cjs`. Hai suite hóa đơn/nhật ký dùng bộ xác nhận có nhiều ca mỗi tệp; số suite Node không bằng tổng ca nghiệp vụ trong nhật ký. Không khẳng định đạt nếu runner hoặc GUI chưa thực sự được chạy.
 - Trình duyệt: thử trình chọn nghiệp vụ, mẫu giả, ngoại lệ, xác nhận, tải và mở lại phiên. Kiểm quyền lưu sai mật khẩu và thử lại sau tải trang. Dùng các nút tệp giả tại từng màn hình. Bộ fixture thực tế do người dùng cung cấp chỉ được đọc riêng, không được dùng cho CI công khai.
@@ -10,6 +11,16 @@
 - Các kiểm thử chưa thay thế nghiệm thu native HTKK, 05/QTT-TNCN, 03/TNDN, mẫu 05ĐK-TH, Word/PDF/ảnh, kiểm thử thiết bị iOS/Android thật hoặc kiểm thử phân quyền đa người dùng trên máy chủ (chưa có máy chủ lưu hồ sơ).
 
 ## Nhật ký lỗi và retest
+
 - Giao diện hóa đơn và TNCN bị tràn ở khung 375px (viewport thực 360px khi có thanh cuộn). Đã giữ min-width của ô grid ở 0, giới hạn chiều ngang input và để bảng cuộn trong chính bảng. Chạy lại trên Chrome với khung 375px: VAT, TNCN, hóa đơn, nhật ký, tiến độ đều 360px scrollWidth, bằng viewport. Chưa thử thiết bị iOS/Android thật.
 - Đã thử trên Chrome: duyệt và tải cặp ZIP 01/GTGT; lưu phiên mẫu mã hóa, tải lại trang, sai mật khẩu bị chặn, mở đúng và bấm rà lại, không khôi phục quyền duyệt; tải CSV tổng hợp TNCN, báo cáo hóa đơn, cân đối và tiến độ. Mẫu tải thử đều giả lập.
 - TNCN: 7 dòng, xử lý 2 và giữ lại 5 ngoại lệ; 22.000.000 thu nhập chịu thuế đã xác minh và 1.150.000 thuế đã khấu trừ theo dữ liệu giả. Không suy từ thực lãnh.
+
+## Luồng bổ sung và CI
+
+- TNDN: 8 nhóm Node; bộ giả lập 7 dòng, 6 qua rà và 1 giữ lại, cầu nối 40.000.000 → 43.000.000 → 33.000.000 VND; tạm nộp 4.500.000 theo dõi riêng. Không kết luận thuế phải nộp.
+- Công nợ: 8 nhóm Node; bộ giả lập 7 sao kê, 6 hóa đơn; 700.000 VND khớp chắc. Không cộng dòng mơ hồ hoặc ép ghép một-nhiều.
+- Gộp bảng: 4 ca Node; CSV/XLSX đảo thứ tự cột, nhóm trùng giữ cả hai dòng, số tiền lỗi không được cộng. Tệp XLSX đọc lại bằng openpyxl: đúng 3 sheet, định danh có số 0 đầu và ô giống công thức được lưu dưới dạng văn bản.
+- Tài liệu: đã thêm dòng trắng quanh heading/danh sách để sửa MD022/MD032. Kiểm tra markdown và bộ test web chạy riêng. Lỗi Frontend Guardrails của ChatBox cũng xuất hiện trên nhánh main trước PR; không sửa hay bỏ kiểm đó trong gói web.
+- Các mẫu XML/XSD đối chứng và nhập HTKK vẫn chưa được thử trong vòng này.
+- Soạn công văn: 4 nhóm test; đã thử trên Chrome mẫu giả, tải DOCX và đọc lại 2 bảng thể thức, nội dung chỉnh được, chữ ký để trống. Thử loại 03/TNDN: công văn chung bị chặn và có đường dẫn cơ quan chính thức.

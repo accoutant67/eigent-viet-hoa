@@ -23,3 +23,10 @@ Nếu cần đồng bộ nền: lựa chọn bật một thư mục chỉ đọc
 - [DuyAI Lab](https://duyailab.com/nghe/ke-toan/) và [bộ skill tham chiếu](https://github.com/nguyenvansuai/skill-ketoan-tai-chinh): học mẫu thao tác, diễn giải lại theo nhu cầu, không cài script hoặc dùng mức thuế từ prompt.
 - [Cục Thuế – Hỗ trợ kê khai](https://www.gdt.gov.vn/wps/portal/home/hotrokekhai): kiểm phiên bản, biểu mẫu và kỳ. Ghi nhận căn cứ và thử nghiệm trước khi áp dụng thay đổi; không suy từ tên file.
 - Tất cả các module thuế xuất dưới nhãn nội bộ khi chưa đủ căn cứ pháp định. Cần XML kết xuất/nhập đối chứng cùng phiên bản/kỳ và kiểm XSD. Không nộp, ký số hoặc ghi sổ.
+
+## Luồng soát xét bổ sung
+
+- `/tndn.html`: cầu nối nguồn kế toán theo năm, với điều chỉnh, lỗ và tạm nộp do người dùng xác nhận. Không xác định thuế phải nộp hoặc lập 03/TNDN.
+- `/bank.html`: khớp sao kê và hóa đơn một-một theo tham chiếu và số tiền, cùng phạm vi đã xác nhận. Không suy thanh toán từ số tiền, không ghi sổ.
+- `/merge.html`: gộp CSV/XLSX dạng giá trị, giữ truy vết tệp/sheet/dòng, giữ nhóm trùng trong ngoại lệ; xuất Excel có ba sheet. Không dùng để sửa mẫu gốc.
+- `/document.html`: công văn và giải trình chung từ thông tin nhập trực tiếp, xuất DOCX chỉnh được và không cần mẫu tải lên. Tham khảo [mẫu trình bày 1.5, Phụ lục III Nghị định 30/2020/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf#page=48). Với hồ sơ theo biểu mẫu bắt buộc, không sinh công văn thay thế; tra nguồn chính thức theo thủ tục, cơ quan nhận và kỳ. Đây không phải tổ hợp mẫu pháp định mọi hồ sơ.
