@@ -4,24 +4,36 @@
  const mk=(tag,label,cls)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;return n;};
  const inputs=['period','ver','mst','opening','deduct','scope'];
  let file=null,isSample=false,last=null,rev=0,templateFile=null,templateBusy=false;
+ const split={buy:null,sell:null};let savedSource=null,convertFile=null,convertBusy=false;
  const sampleInputs={period:'2026-07',version:'TT89',taxpayer:'0000000001',opening:'120000',deductible:'240000',scope:true};
  function download(name,data,type){
   const url=URL.createObjectURL(new Blob([data],{type}));const a=mk('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
  function invalidate(msg=''){
-  rev++;last=null;f('approve').checked=false;f('approve').disabled=true;f('export').disabled=true;f('export-template').disabled=true;
+  rev++;last=null;savedSource=null;f('export-xlsx').disabled=true;f('approve').checked=false;f('approve').disabled=true;f('export').disabled=true;f('export-template').disabled=true;
   f('results').replaceChildren(mk('p','Chưa có kết quả mới.','hint'));f('status').textContent=msg;
  }
- function setFile(x){
-  isSample=false;file=null;invalidate();
-  if(!x){f('filename').textContent='Chưa chọn tệp.';return;}
-  if(!/\.(csv|xlsx)$/i.test(x.name)||x.size>15*1024*1024){
-   f('filename').textContent='Chưa nhận tệp.';f('status').textContent='Chọn CSV hoặc XLSX, tối đa 15 MB.';return;
+ function clear(side){
+  if(side)split[side]=null;else file=null;
+  const su=side?'-'+side:'';
+  f('file'+su).value='';f('filename'+su).textContent='Chưa chọn tệp.';
+ }
+ function validFile(x,excelOnly=false){return (excelOnly?/\.xlsx$/i:/\.(csv|xlsx)$/i).test(x.name)&&x.size>0&&x.size<=15*1024*1024;}
+ function setFile(x,side=''){
+  if(!side){clear('buy');clear('sell');}else clear('');
+  isSample=false;invalidate();const su=side?'-'+side:'';
+  if(side)split[side]=null;else file=null;
+  if(!x){f('filename'+su).textContent='Chưa chọn tệp.';return;}
+  if(!validFile(x)){
+   clear(side);f('status').textContent='Chọn CSV hoặc XLSX, tối đa 15 MB mỗi tệp.';return;
   }
-  file=x;f('filename').textContent=x.name;
+  if(side)split[side]=x;else{file=x;f('combined').open=true;}
+  f('filename'+su).textContent=x.name;
  }
  function fillSample(){
-  file=null;isSample=true;f('file').value='';f('filename').textContent='Đang dùng 4 hóa đơn giả lập, không phải hồ sơ thật.';
+  for(const side of ['', 'buy','sell'])clear(side);
+  isSample=true;f('filename-buy').textContent='2 hóa đơn mua vào giả lập.';
+  f('filename-sell').textContent='2 hóa đơn bán ra giả lập.';
   f('period').value=sampleInputs.period;f('ver').value=sampleInputs.version;f('mst').value=sampleInputs.taxpayer;f('opening').value=sampleInputs.opening;f('deduct').value=sampleInputs.deductible;f('scope').checked=true;
   invalidate('Đã nạp dữ liệu giả.');void run();
  }
@@ -51,24 +63,63 @@
   invalidate('Đang soát dữ liệu…');const tick=rev;
   const options={period:f('period').value,version:f('ver').value,taxpayer:f('mst').value,opening:f('opening').value,deductible:f('deduct').value,scope:f('scope').checked};
   try{
-   if(!file&&!isSample)throw Error('Chọn tệp hoặc bấm Nạp dữ liệu giả.');
-   const sheets=isSample?[{name:'Giả lập',rows:[VatDraft.header,...VatDraft.sample]}]:await VatInput.getSheets(file);
+   const sides=[['buy','Mua',VatDraft.sample.slice(2)],['sell','Bán',VatDraft.sample.slice(0,2)]];
+   let sources;
+   if(isSample)sources=sides.map(([,side,rows])=>({side,sheets:[{name:'Giả lập',rows:[VatDraft.header,...rows]}]}));
+   else if(file)sources=[{sheets:await VatInput.getSheets(file)}];
+   else{
+    if(!split.buy||!split.sell)throw Error('Chọn cả hai bảng mua vào và bán ra. Nếu một bên không phát sinh, dùng bảng trống có tiêu đề.');
+    sources=await Promise.all(sides.map(async ([k,side])=>({side,sheets:await VatInput.getSheets(split[k])})));
+   }
    if(tick!==rev)return;
-   const x=VatDraft.review(VatDraft.fromSheets(sheets),options);if(tick!==rev)return;
-   if(x.complete)VatAudit.verify(x);
-   last=x.complete?x:null;draw(x);f('status').textContent=x.complete?'Đã rà dữ liệu. Kiểm chỉ tiêu rồi xác nhận để tải.':'Đã rà dữ liệu; cần xử lý ngoại lệ trước.';
+   const {x,sourceRows}=VatLedger.review(sources,options);
+   if(x.complete&&!file&&!isSample){
+    const csv=[VatDraft.header,...sourceRows.map(r=>VatDraft.header.map(k=>r[k]))].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    savedSource=new File([csv],'01GTGT_HAI_BANG_DA_GOP.csv',{type:'text/csv'});
+   }
+   last=x.complete?x:null;draw(x);f('status').textContent=x.complete?'Đã điền bảng kê. Kiểm chỉ tiêu rồi xác nhận để tải.':'Đã rà dữ liệu; cần xử lý ngoại lệ trước.';
   }catch(e){if(tick===rev)f('status').textContent=e.message||'Không đọc được tệp.';}
  }
  for(const id of inputs)f(id).addEventListener(id==='scope'?'change':'input',()=>invalidate());
- f('file').addEventListener('change',e=>setFile(e.target.files?.[0]));
- f('drop').addEventListener('dragover',e=>{e.preventDefault();f('drop').classList.add('over');});
- f('drop').addEventListener('dragleave',()=>f('drop').classList.remove('over'));
- f('drop').addEventListener('drop',e=>{e.preventDefault();f('drop').classList.remove('over');f('file').value='';setFile(e.dataTransfer.files?.[0]);});
+ function bindDrop(suf,onFile,onInvalid){
+  const drop=f('drop'+suf), input=f('file'+suf);
+  input.addEventListener('change',e=>onFile(e.target.files?.[0]));
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+  drop.addEventListener('drop',e=>{
+   e.preventDefault();drop.classList.remove('over');input.value='';
+   const files=e.dataTransfer.files;
+   if(files.length!==1){onFile(null);onInvalid();return;}onFile(files[0]);
+  });
+ }
+ for(const side of ['', 'buy','sell'])bindDrop(side?'-'+side:'',x=>setFile(x,side),()=>{f('status').textContent='Thả đúng một tệp vào mỗi ô.';});
+ bindDrop('-convert',x=>{
+  convertFile=x&&validFile(x,true)?x:null;
+  f('filename-convert').textContent=convertFile?.name??'Chưa chọn tệp.';
+  f('convert').disabled=!convertFile||convertBusy;
+  f('convert-status').textContent=x&&!convertFile?'Chọn Excel .xlsx do trang này tạo, tối đa 15 MB.':'';
+ },()=>{f('convert-status').textContent='Chỉ thả một Excel bảng kê.';});
+ f('convert').onclick=async()=>{
+  if(!convertFile||convertBusy)return;
+  const chosen=convertFile;convertBusy=true;f('convert').disabled=true;f('convert-status').textContent='Đang kiểm tra Excel…';
+  try{
+   const result=VatLedger.convert(await VatInput.getSheets(chosen));
+   if(convertFile!==chosen)return;
+   download(result.name,result.xml,'application/xml');
+   f('convert-status').textContent='Đã tạo XML nội bộ. Không nhập tệp này vào HTKK.';
+  }catch(e){if(convertFile===chosen)f('convert-status').textContent=e.message||'Không đọc được Excel.';}
+  finally{convertBusy=false;f('convert').disabled=!convertFile;}
+ };
  f('run').onclick=run;
  f('example').onclick=fillSample;
- f('template').onclick=()=>download('01GTGT_HOA_DON_GIA_LAP.csv',SkillEngine.safeCsv([VatDraft.header,...VatDraft.sample]),'text/csv;charset=utf-8');
+ f('template').onclick=()=>{
+  const buy=VatDraft.workbook({'Mua vào':[VatDraft.header,...VatDraft.sample.slice(2)]});
+  const sell=VatDraft.workbook({'Bán ra':[VatDraft.header,...VatDraft.sample.slice(0,2)]});
+  const blank=VatDraft.workbook({'Không phát sinh':[VatDraft.header]});
+  download('01GTGT_BANG_KE_MAU.zip',VatDraft.zip({'MUA_VAO_GIA_LAP.xlsx':buy,'BAN_RA_GIA_LAP.xlsx':sell,'KHONG_PHAT_SINH_TRANG.xlsx':blank}),'application/zip');
+ };
  function syncExport(){
-  f('export').disabled=!last||!f('approve').checked;
+  f('export').disabled=f('export-xlsx').disabled=!last||!f('approve').checked;
   f('export-template').disabled=!last||!f('approve').checked||!templateFile||templateBusy;
  }
  f('approve').addEventListener('change',syncExport);
@@ -88,14 +139,19 @@
    f('status').textContent='Đã tải bản sao mẫu với '+x.cellsWritten+' ô chỉ tiêu. Chưa điền thông tin doanh nghiệp và kỳ, không dùng để nộp.';
   }catch(e){if(tick===rev)f('status').textContent=e.message;}finally{templateBusy=false;syncExport();}
  };
- document.addEventListener('vat-session-export',e=>e.detail.provide({source:file,sample:isSample}));
+ document.addEventListener('vat-session-export',e=>e.detail.provide({source:file||savedSource,sample:isSample,pendingSplit:Boolean((split.buy||split.sell)&&!savedSource)}));
  document.addEventListener('vat-session-import',e=>{
   const {source,sample}=e.detail;
-  f('file').value='';f('template-file').value='';templateFile=null;
+  for(const side of ['', 'buy','sell'])clear(side);
+  f('template-file').value='';templateFile=null;
   if(source)setFile(source);
-  else if(sample){file=null;isSample=true;f('filename').textContent='Đã mở dữ liệu giả lập.';invalidate();}
+  else if(sample){file=null;isSample=true;f('filename-buy').textContent=f('filename-sell').textContent='Đã mở dữ liệu giả lập.';invalidate();}
   else setFile(null);
  });
+ f('export-xlsx').onclick=()=>{
+  if(!last||!f('approve').checked)return;
+  VatAudit.verify(last);download('01GTGT_'+last.version+'_'+last.period+'_BANG_KE.xlsx',VatDraft.xlsx(last),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ };
  f('export').onclick=()=>{
   if(!last||!f('approve').checked)return;
   VatAudit.verify(last);const {name,files}=VatDraft.pair(last);download(name,VatDraft.zip(files),'application/zip');

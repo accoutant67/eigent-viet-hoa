@@ -15,11 +15,12 @@
  let busy=false,records=[],generation=0;
  const set=s=>{status.textContent=s;};
  function snapshot(){
-  let found=false,source=null,sample=false;
+  let found=false,source=null,sample=false,pendingSplit=false;
   document.dispatchEvent(new CustomEvent('vat-session-export',{detail:{provide(x){
-   if(found)return;found=true;source=x?.source??null;sample=x?.sample===true;
+   if(found)return;found=true;source=x?.source??null;sample=x?.sample===true;pendingSplit=x?.pendingSplit===true;
   }}}));
   if(!found)throw Error('Chưa kết nối được chức năng lưu với biểu mẫu 01/GTGT.');
+  if(pendingSplit)throw Error('Bấm Điền bảng kê và xử lý ngoại lệ trước khi lưu hai bảng.');
   return {title:name.value,form:Object.fromEntries(k.map(i=>[i,i==='scope'?els[i].checked:els[i].value])),source,sample};
  }
  async function action(fn){
@@ -71,7 +72,7 @@
    for(const [id,value] of Object.entries(body.form)){
     if(id==='scope')els[id].checked=value;else els[id].value=value;
    }
-   set('Đã mở phiên “'+body.title+'”. Bấm Rà dữ liệu để tạo kết quả và xác nhận lại.');
+   set('Đã mở phiên “'+body.title+'”. Bấm Điền bảng kê để tạo kết quả và xác nhận lại.');
   }finally{body.source?.bytes.fill(0);}
  }));
  const drop=button('Xóa phiên',()=>action(async()=>{
@@ -87,7 +88,7 @@
  const actions=mk('div',null,'row');actions.append(save,restore,drop,reload);
  host.classList.add('workspace','vat-panel');
  host.append(mk('p','LƯU TRÊN THIẾT BỊ','subtag'),mk('h2','Phiên làm việc 01/GTGT'),
-  mk('p','Chỉ lưu khi bạn bấm Lưu. Tên phiên, thiết lập, tên và nội dung một tệp nguồn được mã hóa. Kết quả chưa lưu, sẽ tính lại khi mở.','hint'),
+  mk('p','Chỉ lưu khi bạn bấm Lưu. Tên phiên, thiết lập, tên và nội dung tệp nguồn được mã hóa. Hai bảng được lưu thành một bảng gộp sau khi đã điền thành công. Kết quả chưa lưu, sẽ tính lại khi mở.','hint'),
   form,actions,status,
   mk('p','Chỉ truy cập trên cùng website, thiết bị và hồ sơ trình duyệt. Không lưu khi dùng thiết bị dùng chung. Xóa dữ liệu trình duyệt hoặc quên mật khẩu thì không khôi phục được. Hãy tải kết quả cần giữ lâu dài.','hint'));
  sync();

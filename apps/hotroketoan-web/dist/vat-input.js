@@ -39,6 +39,7 @@ async function getSheets(file){
   const read=await zipReader(file);
   const wb=xmlDoc(await read('xl/workbook.xml')), rel=xmlDoc(await read('xl/_rels/workbook.xml.rels'));
   const ss=await read('xl/sharedStrings.xml',true);const strings=ss?els(xmlDoc(ss),'si').map(s=>els(s,'t').map(t=>t.textContent).join('')):[];
+  const date1904=['true','1'].includes(els(wb,'workbookPr')[0]?.getAttribute('date1904'));
   const refs=new Map(els(rel,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
   const out=[];let n=0;
   for(const sh of els(wb,'sheet')){
@@ -57,7 +58,7 @@ async function getSheets(file){
         row[i]=t==='s'?(strings[Number(val)]||''):t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):val;
       }rows[at]=Array.from(row,x=>x??'');
     }
-    out.push({name:sh.getAttribute('name')||'Sheet',rows:Array.from(rows,r=>r||[])});
+    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,rows:Array.from(rows,r=>r||[])});
   }
   return out;
 }

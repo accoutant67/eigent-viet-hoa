@@ -5,7 +5,7 @@ Bản nguồn đọc được của website Skill Kế Toán, tách khỏi Elect
 ## Chạy để kiểm
 - Node 20+; không cần cài gói Node. `node --test tests/*.cjs`.
 - Chạy `python3 -m http.server 8000 --directory dist`, mở localhost:8000. Một số khả năng (mã hóa/đọc folder) cần HTTPS hoặc localhost.
-- `/vat.html`: một bảng CSV/XLSX có mã chỉ tiêu được xác nhận. Tệp mẫu giả có trên giao diện. Chọn đúng mẫu/kỳ, rà và duyệt trước khi tải. Tải cặp soát xét XML + Excel từ cùng dữ liệu và có đối chiếu riêng. Tùy chọn điền 13 ô vào bản sao mẫu Excel đã được pin ở phía khách; không đưa file mẫu vào repo.
+- `/vat.html`: hai bảng CSV/XLSX mua vào, bán ra (hoặc một bảng gộp), đối chiếu và điền Excel bảng kê; chuyển lại chính Excel này sang XML nội bộ. Không nhập XML vào HTKK. [Hướng dẫn và giới hạn](docs/VAT-LEDGER.md).
 - `/invoice.html`: kiểm CSV/XML hóa đơn theo kỳ và ghi CSV ngoại lệ.
 - `/journal.html`: CSV bút toán Nợ/Có và danh mục tài khoản, cho cân đối phát sinh và số dư nếu đủ.
 - `/htkk.html`: danh mục tệp, chỉ xem folder trên thiết bị khi được cấp quyền cho tab. Không tự tải tệp lên hay đồng bộ lúc tab đóng.

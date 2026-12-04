@@ -3,3 +3,6 @@
 .vat-session-wrap{margin-top:16px}.vat-session-wrap .vat-fields input,.vat-session-wrap .vat-fields select{margin-bottom:9px}.vat-session-wrap .vat-fields label{min-width:0}.vat-session-wrap .vat-fields select{max-width:100%}
 /* Keep intrinsic table/file-input widths inside a narrow grid; scroll only the result table. */
 .vat-layout>.workspace{min-width:0}.vat-table-wrap{max-width:100%}.vat-layout input[type=file]{min-width:0;max-width:100%}@media(max-width:900px){.vat-layout{grid-template-columns:minmax(0,1fr)}}
+
+.vat-upload{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.vat-upload .drop{min-width:0;margin:0;overflow-wrap:anywhere}.vat-upload input[type=file]{width:100%}
+@media(max-width:650px){.vat-upload{grid-template-columns:minmax(0,1fr)}}

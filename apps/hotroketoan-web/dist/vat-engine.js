@@ -66,6 +66,7 @@ const VatDraft=(()=>{
    else if(day<p.start||day>=p.end)e.push('Ngày hóa đơn ngoài kỳ');
    if(!no||!series||no.length>45||series.length>45)e.push('Thiếu hoặc sai số/ký hiệu hóa đơn');
    if(!idok(sell)||!idok(buy)||!dir)e.push('MST hoặc chiều mua/bán chưa xác định duy nhất');
+   if(r.expectedDir&&dir&&r.expectedDir!==dir)e.push('Hóa đơn nằm sai bảng mua vào/bán ra');
    if(norm(r.trang_thai).toUpperCase()!=='NORMAL')e.push('Chỉ nhận trạng thái NORMAL; các trạng thái khác phải rà tay');
    let net,vat,gross;
    try{
@@ -101,7 +102,7 @@ const VatDraft=(()=>{
  const note='Dự thảo soát xét nội bộ. Không phải biểu mẫu pháp định; không nhập HTKK, ký hoặc nộp.';
  const scope='Không hỗ trợ [21], [32b], [34a], chi nhánh, phụ lục, điều chỉnh, hoàn thuế và chỉ tiêu chuyển kỳ. [22]/[25] lấy theo đầu vào đã xác minh; không tự suy ra.';
  const columns=['Dòng nguồn','Ngày','Chiều','Ký hiệu','Số','MST bán','MST mua','Chỉ tiêu tiền hàng','Chỉ tiêu thuế','Tiền hàng','Tiền thuế','Tổng tiền'];
- const details=x=>x.rows.map(r=>[r.ref,r.day,r.dir,r.series,r.no,r.sell,r.buy,r.code,r.taxCode,r.net,r.vat,r.gross]);
+ const details=x=>['Mua','Bán'].flatMap(dir=>x.rows.filter(r=>r.dir===dir)).map(r=>[r.ref,r.day,r.dir,r.series,r.no,r.sell,r.buy,r.code,r.taxCode,r.net,r.vat,r.gross]);
  function xml(x){
   if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
   const totals=order.map(k=>'<ChiTieu ma="'+k+'"'+(x.summary[k]===null?' trangThai="CHUA_XAC_NHAN"/>':'> '+x.summary[k]+' </ChiTieu>')).join('');
@@ -131,18 +132,24 @@ const VatDraft=(()=>{
    const at=' r="'+letter(j)+(i+1)+'"';return v==null?'':typeof v==='number'?'<c'+at+'><v>'+v+'</v></c>':'<c'+at+' t="inlineStr"><is><t xml:space="preserve">'+e(v)+'</t></is></c>';
   }).join('')+'</row>').join('')+'</sheetData></worksheet>';
  }
- function xlsx(x){
-  if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
-  const names=['ChiTieu','HoaDon','PhamVi'];
+ function workbook(sheets){
+  const names=Object.keys(sheets);
   const content={
   '[Content_Types].xml':xmlDecl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+names.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',
   '_rels/.rels':xmlDecl+'<Relationships xmlns="'+pNs+'"><Relationship Id="rId1" Type="'+rNs+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
   'xl/workbook.xml':xmlDecl+'<workbook xmlns="'+sheetNs+'" xmlns:r="'+rNs+'"><sheets>'+names.map((n,i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
   'xl/_rels/workbook.xml.rels':xmlDecl+'<Relationships xmlns="'+pNs+'">'+names.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rNs+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>',
-  'xl/worksheets/sheet1.xml':sheet([['Mã chỉ tiêu','Diễn giải','VND (dự thảo)','Trạng thái'],...order.map(k=>[k,labels[k],x.summary[k],x.summary[k]===null?'Chưa xác nhận':'Soát xét'])]),
-  'xl/worksheets/sheet2.xml':sheet([columns,...details(x)]),
-  'xl/worksheets/sheet3.xml':sheet([['Ghi chú',note],['Phạm vi',scope],['Mẫu đối chiếu',x.version],['Kỳ',x.period],['MST',x.taxpayer]])
+  ...Object.fromEntries(names.map((n,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheet(sheets[n])]))
   };return zip(content);
+ }
+ function xlsx(x){
+  if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
+  const ledger=(dir)=>[[...header,'Dòng nguồn'],...x.rows.filter(r=>r.dir===dir).map(r=>[r.day,r.no,r.series,r.sell,r.buy,'NORMAL',r.net,r.vat,r.gross,r.code,r.taxCode,r.ref])];
+  return workbook({
+   'ChiTieu':[['Mã chỉ tiêu','Diễn giải','VND (dự thảo)','Trạng thái'],...order.map(k=>[k,labels[k],x.summary[k],x.summary[k]===null?'Chưa xác nhận':'Soát xét'])],
+   'Mua vào':ledger('Mua'),'Bán ra':ledger('Bán'),
+   'PhamVi':[['Định dạng','SKILL_01GTGT_LEDGER_V1'],['Ghi chú',note],['Phạm vi',scope],['Mẫu đối chiếu',x.version],['Kỳ',x.period],['MST',x.taxpayer]]
+  });
  }
  function pair(x){const name='SOAT_XET_01GTGT_'+x.version+'_'+x.period;return {name:name+'.zip',files:{[name+'.xlsx']:xlsx(x),[name+'.xml']:xml(x)}};}
  const sample=[
@@ -151,6 +158,6 @@ const VatDraft=(()=>{
  ['2026-07-16','001','TESTB','0000000004','0000000001','NORMAL','3000000','240000','3240000','23','24'],
  ['2026-07-21','001','TESTC','0000000005','0000000001','NORMAL','1000000','100000','1100000','23a','24a']
  ];
- return {header,order,labels,scope,note,fromSheets,review,xml,xlsx,zip,pair,sample};
+ return {header,order,labels,scope,note,fromSheets,review,xml,xlsx,workbook,zip,pair,sample};
 })();
 if(typeof module!=='undefined')module.exports=VatDraft;
