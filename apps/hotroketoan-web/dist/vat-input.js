@@ -10,26 +10,32 @@ async function zipReader(file){
   let off=v.getUint32(end+16,true);const count=v.getUint16(end+10,true), entries=new Map();
   if(count>2500)throw Error('Workbook có quá nhiều thành phần.');
   for(let i=0;i<count;i++){
-    if(v.getUint32(off,true)!==0x02014b50)throw Error('Gói Excel bị lỗi.');
+    if(off<0||off+46>end||v.getUint32(off,true)!==0x02014b50)throw Error('Gói Excel bị lỗi.');
     const method=v.getUint16(off+10,true), n=v.getUint32(off+20,true), size=v.getUint32(off+24,true), len=v.getUint16(off+28,true), start=v.getUint32(off+42,true);
     const path=decode.decode(new Uint8Array(buf,off+46,len));
-    entries.set(path,{method,n,size,start});off+=46+len+v.getUint16(off+30,true)+v.getUint16(off+32,true);
+    const next=off+46+len+v.getUint16(off+30,true)+v.getUint16(off+32,true);
+    if(next>end||entries.has(path)||!path||path.startsWith('/')||path.includes('\\')||path.split('/').some(p=>p==='..'||p==='.'))throw Error('Tên hoặc cấu trúc thành phần Excel không hợp lệ.');
+    entries.set(path,{method,n,size,start});off=next;
   }
+  if(off!==end)throw Error('Danh mục thành phần Excel bị lỗi.');
   let total=0;
-  return async function(path,optional=false){
+  const take=async function(path,optional=false){
     const en=entries.get(path);if(!en){if(optional)return null;throw Error('Thiếu nội dung workbook: '+path);}
     if(en.size>18*1024*1024||total+en.size>45*1024*1024)throw Error('Nội dung Excel quá lớn để xử lý trong trình duyệt.');
     total+=en.size;
-    const p=en.start;if(v.getUint32(p,true)!==0x04034b50||v.getUint16(p+6,true)&1)throw Error('Gói Excel bị lỗi hoặc có mật khẩu.');
+    const p=en.start;if(p+30>end||v.getUint32(p,true)!==0x04034b50||v.getUint16(p+6,true)&1)throw Error('Gói Excel bị lỗi hoặc có mật khẩu.');
     const start=p+30+v.getUint16(p+26,true)+v.getUint16(p+28,true);
+    if(start+en.n>end)throw Error('Thành phần Excel bị cắt hoặc không hợp lệ.');
     const bytes=new Uint8Array(buf,start,en.n);
-    if(en.method===0&&bytes.length===en.size)return decode.decode(bytes);
+    if(en.method===0&&bytes.length===en.size)return bytes;
     if(en.method!==8||typeof DecompressionStream==='undefined')throw Error('Định dạng nén không được hỗ trợ; hãy xuất CSV UTF-8.');
     const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
     const out=new Uint8Array(en.size);let pos=0;
     try{while(true){const q=await reader.read();if(q.done)break;if(pos+q.value.length>en.size)throw Error('Dữ liệu nén có kích thước bất thường.');out.set(q.value,pos);pos+=q.value.length;}}finally{await reader.cancel().catch(()=>{});}
-    if(pos!==en.size)throw Error('Dữ liệu Excel bị thiếu.');return decode.decode(out);
+    if(pos!==en.size)throw Error('Dữ liệu Excel bị thiếu.');return out;
   };
+  const read=async(path,optional=false)=>{const b=await take(path,optional);return b===null?null:decode.decode(b);};
+  read.take=take;read.entries=[...entries.keys()];return read;
 }
 const colNo=s=>{let i=0;for(const c of (s.match(/^[A-Z]{1,3}/)||[''])[0])i=i*26+c.charCodeAt(0)-64;return i-1;};
 async function getSheets(file){
@@ -62,5 +68,5 @@ async function getSheets(file){
   }
   return out;
 }
-return {getSheets};
+return {getSheets,zipReader,xmlDoc,els};
 })();
