@@ -32,3 +32,14 @@ test('Explicit cover letter can describe replacement and supplemental filing wit
  a.equal(out.companion,true);const xml=docXml(out);a.doesNotMatch(xml,/không thay biểu mẫu hoặc hồ sơ bắt buộc/);a.match(xml,/Hóa đơn số 001/);
  a.doesNotMatch(xml,/04\/SS-HĐĐT|01\/TB-CQT/);
 });
+
+test('Explicit invoice explanation letter stays a letter for a replaced invoice',()=>{
+ const data={...base,dossier:'Công văn giải trình về hóa đơn thay thế',body:'Hóa đơn đã được thay thế. Đề nghị tiếp nhận giải trình kèm hồ sơ khai bổ sung.',invoice:{flow:'other'}};
+ const out=D.generalRequest(data,{hasChecklist:true});
+ a.equal(out.companion,true);
+ a.match(docXml(out),/hóa đơn thay thế/i);
+ a.doesNotMatch(docXml(out),/04\/SS-HĐĐT/);
+ a.equal(D.generalRequest({...data,dossier:'Mẫu 04/SS-HĐĐT'}),null);
+ a.equal(D.generalRequest({...data,notice:'04/SS-HĐĐT'}),null);
+ a.equal(D.generalRequest({...data,invoice:{flow:'notice'}}),null);
+});

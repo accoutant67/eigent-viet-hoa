@@ -343,7 +343,8 @@ const DocumentDraft=(()=>{
   const title=fold(generalTitle(x.dossier)), text=fold(x.body);
   if(!title||gates.test(title)||/\b(?:mau\s*(?:so|bat buoc)|phu luc\s*(?:[ivx]+|\d+)|giay chung nhan|bien ban xu phat|quyet dinh|bao cao tai chinh)\b|\b\d{2}\s*\/\s*[a-z]{2}/.test(title))return null;
   // Explicit separate letter may describe a named tax procedure, but never generates that procedure's form.
-  if(/^cong van (?:giai trinh |trinh bay |de nghi )?(?:gui|kem|dinh kem)\b/.test(title))
+  if(/^cong van (?:giai trinh |trinh bay |de nghi )?(?:gui|kem|dinh kem)\b/.test(title)||
+    (x.invoice?.flow==='other'&&!clean(x.notice)&&/^cong van giai trinh\b/.test(title)&&routing(x)==='invoice'))
    return {kind:/giai trinh/.test(title)?'explanation':'letter',companion:true,titled:false};
   if(hasChecklist||clean(x.notice)||routing(x)==='invoice'||needsInvoiceCheck(title+' '+text)||gates.test(text)||category(title)!=='unknown'
    ||/\b(?:khai bo sung|quyet toan thue|hoan thue|bao hiem|dang ky|cap phep|nha nuoc cap)\b/.test(title))return null;

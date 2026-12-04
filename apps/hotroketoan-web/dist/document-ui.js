@@ -24,12 +24,21 @@ function fields(){
 }
 for(const id of [...ids,...Object.values(hrIds),...Object.values(invIds),'hrAuthority','invConfirmed','template']) f(id).addEventListener(['template','hrAuthority','invConfirmed','invFlow','invKind','invMistake'].includes(id)?'change':'input',()=>{gen++;clear();busy(false);if(['dossier','notice','body','invFlow'].includes(id))fields();});
 fields();
-f('companion').addEventListener('click',()=>{
- f('dossier').value='Công văn giải trình gửi kèm về việc xử lý hóa đơn';
+function chooseCompanion({generate=false}={}){
+ const subject=f('dossier').value.trim();
+ if(!/^công văn giải trình gửi kèm(?:\s|$)/iu.test(subject)){
+  const topic=subject.replace(/^(?:công văn\s+)?giải trình\s*/iu,'').replace(/^về việc\s*/iu,'').trim();
+  const title=topic&&!/\b04\s*\/\s*SS\b/iu.test(topic)
+   ?'Công văn giải trình gửi kèm về việc '+topic
+   :'Công văn giải trình gửi kèm về việc xử lý hóa đơn';
+  f('dossier').value=title.length<=180&&DocumentDraft.generalKind({...values(),dossier:title})?.companion?title:'Công văn giải trình gửi kèm về việc xử lý hóa đơn';
+ }
  f('dossier').dispatchEvent(new Event('input',{bubbles:true}));
- f('status').textContent='Đang chọn công văn gửi kèm, không thay tờ khai. Nêu sự việc và đề nghị trong ô nội dung rồi bấm Tạo văn bản.';
+ if(generate){f('form').requestSubmit();return;}
+ f('status').textContent='Đang soạn công văn gửi kèm, không thay tờ khai. Bấm Tạo văn bản để lấy file.';
  f('body').focus();
-});
+}
+f('companion').addEventListener('click',()=>chooseCompanion());
 const dateVal=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'';
 function templateValues(x){return {
  TEN_CONG_TY:x.company,MA_SO_THUE:x.taxId,DIA_CHI:x.address,KINH_GUI:x.recipient,
@@ -151,7 +160,13 @@ f('form').addEventListener('submit',async event=>{
    const info=e('details'),anchor=e('a','Thông tư 91/2026/TT-BTC · Phụ lục III');anchor.href=draft.source;anchor.target='_blank';anchor.rel='noopener noreferrer';info.append(e('summary','Nguồn biểu mẫu'),anchor);f('result').append(info);
   }catch(err){if(my===gen){
    f('status').textContent=err.message;
-   if(data.invoice.flow==='other'&&DocumentDraft.invoiceResult(data).filing)f('result').append(e('p','Khai bổ sung là hồ sơ riêng. Cần loại tờ khai, kỳ kê khai và dữ liệu trước/sau điều chỉnh; Word 04/SS-HĐĐT không thay được hồ sơ này.'));
+   if(data.invoice.flow==='other'){
+    if(DocumentDraft.invoiceResult(data).filing)f('result').append(e('p','Nếu cần nộp hồ sơ khai bổ sung, công văn không thay tờ khai.'));
+    const companion=e('button','Tạo công văn giải trình Word từ nội dung đã nhập');
+    companion.type='button';companion.className='doc-companion';
+    companion.onclick=()=>{f('format').value='docx';chooseCompanion({generate:true});};
+    f('result').append(companion);
+   }
   }}finally{if(my===gen)busy(false);}
   return;
  }
