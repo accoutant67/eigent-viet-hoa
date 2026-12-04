@@ -10,3 +10,8 @@
 - BHXH 600: 5 bài XLSX với workbook dựng từ đầu, không dùng dữ liệu thật. Xác minh ô ngày nhuận, ngày để trống, số 0 đầu, công thức và giá trị lưu; chặn ngày sai, thiếu ngày sinh khi đăng ký lần đầu, trùng STT và phụ lục không khớp. Bản production từ chối đúng dấu hiệu workbook giả; bài kiểm thử mô phỏng dấu hiệu mẫu bằng môi trường cô lập. Không phải kiểm nhập VNPT.
 - HTKK 01/GTGT: 7 kỳ vọng XSD bằng dữ liệu tổng hợp dùng tham chiếu chính thức 5.8.6 được ghim; XSD vẫn chấp nhận tổng sai về số học. Không tạo tờ khai nộp và chưa chạy HTKK Windows.
 - Chạy lại: `NODE_PATH=/path/to/node_modules node --test scripts/qa-bhxh600-synthetic.cjs`; `python3 -B scripts/qa-htkk-vat-controls.py /path/to/pinned-htkk-schemas`. Các tham chiếu của nhà phát hành không có trong Git.
+
+## Tiếp theo sau kết nối Windows
+- Mục 12/13: kiểm lại trên giao diện DOM mô phỏng, từ XML hóa đơn giả tới tệp CSV tải xuống. Cờ MST bên mua khác, nguồn XML hỏng, và xóa khi đang đọc được kiểm; luồng không gọi mạng.
+- Mục 22: bản thử lõi đối chiếu từ bảng cân đối phát sinh xuất bởi mô-đun Nhật ký. Bắt buộc bảng phân loại được duyệt; kiểm số dư lăn kỳ, dựa trên tính chất đã khai, và cân tài sản/nguồn vốn. Không tự phân loại hoặc chuẩn hóa thành BCTC pháp định; chưa có giao diện.
+- Windows đã kết nối nhưng phiên HTKK đang dùng công ty thật. Không mở hồ sơ và chưa chạy xuất/nhập XML trên máy đó. Trước hết cần môi trường Windows thử tách riêng, không tự thay đổi cấu hình máy người dùng.

@@ -1,0 +1,44 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const read=name=>fs.readFileSync(path.resolve(__dirname,'../dist',name),'utf8');
+const XML='<HDon xmlns="urn:synthetic"><DLHDon><TTChung><NLap>2026-07-01</NLap><SHDon>0001</SHDon><KHHDon>TESTA</KHHDon><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><MST>0000000001</MST></NBan><NMua><MST>0000000002-001</MST></NMua><TToan><TgTCThue>100</TgTCThue><TgTThue>8</TgTThue><TgTTTBSo>108</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>';
+test('invoice UI validates synthetic buyer MST, exports exceptions and clears local session',{skip:!process.env.SKILL_TEST_JSDOM},async()=>{
+ const {JSDOM}=require(process.env.SKILL_TEST_JSDOM);
+ const dom=new JSDOM(read('invoice.html'),{url:'https://skillketoan.pages.dev/invoice',runScripts:'outside-only'});
+ try{
+  const w=dom.window,$=id=>w.document.getElementById('inv-'+id),out=[],windowEvents=[];
+  const xmlFile=(name,text,load)=>{const bytes=new TextEncoder().encode(text);return {name,size:bytes.length,arrayBuffer:load??(async()=>bytes.buffer)};};
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  const select=files=>{Object.defineProperty($('file'),'files',{configurable:true,value:files});$('file').dispatchEvent(new w.Event('change'));};
+  w.TextDecoder=TextDecoder;
+  w.fetch=()=>{windowEvents.push('fetch');throw Error('Unexpected network request');};
+  w.XMLHttpRequest.prototype.open=function(){windowEvents.push('XHR');throw Error('Unexpected network request');};
+  w.URL.createObjectURL=blob=>(out.push({blob}),'blob:invoice-fixture');
+  w.URL.revokeObjectURL=()=>{};
+  w.HTMLAnchorElement.prototype.click=function(){out.at(-1).name=this.download;};
+  w.eval(['engine.js','invoice-core.js','invoice-ui.js'].map(read).join('\n'));
+  const source=w.document.querySelector('a[href="https://hoadondientu.gdt.gov.vn/"]');
+  assert.equal(source.target,'_blank');assert.equal(source.rel,'noopener noreferrer');
+  select([xmlFile('gia-lap.xml',XML)]);
+  $('period').value='2026-07';$('buyer').value='0000000002001';$('run').click();await settle();
+  assert.match($('summary').textContent,/1 mục · 0 mục cần rà/);
+  assert.match($('rows').textContent,/0001/);
+  $('buyer').value='0000000002';$('buyer').dispatchEvent(new w.Event('input'));
+  assert.equal($('report').disabled,true);assert.equal($('rows').childElementCount,0);
+  const drop=new w.Event('drop',{cancelable:true});
+  Object.defineProperty(drop,'dataTransfer',{value:{files:[xmlFile('gia-lap.xml',XML),xmlFile('hong.xml','<HDon')]}});
+  $('drop').dispatchEvent(drop);assert.equal(drop.defaultPrevented,true);$('run').click();await settle();
+  assert.match($('summary').textContent,/2 mục · 2 mục cần rà/);
+  assert.match($('rows').textContent,/MST bên mua trên tệp không khớp/);
+  assert.match($('rows').textContent,/Tệp không đọc được/);
+  $('report').click();assert.equal(out[0].name,'SOAT_XET_HOA_DON.csv');
+  const csv=await new Promise((resolve,reject)=>{const f=new w.FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsText(out[0].blob);});
+  for(const value of ['gia-lap.xml','0001','0000000002-001','MST_MUA_LECH','hong.xml','TEP'])assert.ok(csv.includes(value),value);
+  let release;
+  select([xmlFile('cham.xml',XML,()=>new Promise(resolve=>{release=resolve;}))]);$('run').click();
+  assert.match($('summary').textContent,/Đang đọc/);
+  $('reset').click();release(new TextEncoder().encode(XML).buffer);await settle();
+  assert.equal($('buyer').value,'');assert.equal($('period').value,'');assert.equal($('rows').childElementCount,0);assert.equal($('report').disabled,true);
+  assert.deepEqual(windowEvents,[]);
+ }finally{dom.window.close();}
+});
