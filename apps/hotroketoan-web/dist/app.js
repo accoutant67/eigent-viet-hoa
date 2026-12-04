@@ -42,8 +42,7 @@ function catalogUI(){
 function xmlDoc(str){if(/<!DOCTYPE|<!ENTITY/i.test(str))throw Error('XML có khai báo DOCTYPE/ENTITY; không mở loại tệp này.');const d=new DOMParser().parseFromString(str,'text/xml');if(d.getElementsByTagName('parsererror').length)throw Error('XML không hợp lệ về cú pháp.');return d;}
 async function getSheets(file){
   if(!file)throw Error('Cần danh sách công nhân và kết quả NIBOT.');
-  if(/\.csv$|\.tsv$/i.test(file.name))return [{name:file.name,rows:SkillEngine.csv(await file.text())}];
-  if(!/\.xlsx?$/i.test(file.name))throw Error('Danh sách công nhân và NIBOT phải là Excel hoặc CSV.');
+  if(!/\.xlsx?$/i.test(file.name))throw Error('Danh sách công nhân và NIBOT phải là Excel (.xlsx hoặc .xls).');
   return MstHtkk.tables(XLSX,new Uint8Array(await file.arrayBuffer()));
 }
 function render(){
@@ -52,7 +51,7 @@ function render(){
   queueMicrotask(()=>document.dispatchEvent(new Event('workbench:draft-scope')));
   const heading=mk('h2',title);heading.id='workflow-name';heading.tabIndex=-1;work.append(heading,mk('p',desc,'subtitle'));
   const target=typeof WorkflowRegistry!=='undefined'?WorkflowRegistry.get(id):null;
-  if(target&&target.route&&target.route!=='/#mst'){const own=mk('div',undefined,'row');const a=mk('a','Mở công cụ · '+target.status,'action');a.href=target.route;own.append(a);work.append(own);}
+  if(target&&target.release!=='candidate'&&target.route&&target.route!=='/#mst'){const own=mk('div',undefined,'row');const a=mk('a','Mở công cụ · '+target.status,'action');a.href=target.route;own.append(a);work.append(own);}
   if(id==='quyet-toan'){const own=mk('div',undefined,'row');const a=mk('a','Rà nguồn TNDN','action alt');a.href='/tndn.html';own.append(a);work.append(own);}
   if(id!=='mst'){
    work.append(mk('h3','Tệp đầu vào'));
@@ -61,16 +60,19 @@ function render(){
   const status=mk('p','','status'), area=mk('section');status.setAttribute('role','status');area.setAttribute('aria-live','polite');
   const names=[];
   function put(index,arr){
-    const valid=arr.filter(f=>f.size<=fileCap);
-    if(valid.length!==arr.length){status.textContent='Có tệp vượt 20 MiB, chưa nhận tệp đó.';}
+    const can=f=>id==='mst'?(index===2?/\.xls$/i:/\.xlsx?$/i).test(f.name):id==='to-khai'?/\.xml$/i.test(f.name):['van-ban','ocr'].includes(id)||/\.(xlsx?|xml)$/i.test(f.name);
+    const valid=arr.filter(f=>f.size<=fileCap&&can(f));
+    if(valid.length!==arr.length){status.textContent='Có tệp sai định dạng yêu cầu hoặc vượt 20 MiB.';}
     else status.textContent='';
     files[index]=valid;globalThis.WorkDraftFiles?.note('work-source-'+index,valid);names[index].textContent=valid.map(f=>f.name).join(', ')||'Chưa chọn tệp';
     run++;area.replaceChildren();
   }
   inputLabels.split('|').forEach((label,index)=>{
     const slot=mk('label',undefined,'drop'),input=mk('input');input.type='file';input.id='work-source-'+index;input.multiple=!(id==='mst');
-    if(id==='mst'&&index<2)input.accept='.xlsx,.xls,.csv,.tsv';
+    if(id==='mst'&&index<2)input.accept='.xlsx,.xls';
     if(id==='mst'&&index===2)input.accept='.xls';
+    if(id==='to-khai')input.accept='.xml';
+    if(!['mst','to-khai','van-ban','ocr'].includes(id))input.accept='.xlsx,.xls,.xml';
     input.onchange=()=>put(index,Array.from(input.files));names[index]=mk('small','Chưa chọn tệp');
     slot.append(mk('strong',label),input,names[index]);slot.ondragover=e=>{e.preventDefault();slot.classList.add('over');};slot.ondragleave=()=>slot.classList.remove('over');
     slot.ondrop=e=>{e.preventDefault();slot.classList.remove('over');const items=Array.from(e.dataTransfer.files);put(index,input.multiple?items:items.slice(0,1));};work.append(slot);
@@ -116,7 +118,7 @@ function render(){
       status.textContent='Đang đọc XML…';const lines=[];
       for(const f of xf){try{const d=xmlDoc(await f.text()), r=d.documentElement;lines.push(f.name+' | Đọc được XML | Phần tử gốc: '+r.localName+' | Namespace: '+(r.namespaceURI||'(không có)'));}catch(e){lines.push(f.name+' | '+e.message);}}
       if(token!==run)return;const ul=mk('ul');lines.forEach(l=>ul.append(mk('li',l)));
-      area.replaceChildren(mk('h3','Kết quả kiểm tra cú pháp'),ul,mk('p','Chưa kiểm XSD, nghiệp vụ, chữ ký hoặc nhập HTKK.','hint'),action('Tải báo cáo',()=>download('kiem-tra-cu-phap-xml.txt',lines.join('\n'))));status.textContent='Đã kiểm tra '+xf.length+' tệp XML.';
+      area.replaceChildren(mk('h3','Kết quả kiểm tra cú pháp'),ul,mk('p','Chưa kiểm XSD, nghiệp vụ, chữ ký hoặc nhập HTKK.','hint'),action('Tải báo cáo Excel',()=>XlsxWorkflow.save('kiem-tra-cu-phap-xml.xlsx',{KiemTra:[['Kết quả kiểm tra cú pháp'],...lines.map(l=>[l])]})));status.textContent='Đã kiểm tra '+xf.length+' tệp XML.';
     }));
   }
   if(id==='van-ban'){

@@ -4,9 +4,10 @@
  const cols=['id','ngay','loai','so_tien','ngay_kich_ban'];
  let file,r,tick=0;
  function invalidate(){tick++;r=null;$('out').replaceChildren();$('save').disabled=true;$('status').textContent='Chưa tính.';}
- function calculate(text){
-  const rows=SkillEngine.csv(text), header=rows.shift()?.map(x=>x.trim());
-  if(!header||header.join(',')!==cols.join(','))throw Error('Dùng đúng tiêu đề CSV như hướng dẫn.');
+ const demo=[cols,['A','2026-12-07','THU','500','2026-12-14'],['B','2026-12-13','CHI','1200','']];
+ function calculate(input){
+  const rows=input.slice(),header=rows.shift()?.map(x=>x.trim());
+  if(!header||header.join(',')!==cols.join(','))throw Error('Dùng đúng tiêu đề Excel như hướng dẫn.');
   const a=rows.map((x,i)=>({x,line:i+2})).filter(o=>o.x.some(x=>x.trim())).map(o=>{
    if(o.x.length!==5)throw Error('Sai số cột ở dòng '+o.line+'.');
    const [id,date,side,amount,scenarioDate]=o.x;return {id,date,side,amount,scenarioDate,line:o.line};
@@ -22,14 +23,14 @@
  for(const x of ['start','opening'])$(x).oninput=invalidate;
  $('files').onchange=e=>{file=e.target.files[0];invalidate();};
  $('run').onclick=async()=>{invalidate();const rev=tick;try{
-  if(!file||!/\.csv$/i.test(file.name)||file.size>5*1024*1024)throw Error('Chọn một CSV UTF-8 tối đa 5 MB.');
-  const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-  if(rev===tick)calculate(text);
+  const rows=await XlsxWorkflow.readRows(file);
+  if(rev===tick)calculate(rows);
  }catch(e){if(rev===tick)$('status').textContent=e.message;}};
- $('sample').onclick=()=>{invalidate();file=null;$('files').value='';$('start').value='2026-12-07';$('opening').value='1000';calculate(cols.join(',')+'\nA,2026-12-07,THU,500,2026-12-14\nB,2026-12-13,CHI,1200,');};
+ $('sample').onclick=()=>{invalidate();file=null;$('files').value='';$('start').value='2026-12-07';$('opening').value='1000';calculate(demo);};
+ $('sample-file').onclick=()=>XlsxWorkflow.save('Mau-du-bao-dong-tien.xlsx',{DuKien:demo});
  $('save').onclick=()=>{if(!r||r.blocked)return;
   const book=XLSX.utils.book_new();
-  const detail=[['Dòng CSV','Mã','Ngày gốc','Ngày kịch bản','Loại','Số tiền','Tuần gốc','Tuần kịch bản'],...r.audited.map(x=>[x.line,x.id,x.date,x.scenario||x.date,x.side,x.amount.toString(),x.base===null?'Ngoài kỳ':x.base+1,x.alt===null?'Ngoài kỳ':x.alt+1])];
+  const detail=[['Dòng Excel','Mã','Ngày gốc','Ngày kịch bản','Loại','Số tiền','Tuần gốc','Tuần kịch bản'],...r.audited.map(x=>[x.line,x.id,x.date,x.scenario||x.date,x.side,x.amount.toString(),x.base===null?'Ngoài kỳ':x.base+1,x.alt===null?'Ngoài kỳ':x.alt+1])];
   for(const [name, rows] of [['DuBao13Tuan',summary(r)],['Nguon',detail]])XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),name);
   XLSX.writeFile(book,'Du-bao-dong-tien-13-tuan.xlsx');
  };

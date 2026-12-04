@@ -27,7 +27,7 @@ test('Large VND totals use exact integer arithmetic',()=>{
  const x=check('01,VAO,9999999999999\n02,VAO,9999999999999','999999999999999','0');
  a.equal(x.calculated,1019999999999997n);a.equal(x.difference,-1019999999999997n);
 });
-test('Bank page entry: demo, CSV upload mismatch, and stale result cleared on edit',
+test('Bank page entry: demo, Excel upload mismatch, and stale result cleared on edit',
  {skip:!process.env.SKILL_TEST_JSDOM},async()=>{
  const {JSDOM,VirtualConsole}=require(process.env.SKILL_TEST_JSDOM);
  const dist=path.join(__dirname,'../dist'),errors=[];
@@ -35,7 +35,16 @@ test('Bank page entry: demo, CSV upload mismatch, and stale result cleared on ed
  const dom=new JSDOM(fs.readFileSync(path.join(dist,'bank.html'),'utf8'),{runScripts:'outside-only',url:'https://example.invalid/bank',virtualConsole:vc});
  try{
   const w=dom.window,$=id=>w.document.getElementById(id);
-  w.eval(['engine','bank-engine','bank-ui'].map(n=>fs.readFileSync(path.join(dist,n+'.js'),'utf8')).join('\n'));
+  const X={...require(path.join(dist,'mst-vendor/xlsx.full.min.js'))};
+  Object.assign(w,{XLSX:X,TextDecoder,TextEncoder,Blob,DecompressionStream});
+  const bytes=b=>X.write(b,{type:'array',bookType:'xlsx'});
+  const file=(name,rows)=>{
+   const b=X.utils.book_new();X.utils.book_append_sheet(b,X.utils.aoa_to_sheet(rows),'Dữ liệu');
+   const arr=bytes(b);return {name:name+'.xlsx',size:arr.byteLength,arrayBuffer:async()=>arr};
+  };
+  let saved;
+  X.writeFile=(b,name)=>{saved={book:X.read(bytes(b),{type:'array'}),name};};
+  w.eval(['engine','vat-input','xlsx-workflow','bank-engine','bank-ui'].map(n=>fs.readFileSync(path.join(dist,n+'.js'),'utf8')).join('\n'));
   const status=$('bank-balance-status'),result=$('bank-balance-result');
   await $('bank-balance-run').onclick();
   a.match(status.textContent,/Xác nhận/);
@@ -44,10 +53,13 @@ test('Bank page entry: demo, CSV upload mismatch, and stale result cleared on ed
   a.match(result.textContent,/1\.500\.000/);
   const finish=$('bank-balance-end');finish.value='1491000';finish.dispatchEvent(new w.Event('input'));
   a.equal(result.textContent,'');a.equal(status.textContent,'Chưa kiểm.');
-  Object.defineProperty($('bank-balance-file'),'files',{value:[{name:'sao-ke-gia-lap.csv',size:100,text:async()=>head+'01,VAO,700000\n02,RA,192000\n03,PHI,8000'}]});
+  Object.defineProperty($('bank-balance-file'),'files',{value:[file('sao-ke-gia-lap',[bank.balanceHeaders,['01','VAO',700000],['02','RA',192000],['03','PHI',8000]])]});
   await $('bank-balance-run').onclick();
   a.match(status.textContent,/Lệch số dư/);
   a.match(result.textContent,/-9\.000/);
+  $('bank-balance-download').click();
+  a.equal(saved.name,'sao_ke_kiem_so_du_gia_lap.xlsx');
+  a.equal(saved.book.Sheets[saved.book.SheetNames[0]].B4.v,'PHI');
   let extra;
   const draftEvent=(name,detail)=>w.document.dispatchEvent(new w.CustomEvent('workbench:draft-'+name,{detail}));
   draftEvent('export',{provide:value=>{extra=value;}});

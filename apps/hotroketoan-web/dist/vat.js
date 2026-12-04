@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id), f=id=>$('vat-'+id);
+ const xlsxType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  const mk=(tag,label,cls)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;return n;};
  const inputs=['period','ver','mst','opening','deduct','scope'];
  let file=null,isSample=false,last=null,rev=0,templateFile=null,templateBusy=false;
@@ -18,14 +19,19 @@
   const su=side?'-'+side:'';
   f('file'+su).value='';globalThis.WorkDraftFiles?.note('vat-file'+su,[]);f('filename'+su).textContent='Chưa chọn tệp.';
  }
- function validFile(x,excelOnly=false){return (excelOnly?/\.xlsx$/i:/\.(csv|xlsx)$/i).test(x.name)&&x.size>0&&x.size<=15*1024*1024;}
+ function validFile(x){return Boolean(x&&/\.xlsx$/i.test(x.name)&&x.size>0&&x.size<=15*1024*1024);}
+ async function readExcel(x){
+  if(!validFile(x))throw Error('Chỉ nhận Excel .xlsx, tối đa 15 MiB mỗi tệp.');
+  try{return await VatInput.getSheets(x);}
+  catch(e){if(/CSV|TSV/i.test(e.message||''))throw Error('Không đọc được gói Excel. Hãy lưu lại dưới dạng Excel .xlsx rồi thử lại.');throw e;}
+ }
  function setFile(x,side=''){
   if(!side){clear('buy');clear('sell');}else clear('');
   isSample=false;invalidate();const su=side?'-'+side:'';
   if(side)split[side]=null;else file=null;
   if(!x){f('filename'+su).textContent='Chưa chọn tệp.';return;}
   if(!validFile(x)){
-   clear(side);f('status').textContent='Chọn CSV hoặc XLSX, tối đa 15 MB mỗi tệp.';return;
+   clear(side);f('status').textContent='Chỉ nhận Excel .xlsx, tối đa 15 MiB mỗi tệp.';return;
   }
   globalThis.WorkDraftFiles?.note('vat-file'+su,[x]);
   if(side)split[side]=x;else{file=x;f('combined').open=true;}
@@ -67,16 +73,16 @@
    const sides=[['buy','Mua',VatDraft.sample.slice(2)],['sell','Bán',VatDraft.sample.slice(0,2)]];
    let sources;
    if(isSample)sources=sides.map(([,side,rows])=>({side,sheets:[{name:'Giả lập',rows:[VatDraft.header,...rows]}]}));
-   else if(file)sources=[{sheets:await VatInput.getSheets(file)}];
+   else if(file)sources=[{sheets:await readExcel(file)}];
    else{
     if(!split.buy||!split.sell)throw Error('Chọn cả hai bảng mua vào và bán ra. Nếu một bên không phát sinh, dùng bảng trống có tiêu đề.');
-    sources=await Promise.all(sides.map(async ([k,side])=>({side,sheets:await VatInput.getSheets(split[k])})));
+    sources=await Promise.all(sides.map(async ([k,side])=>({side,sheets:await readExcel(split[k])})));
    }
    if(tick!==rev)return;
    const {x,sourceRows}=VatLedger.review(sources,options);
    if(x.complete&&!file&&!isSample){
-    const csv=[VatDraft.header,...sourceRows.map(r=>VatDraft.header.map(k=>r[k]))].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
-    savedSource=new File([csv],'01GTGT_HAI_BANG_DA_GOP.csv',{type:'text/csv'});
+    const merged=VatDraft.workbook({'Bảng kê đã gộp':[VatDraft.header,...sourceRows.map(r=>VatDraft.header.map(k=>r[k]))]});
+    savedSource=new File([merged],'01GTGT_HAI_BANG_DA_GOP.xlsx',{type:xlsxType});
    }
    last=x.complete?x:null;draw(x);f('status').textContent=x.complete?'Đã điền bảng kê. Kiểm chỉ tiêu rồi xác nhận để tải.':'Đã rà dữ liệu; cần xử lý ngoại lệ trước.';
   }catch(e){if(tick===rev)f('status').textContent=e.message||'Không đọc được tệp.';}
@@ -95,7 +101,7 @@
  }
  for(const side of ['', 'buy','sell'])bindDrop(side?'-'+side:'',x=>setFile(x,side),()=>{f('status').textContent='Thả đúng một tệp vào mỗi ô.';});
  bindDrop('-convert',x=>{
-  convertFile=x&&validFile(x,true)?x:null;
+  convertFile=x&&validFile(x)?x:null;
   f('filename-convert').textContent=convertFile?.name??'Chưa chọn tệp.';
   f('convert').disabled=!convertFile||convertBusy;
   f('convert-status').textContent=x&&!convertFile?'Chọn Excel .xlsx do trang này tạo, tối đa 15 MB.':'';
@@ -104,7 +110,7 @@
   if(!convertFile||convertBusy)return;
   const chosen=convertFile;convertBusy=true;f('convert').disabled=true;f('convert-status').textContent='Đang kiểm tra Excel…';
   try{
-   const result=VatLedger.convert(await VatInput.getSheets(chosen));
+   const result=VatLedger.convert(await readExcel(chosen));
    if(convertFile!==chosen)return;
    download(result.name,result.xml,'application/xml');
    f('convert-status').textContent='Đã tạo XML nội bộ. Không nhập tệp này vào HTKK.';
@@ -113,12 +119,11 @@
  };
  f('run').onclick=run;
  f('example').onclick=fillSample;
- f('template').onclick=()=>{
-  const buy=VatDraft.workbook({'Mua vào':[VatDraft.header,...VatDraft.sample.slice(2)]});
-  const sell=VatDraft.workbook({'Bán ra':[VatDraft.header,...VatDraft.sample.slice(0,2)]});
-  const blank=VatDraft.workbook({'Không phát sinh':[VatDraft.header]});
-  download('01GTGT_BANG_KE_MAU.zip',VatDraft.zip({'MUA_VAO_GIA_LAP.xlsx':buy,'BAN_RA_GIA_LAP.xlsx':sell,'KHONG_PHAT_SINH_TRANG.xlsx':blank}),'application/zip');
- };
+ for(const [button,name,sheet,rows] of [
+  ['template','MUA_VAO_GIA_LAP.xlsx','Mua vào',VatDraft.sample.slice(2)],
+  ['template-sell','BAN_RA_GIA_LAP.xlsx','Bán ra',VatDraft.sample.slice(0,2)],
+  ['template-blank','KHONG_PHAT_SINH_TRANG.xlsx','Không phát sinh',[]]
+ ])f(button).onclick=()=>download(name,VatDraft.workbook({[sheet]:[VatDraft.header,...rows]}),xlsxType);
  function syncExport(){
   f('export').disabled=f('export-xlsx').disabled=!last||!f('approve').checked;
   f('export-template').disabled=!last||!f('approve').checked||!templateFile||templateBusy;
@@ -155,7 +160,7 @@
  };
  f('export').onclick=()=>{
   if(!last||!f('approve').checked)return;
-  VatAudit.verify(last);const {name,files}=VatDraft.pair(last);download(name,VatDraft.zip(files),'application/zip');
-  f('status').textContent='Đã tạo ZIP Excel + XML soát xét trên máy này. Không gửi lên web.';
+  VatAudit.verify(last);download('SOAT_XET_01GTGT_'+last.version+'_'+last.period+'.xml',VatDraft.xml(last),'application/xml');
+  f('status').textContent='Đã tải XML soát xét nội bộ. Không nhập tệp này vào HTKK.';
  };
 })();

@@ -1,5 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const X=require('../dist/mst-vendor/xlsx.full.min.js');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../dist',name),'utf8');
 const XML='<HDon xmlns="urn:synthetic"><DLHDon><TTChung><NLap>2026-07-01</NLap><SHDon>0001</SHDon><KHHDon>TESTA</KHHDon><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><MST>0000000001</MST></NBan><NMua><MST>0000000002-001</MST></NMua><TToan><TgTCThue>100</TgTCThue><TgTThue>8</TgTThue><TgTTTBSo>108</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>';
 test('invoice UI validates synthetic buyer MST, exports exceptions and clears local session',{skip:!process.env.SKILL_TEST_JSDOM},async()=>{
@@ -13,10 +14,13 @@ test('invoice UI validates synthetic buyer MST, exports exceptions and clears lo
   w.TextDecoder=TextDecoder;
   w.fetch=()=>{windowEvents.push('fetch');throw Error('Unexpected network request');};
   w.XMLHttpRequest.prototype.open=function(){windowEvents.push('XHR');throw Error('Unexpected network request');};
-  w.URL.createObjectURL=blob=>(out.push({blob}),'blob:invoice-fixture');
-  w.URL.revokeObjectURL=()=>{};
-  w.HTMLAnchorElement.prototype.click=function(){out.at(-1).name=this.download;};
-  w.eval(['engine.js','invoice-core.js','invoice-ui.js'].map(read).join('\n'));
+  w.XLSX={...X,writeFile:(book,name)=>out.push({name,bytes:X.write(book,{type:'array',bookType:'xlsx',compression:false})})};
+  w.eval(['engine.js','vat-input.js','xlsx-workflow.js','invoice-core.js','invoice-ui.js'].map(read).join('\n'));
+  $('template').click();assert.equal(out[0].name,'HOA_DON_GIA_LAP.xlsx');
+  const sample=X.read(out[0].bytes).Sheets.HoaDon;
+  assert.equal(sample.B2.v,'0001');assert.equal(sample.B2.t,'s');
+  assert.equal(sample.D2.v,'0000000001');
+  const spreadsheet={name:'mau.xlsx',size:out[0].bytes.byteLength,arrayBuffer:async()=>out[0].bytes};
   const source=w.document.querySelector('a[href="https://hoadondientu.gdt.gov.vn/"]');
   assert.equal(source.target,'_blank');assert.equal(source.rel,'noopener noreferrer');
   select([xmlFile('gia-lap.xml',XML)]);
@@ -31,9 +35,15 @@ test('invoice UI validates synthetic buyer MST, exports exceptions and clears lo
   assert.match($('summary').textContent,/2 mục · 2 mục cần rà/);
   assert.match($('rows').textContent,/MST bên mua trên tệp không khớp/);
   assert.match($('rows').textContent,/Tệp không đọc được/);
-  $('report').click();assert.equal(out[0].name,'SOAT_XET_HOA_DON.csv');
-  const csv=await new Promise((resolve,reject)=>{const f=new w.FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsText(out[0].blob);});
-  for(const value of ['gia-lap.xml','0001','0000000002-001','MST_MUA_LECH','hong.xml','TEP'])assert.ok(csv.includes(value),value);
+  $('report').click();assert.equal(out[1].name,'SOAT_XET_HOA_DON.xlsx');
+  const result=X.read(out[1].bytes).Sheets.SoatXet;
+  assert.equal(result.A2.v,'gia-lap.xml');assert.equal(result.D2.v,'0001');assert.equal(result.D2.t,'s');
+  assert.equal(result.M2.v,'0000000002-001');assert.equal(result.K2.v,'MST_MUA_LECH');
+  assert.equal(result.A3.v,'hong.xml');assert.equal(result.K3.v,'TEP');
+  select([spreadsheet]);$('buyer').value='';$('run').click();await settle();
+  assert.match($('summary').textContent,/4 mục · 3 mục cần rà/);
+  select([xmlFile('khong-ho-tro.csv','fake')]);$('run').click();await settle();
+  assert.match($('rows').textContent,/Chỉ hỗ trợ Excel .xlsx và XML/);
   let release;
   select([xmlFile('cham.xml',XML,()=>new Promise(resolve=>{release=resolve;}))]);$('run').click();
   assert.match($('summary').textContent,/Đang đọc/);

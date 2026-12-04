@@ -13,7 +13,7 @@
  function draw(out){
   results=out;get('report').disabled=false;
   const n=out.filter(r=>r.flags.length>0).length;
-  get('summary').textContent=out.length+' mục · '+n+' mục cần rà · '+(out.length-n)+' mục không phát hiện sai lệch cơ bản. Chỉ hiện tối đa 100 mục; CSV có đầy đủ.';
+  get('summary').textContent=out.length+' mục · '+n+' mục cần rà · '+(out.length-n)+' mục không phát hiện sai lệch cơ bản. Chỉ hiện tối đa 100 mục; Excel có đầy đủ.';
   const target=get('rows');target.replaceChildren();
   for(const r of out.slice(0,100)){
    const row=make('tr');
@@ -28,15 +28,16 @@
   clear('Đang đọc dữ liệu trên thiết bị…');const stamp=tick,current=files.slice();
   try{
    const p=get('period').value,buyer=get('buyer').value;InvoiceCore.period(p);InvoiceCore.buyer(buyer);
-   if(!current.length)throw Error('Chọn ít nhất một CSV hoặc XML.');
+   if(!current.length)throw Error('Chọn ít nhất một Excel .xlsx hoặc XML.');
    if(current.length>50||current.reduce((s,f)=>s+f.size,0)>25*1024*1024)throw Error('Tối đa 50 tệp và 25 MiB tổng cộng.');
    const rows=[];
    for(const f of current){
     try{
      if(f.size>8*1024*1024)throw Error('Tệp vượt 8 MiB.');
-     if(!/\.(csv|xml)$/i.test(f.name))throw Error('Chỉ hỗ trợ CSV và XML.');
-     const content=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
-     const batch=/\.csv$/i.test(f.name)?InvoiceCore.csv(SkillEngine.csv(content),f.name):InvoiceCore.xml(f.name,content);
+     if(!/\.(xlsx|xml)$/i.test(f.name))throw Error('Chỉ hỗ trợ Excel .xlsx và XML.');
+     const batch=/\.xlsx$/i.test(f.name)
+      ?InvoiceCore.tabular(await XlsxWorkflow.readRows(f,{maxRows:20000}),f.name)
+      :InvoiceCore.xml(f.name,new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer()));
      if(rows.length+batch.length>20000)throw RangeError('Vượt 20.000 dòng; chia theo đợt nhỏ hơn.');
      rows.push(...batch);
     }catch(e){if(e instanceof RangeError)throw e;rows.push(fileProblem(f,e));}
@@ -45,9 +46,9 @@
    if(stamp===tick)draw(InvoiceCore.analyze(rows,p,buyer));
   }catch(e){if(stamp===tick)get('summary').textContent=e.message;}
  }
- function download(name,content){
-  const URLref=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=UTF-8'}));
-  const a=make('a');a.href=URLref;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(URLref),3000);
+ const sampleRows=items=>[[...InvoiceCore.fields,'mst_mua'],...items.map(r=>[...InvoiceCore.fields.map(k=>r[k]),r.mst_mua??''])];
+ function download(name,sheet,rows){
+  try{XlsxWorkflow.save(name,{[sheet]:rows});}catch(e){get('summary').textContent=e.message;}
  }
  get('file').addEventListener('change',e=>setFiles(e.target.files));
  get('period').addEventListener('input',()=>clear());
@@ -60,11 +61,10 @@
   get('period').value='2026-07';get('buyer').value='';
   const sampleXML='<HDon><DLHDon><TTChung><NLap>2026-07-01</NLap><SHDon>0001</SHDon><KHHDon>TESTA</KHHDon><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><MST>0000000001</MST></NBan><TToan><TgTCThue>1000000</TgTCThue><TgTThue>80000</TgTThue><TgTTTBSo>1080000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>';
   try{
-   const fixtureCSV=SkillEngine.safeCsv([InvoiceCore.fields,...InvoiceCore.sample.slice(1).map(r=>InvoiceCore.fields.map(k=>r[k]))]);
-   draw(InvoiceCore.analyze([...InvoiceCore.xml('gia-lap.xml',sampleXML),...InvoiceCore.csv(SkillEngine.csv(fixtureCSV),'gia-lap.csv')],'2026-07'));
+   draw(InvoiceCore.analyze([...InvoiceCore.xml('gia-lap.xml',sampleXML),...InvoiceCore.tabular(sampleRows(InvoiceCore.sample.slice(1)),'gia-lap.xlsx')],'2026-07'));
   }catch(e){get('summary').textContent=e.message||'Không đọc được số giả.';}
  });
- get('template').addEventListener('click',()=>download('HOA_DON_GIA_LAP.csv',SkillEngine.safeCsv([InvoiceCore.fields,...InvoiceCore.sample.map(r=>InvoiceCore.fields.map(k=>r[k]))])));
- get('report').addEventListener('click',()=>{if(results)download('SOAT_XET_HOA_DON.csv',SkillEngine.safeCsv(InvoiceCore.exportRows(results)));});
+ get('template').addEventListener('click',()=>download('HOA_DON_GIA_LAP.xlsx','HoaDon',sampleRows(InvoiceCore.sample)));
+ get('report').addEventListener('click',()=>{if(results)download('SOAT_XET_HOA_DON.xlsx','SoatXet',InvoiceCore.exportRows(results));});
  get('reset').addEventListener('click',()=>{setFiles([]);get('period').value='';get('buyer').value='';});
 })();

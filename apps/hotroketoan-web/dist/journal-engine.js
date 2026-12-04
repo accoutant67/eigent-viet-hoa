@@ -97,7 +97,8 @@ function review(postings,defs,period,legs=false){
 const grids=[['tai_khoan','du_no_dau','du_co_dau','phat_sinh_no','phat_sinh_co','du_no_cuoi','du_co_cuoi']];
 const seedPosts=[['2026-07-03','CT01','1','156','331','250000'],['2026-07-09','CT02','1','331','112','250000'],['2026-07-14','CT03','1','112','511','500000']];
 const seedAccounts=[['112','1000000','0'],['156','0','0'],['331','0','0'],['411','0','1000000'],['511','0','0']];
-function result(r,csv,approved=false){if(!r.out||r.warnings.length&&!approved)throw Error('Cần xử lý lỗi hoặc xác nhận đã rà cảnh báo trước khi xuất.');return csv([...grids,...r.lines,['TONG',...r.totals.slice(1)]]);}
-return {cols,legCols,accounts,parse,parsePostings,review,result,seedPosts,seedAccounts};
+function resultRows(r,approved=false){if(!r.out||r.warnings.length&&!approved)throw Error('Cần xử lý lỗi hoặc xác nhận đã rà cảnh báo trước khi xuất.');return [...grids,...r.lines,['TONG',...r.totals.slice(1)]];}
+function result(r,csv,approved=false){return csv(resultRows(r,approved));}
+return {cols,legCols,accounts,parse,parsePostings,review,result,resultRows,seedPosts,seedAccounts};
 })();
 if(typeof module!=='undefined')module.exports=Journal;

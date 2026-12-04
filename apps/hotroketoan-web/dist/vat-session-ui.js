@@ -65,8 +65,10 @@
   if(!rec)throw Error('Không tìm thấy phiên. Làm mới danh sách rồi thử lại.');
   set('Đang mở phiên…');const body=await VatSession.open(rec,secret);
   try{
+   if(body.source&&!/\.xlsx$/i.test(body.source.name))
+    throw Error('Phiên cũ chứa bảng không phải Excel .xlsx. Không thay đổi phiên đã lưu; hãy chọn lại bảng nguồn Excel .xlsx.');
    const source=body.source?new File([body.source.bytes],body.source.name,
-    {type:/\.xlsx$/i.test(body.source.name)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/csv'}):null;
+    {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}):null;
    // Import resets the previous review and approval; settings populate only after decrypting.
    document.dispatchEvent(new CustomEvent('vat-session-import',{detail:{source,sample:body.sample}}));
    for(const [id,value] of Object.entries(body.form)){

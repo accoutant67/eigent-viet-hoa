@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const L=BankReconcile,$=x=>document.getElementById(x),csv=SkillEngine.safeCsv,format=new Intl.NumberFormat('vi-VN');
+const L=BankReconcile,$=x=>document.getElementById(x),spread=XlsxWorkflow,format=new Intl.NumberFormat('vi-VN');
 const out=$('bank-export'), confirm=$('bank-confirm'),periodIds=['bank-source','bank-invoices'];
 let files={};let rev=0,result=null,sample=false;
 function node(tag,value,cls){const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e;}
@@ -9,14 +9,10 @@ function choose(id,file){files[id]=file;sample=false;confirm.checked=false;reset
 for(const id of periodIds){
  $(id).onchange=e=>choose(id,e.target.files?.[0]||null);
  const drop=$(id+'-drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};drop.ondragleave=()=>drop.classList.remove('over');
- drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');$(id).value='';const a=e.dataTransfer?.files;if(a?.length===1)choose(id,a[0]);else{choose(id,null);$('bank-status').textContent='Mỗi ô nhận một tệp CSV.';}};
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');$(id).value='';const a=e.dataTransfer?.files;if(a?.length===1)choose(id,a[0]);else{choose(id,null);$('bank-status').textContent='Mỗi ô nhận một tệp Excel .xlsx.';}};
 }
 confirm.onchange=reset;
-async function csvContents(f){
- if(!f)throw Error('Chưa chọn tệp CSV.');
- if(!/\.csv$/i.test(f.name)||f.size>5*1024*1024)throw Error('Chỉ nhận CSV UTF-8, tối đa 5 MB mỗi tệp.');
- const text=await f.text();if(text.includes('\uFFFD'))throw Error('Không đọc được mã hóa. Hãy xuất CSV UTF-8.');return text;
-}
+function excelRows(f){return spread.readRows(f,{maxRows:10014});}
 function draw(r){
  const target=$('bank-result');
  if(r.errors.length){
@@ -30,22 +26,22 @@ function draw(r){
  target.append(cards,node('h3','Phân loại theo nhóm'));
  const ul=node('ul',null);
  for(const [k,label] of Object.entries(L.statuses))ul.append(node('li',label+': '+r.counts[k]+' nhóm · sao kê '+format.format(r.subtotals[k].bank)+' · hóa đơn '+format.format(r.subtotals[k].invoices)));
- target.append(ul,node('p','Các nhóm chưa khớp vẫn giữ đủ nguồn trong CSV. Không xác nhận hóa đơn đã thanh toán.'));
+ target.append(ul,node('p','Các nhóm chưa khớp vẫn giữ đủ nguồn trong Excel. Không xác nhận hóa đơn đã thanh toán.'));
  $('bank-status').textContent='Tổng theo nhóm đã được đối chiếu với hai nguồn.';out.disabled=false;
 }
 $('bank-run').onclick=async()=>{
  reset();const token=rev;
  if(!confirm.checked){$('bank-status').textContent='Xác nhận cùng kỳ và phạm vi nguồn trước khi đối soát.';return;}
  try{
-  const data=sample?[csv([L.headers,...L.samples.bank]),csv([L.headers,...L.samples.invoices])]:await Promise.all(periodIds.map(id=>csvContents(files[id])));
-  if(token!==rev)return;result=L.reconcile(L.parse(data[0],SkillEngine.csv,'Sao kê','bank'), L.parse(data[1],SkillEngine.csv,'Hóa đơn','invoice'));draw(result);
+  const data=sample?[[L.headers,...L.samples.bank],[L.headers,...L.samples.invoices]]:await Promise.all(periodIds.map(id=>excelRows(files[id])));
+  if(token!==rev)return;result=L.reconcile(L.parse(data[0],null,'Sao kê','bank'), L.parse(data[1],null,'Hóa đơn','invoice'));draw(result);
  }catch(e){if(token===rev)$('bank-status').textContent=e.message;}
 };
-function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+function download(name,sheet,rows,status=$('bank-status')){try{spread.save(name,{[sheet]:rows});}catch(e){status.textContent=e.message;}}
 $('bank-example').onclick=()=>{sample=true;files={};confirm.checked=true;for(const id of periodIds){$(id).value='';$(id+'-name').textContent='Đang dùng dữ liệu giả lập.';}$('bank-run').click();};
-$('bank-csv-source').onclick=()=>download('sao_ke_gia_lap.csv',csv([L.headers,...L.samples.bank]));
-$('bank-csv-invoices').onclick=()=>download('hoa_don_cong_no_gia_lap.csv',csv([L.headers,...L.samples.invoices]));
-out.onclick=()=>{if(result?.ok&&confirm.checked)download('doi_soat_thu_tien_soat_xet.csv',L.report(result,csv));};
+$('bank-xlsx-source').onclick=()=>download('sao_ke_gia_lap.xlsx','Sao ke',[L.headers,...L.samples.bank]);
+$('bank-xlsx-invoices').onclick=()=>download('hoa_don_cong_no_gia_lap.xlsx','Cong no',[L.headers,...L.samples.invoices]);
+out.onclick=()=>{if(result?.ok&&confirm.checked)download('doi_soat_thu_tien_soat_xet.xlsx','Doi chieu',L.report(result));};
 // Independent balance control: no reuse of the filtered collections-only feed.
 let balanceRevision=0, balanceDemo=false;
 const balanceFields=['bank-balance-start','bank-balance-end','bank-balance-file','bank-balance-confirm'];
@@ -58,9 +54,9 @@ $('bank-balance-run').onclick=async()=>{
  const token=balanceRevision;
  if(!$('bank-balance-confirm').checked){balanceStatus.textContent='Xác nhận đúng phạm vi sao kê trước khi kiểm.';return;}
  try{
-  const data=balanceDemo?csv([L.balanceHeaders,...L.balanceSample]):await csvContents($('bank-balance-file').files?.[0]);
+  const data=balanceDemo?[L.balanceHeaders,...L.balanceSample]:await excelRows($('bank-balance-file').files?.[0]);
   if(token!==balanceRevision)return;
-  const r=L.checkBalance(data,SkillEngine.csv,$('bank-balance-start').value,$('bank-balance-end').value);
+  const r=L.checkBalance(data,null,$('bank-balance-start').value,$('bank-balance-end').value);
   if(r.errors.length){
    const ul=node('ul',null);
    for(const e of r.errors.slice(0,50))ul.append(node('li',(e.line?'Dòng '+e.line+': ':'')+e.reason));
@@ -87,5 +83,5 @@ document.addEventListener('workbench:draft-import',event=>{
  balanceDemo=false;$('bank-balance-start').value=read(saved?.opening);$('bank-balance-end').value=read(saved?.closing);
  $('bank-balance-confirm').checked=false;resetBalance();
 });
-$('bank-balance-download').onclick=()=>download('sao_ke_kiem_so_du_gia_lap.csv',csv([L.balanceHeaders,...L.balanceSample]));
+$('bank-balance-download').onclick=()=>download('sao_ke_kiem_so_du_gia_lap.xlsx','Kiem so du',[L.balanceHeaders,...L.balanceSample],balanceStatus);
 })();

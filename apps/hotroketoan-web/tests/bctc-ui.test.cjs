@@ -3,7 +3,6 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const test=require('node:test');
 const {TextDecoder,TextEncoder}=require('node:util');
-const E=require('../dist/engine');
 const B=require('../dist/balance-reconcile-engine');
 const XLSX=require('../dist/mst-vendor/xlsx.full.min');
 let JSDOM;
@@ -16,10 +15,10 @@ function load(){
  w.URL.createObjectURL=b=>{blob=b;return 'blob:repo-test';};
  w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){saves.push({name:this.download,blob});};
- const files=['engine','vat-engine','vat-input','balance-reconcile-engine','bctc-template','bctc-ui'];
+ w.XLSX={...XLSX,writeFile:(wb,name)=>saves.push({name,blob:new Blob([XLSX.write(wb,{type:'array',compression:false,bookType:'xlsx'})])})};
+ const files=['vat-engine','vat-input','xlsx-workflow','balance-reconcile-engine','bctc-template','bctc-ui'];
  w.eval(files.map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')+'\nwindow.createSample=()=>BctcTemplate.demo();window.readZip=f=>VatInput.zipReader(f);');
  const g=k=>w.document.getElementById('bctc-'+k);
- const csv=(name,text)=>({name,size:Buffer.byteLength(text),text:async()=>text});
  const xlsx=(name,rows,second)=>{
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Data');
@@ -31,25 +30,27 @@ function load(){
   if(byDrop){const e=new w.Event('drop',{cancelable:true});e.dataTransfer={files:[file]};g(id+'-drop').dispatchEvent(e);return;}
   const input=g(id);Object.defineProperty(input,'files',{value:[file],configurable:true});input.dispatchEvent(new w.Event('change'));
  };
- return {w,g,csv,xlsx,set,saves};
+ return {w,g,xlsx,set,saves};
 }
 const tr=[B.sourceCols,['001','100','0','25','0','125','0'],['099','0','100','0','25','0','125']];
 const mp=[B.mappingCols,['001','TAI_SAN','THONG_THUONG'],['099','VON_CHU_SO_HUU','THONG_THUONG']];
 function identify(g){g('business').value='Giả lập A';g('period').value='Năm giả lập';g('confirm').checked=true;}
-test('Actual page: demo, drop accepted XLSX/CSV, export trace, reject one-dong mismatch',opts,async()=>{
- const {w,g,csv,xlsx,set,saves}=load();
+test('Actual page: demo, drop accepted XLSX, export trace, reject one-dong mismatch',opts,async()=>{
+ const {w,g,xlsx,set,saves}=load();
  try{
   await g('demo').onclick();
   assert.match(g('result').textContent,/1\.400/);
   assert.equal(g('download').disabled,false);
-  set('source',xlsx('can-doi.xlsx',tr),true);set('mapping',csv('map.csv',E.safeCsv(mp)));
+  set('source',xlsx('can-doi.xlsx',tr),true);set('mapping',xlsx('map.xlsx',mp));
   assert.equal(g('download').disabled,true);
   identify(g);await g('run').onclick();
   assert.match(g('status').textContent,/Đã đối chiếu khớp/);
   g('download').click();
-  const reviewed=E.csv(await saves.at(-1).blob.text());
-  assert.deepEqual(reviewed[0],['don_vi','Giả lập A']);
-  assert.deepEqual(reviewed.find(x=>x[0]==='001'),['001','2','2','TAI_SAN','THONG_THUONG','100','125']);
+  const reviewed=XLSX.read(await saves.at(-1).blob.arrayBuffer(),{type:'array'});
+  assert.deepEqual(reviewed.SheetNames,['Soat xet','Truy vet']);
+  assert.equal(reviewed.Sheets['Soat xet'].B1.v,'Giả lập A');
+  assert.equal(reviewed.Sheets['Truy vet'].A2.v,'001');
+  assert.equal(reviewed.Sheets['Truy vet'].G2.v,125);
   const wrong=tr.map(v=>[...v]);wrong[1][5]='124';
   set('source',xlsx('lech.xlsx',wrong));
   await g('run').onclick();
@@ -58,22 +59,22 @@ test('Actual page: demo, drop accepted XLSX/CSV, export trace, reject one-dong m
   const wrongType=tr.map(v=>[...v]);wrongType[1][2]=false;
   set('source',xlsx('sai-kieu.xlsx',wrongType));
   await g('run').onclick();
-  assert.match(g('status').textContent,/không phải số hoặc văn bản/);
+  assert.match(g('result').textContent,/Mọi cột số phải/);
   const imprecise=tr.map(v=>[...v]);imprecise[1][2]=9999999999999999;
   set('source',xlsx('qua-do-chinh-xac.xlsx',imprecise));
   await g('run').onclick();
-  assert.match(g('status').textContent,/vượt 15 chữ số Excel/);
+  assert.match(g('status').textContent,/15 chữ số|độ chính xác/);
   set('source',xlsx('hai-sheet.xlsx',tr,true));
   await g('run').onclick();
-  assert.match(g('status').textContent,/đúng một worksheet/);
+  assert.match(g('status').textContent,/đúng một sheet/);
  }finally{w.close();}
 });
 test('Actual template controls pass approved output and selected coordinates only after validation',opts,async()=>{
- const {w,g,csv,set,saves}=load();
+ const {w,g,xlsx,set,saves}=load();
  try{
   const {file,mapping}=w.createSample();
-  const m=E.safeCsv([['sheet','group','label_cell','label','opening','closing'],...mapping.map(x=>[x.sheet,x.group,x.labelCell,x.label,x.opening,x.closing])]);
-  set('template',file);set('cells',csv('map-template.csv',m));
+  const m=[['sheet','group','label_cell','label','opening','closing'],...mapping.map(x=>[x.sheet,x.group,x.labelCell,x.label,x.opening,x.closing])];
+  set('template',file);set('cells',xlsx('map-template.xlsx',m));
   assert.equal(g('fill').disabled,true);
   await g('demo').onclick();
   assert.equal(g('confirm').checked,false);
@@ -85,7 +86,7 @@ test('Actual template controls pass approved output and selected coordinates onl
   const sample=await read();
   assert.equal(sample.C2.v,1400);
   assert.match(await (await w.readZip(saves.at(-1).blob))('xl/worksheets/sheet1.xml'),/<f>C3\+C4<\/f>/);
-  set('source',csv('trial.csv',E.safeCsv(tr)));set('mapping',csv('mapping.csv',E.safeCsv(mp)));
+  set('source',xlsx('trial.xlsx',tr));set('mapping',xlsx('mapping.xlsx',mp));
   assert.equal(g('confirm').checked,false);
   identify(g);await g('run').onclick();
   assert.equal(g('fill').disabled,false);

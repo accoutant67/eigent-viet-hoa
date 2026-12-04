@@ -9,8 +9,8 @@ const SkillHelp=(()=>{
  ['quyet-toan','Rà nguồn quyết toán thuế','/tncn','quyet toan|tncn|tndn|thue thu nhap|05 qtt|03 tndn|tndn 03 tndn|tncn 05 qtt','Rà nguồn TNCN (/tncn) hoặc cầu nối số liệu TNDN (/tndn). Chưa xuất tờ khai quyết toán pháp định, không dùng kết quả như tờ khai nộp thuế.'],
  ['van-ban','Soạn văn bản','/document','van ban|giai trinh|cong van|tang luong|bo nhiem|mau word|pdf|docx|luong moi|soan','Nhập loại văn bản, thông tin công ty, người nhận, ngày và nội dung. Công văn chung có Word và in/lưu PDF; Word mẫu có ô đánh dấu, PDF/ảnh cần đối chiếu bản chép. Quyết định tăng lương/bổ nhiệm cần dữ liệu và căn cứ do bạn cung cấp; biểu mẫu bắt buộc không thay bằng công văn chung.'],
  ['bieu-mau','Thư viện HTKK','/htkk','htkk|bieu mau|thu vien|to khai trang|mau trang|phien ban|mau trong|dong bo mau','Mở thư viện HTKK để kiểm danh mục, đối chiếu biểu mẫu và rà thư mục đã cấp quyền. Không tự đồng bộ thư mục sau khi đóng web. Khả năng nhập file phải được kiểm riêng trên đúng phiên bản HTKK.'],
- ['hoa-don','Kiểm tra hóa đơn','/invoice','kiem tra hoa don|ra soat hoa don|hoa don trung|hoa don sai tong|hoa don xml','Web rà lỗi dữ liệu hóa đơn ở định dạng hỗ trợ và xuất CSV soát xét. Đây là kiểm tra kỹ thuật, không phải xác nhận tình trạng pháp lý hóa đơn.'],
- ['gop-excel','Gộp báo cáo Excel nhiều nguồn','/merge','gop excel|merge excel|gop bang|gop bao cao','Gộp CSV/XLSX cùng cấu trúc cột, giữ ngoại lệ và đối chiếu tổng trong file XLSX. Web gộp giá trị, không tính lại công thức chưa được chốt.'],
+ ['hoa-don','Kiểm tra hóa đơn','/invoice','kiem tra hoa don|ra soat hoa don|hoa don trung|hoa don sai tong|hoa don xml','Web rà lỗi dữ liệu hóa đơn ở định dạng hỗ trợ và xuất Excel soát xét. Đây là kiểm tra kỹ thuật, không phải xác nhận tình trạng pháp lý hóa đơn.'],
+ ['gop-excel','Gộp báo cáo Excel nhiều nguồn','/merge','gop excel|merge excel|gop bang|gop bao cao','Gộp Excel .xlsx cùng cấu trúc cột, giữ ngoại lệ và đối chiếu tổng trong file XLSX. Web gộp giá trị, không tính lại công thức chưa được chốt.'],
  ['ngan-hang','Đối chiếu sao kê ngân hàng','/bank','doi chieu sao ke|sao ke ngan hang|ghep giao dich|khop sao ke','Đối chiếu các giao dịch với chứng từ theo khóa đã khai báo. Không tự ghép giao dịch mơ hồ chỉ vì trùng số tiền hoặc tên.'],
  ['hach-toan','Kiểm nhật ký kế toán','/journal','kiem nhat ky|kiem dinh khoan|kiem so cai|nhat ky chung','Rà nhất quán giữa chứng từ và dòng hạch toán trong phạm vi trang Kiểm nhật ký. Không tự hạch toán khi thiếu nghiệp vụ gốc.'],
  ['phap-luat','Tra luật công khai','/tra-luat','tra luat|phap luat|van ban phap luat|hieu luc|cong luat viet|thong tu|nghi dinh','Tìm theo tên hoặc số hiệu văn bản. Chỉ khi bấm nút tìm, từ khóa mới sang Cổng Luật Việt. Khi áp dụng cho hồ sơ, đối chiếu bản gốc và hiệu lực tại nguồn cơ quan nhà nước.'],
@@ -96,7 +96,7 @@ const SkillHelp=(()=>{
   if(row.id==='ho-so-da-luu')return 'Bạn bấm “Hồ sơ đã lưu” để giữ bản nháp trên trình duyệt này. Đổi máy thì hồ sơ không tự đi theo, và khung chat này không đọc được dữ liệu đã lưu.';
   if(row.id==='quyet-toan'){
    const tax=/\btndn\b/.test(x)?'TNDN':/\btncn\b/.test(x)?'TNCN':'TNCN hoặc TNDN';
-   return 'Mục này giúp bạn rà số liệu '+tax+' và tải CSV để đối chiếu. Chưa xuất được tờ khai quyết toán để nộp nhé.';
+   return 'Mục này giúp bạn rà số liệu '+tax+' và tải Excel để đối chiếu. Chưa xuất được tờ khai quyết toán để nộp nhé.';
   }
   if(intent==='verify'&&row.test)return 'Phần này đã kiểm đến đây: '+row.test.replace(/\.$/,'')+'.'+(row.blocker?' Còn phần chưa xác nhận: '+row.blocker.replace(/\.$/,'')+'.':'');
   if(intent==='output'&&row.output==='Chưa')return 'Mục này chưa xuất file được nha.'+(row.processing?' '+row.processing.replace(/\.$/,'')+'.':'');

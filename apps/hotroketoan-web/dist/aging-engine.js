@@ -10,6 +10,10 @@ function date(s){
  return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s?t/86400000:null;
 }
 function rowsFrom(text,csv,required,source,errors,read){
+ const rows=Array.isArray(text)?text:decodeRows(text,csv,source);
+ return records(rows,required,source,errors,read);
+}
+function decodeRows(text,csv,source){
  const raw=text.replace(/^\ufeff/,''),d=raw.split(/[\r\n]/,1)[0].match(/[,;\t]/)?.[0]??',';
  let state=0;
  for(let i=0;i<raw.length;i++){
@@ -21,14 +25,17 @@ function rowsFrom(text,csv,required,source,errors,read){
   else state=c==='"'?2:1;
  }
  if(state===2)throw Error(source+': dấu ngoặc kép chưa đóng.');
- const rows=csv(raw);
+ return csv(raw);
+}
+function records(rows,required,source,errors,read){
  if(!rows.length||rows.length>10001)throw Error(source+': cần tiêu đề và tối đa 10.000 bản ghi.');
- const names=rows[0].map(v=>String(v).trim().toLowerCase());
+ const top=rows.findIndex(r=>r.some(v=>String(v??'').trim()));
+ const names=(rows[top]??[]).map(v=>String(v).trim().toLowerCase());
  if(names.length!==required.length||required.some(k=>names.filter(x=>x===k).length!==1))throw Error(source+': cần đúng các cột '+required.join(', ')+'.');
  const seen=new Set();
  const out=[];
  for(const [i,r] of rows.entries()){
-  if(i===0||r.every(v=>!String(v).trim()))continue;
+  if(i<=top||r.every(v=>!String(v).trim()))continue;
   const values=required.map(k=>String(r[names.indexOf(k)]??'').trim());
   const bad=reason=>errors.push({source,line:i+1,reason});
   if(r.length!==required.length||!validId(values[0])){bad('Sai số cột hoặc mã dòng.');continue;}
@@ -82,8 +89,9 @@ function analyze(invoiceCsv,paymentCsv,cutoff,csv){
 }
 function report(result,safeCsv){
  if(!result.ok)throw Error('Còn lỗi nguồn; không xuất bảng tuổi nợ.');
- return safeCsv([['ngay_chot','dong_nguon','id_cong_no','ma_khach','ngay_ghi_nhan','han_thanh_toan','so_phai_thu','da_thu_den_ngay_chot','con_phai_thu','ngay_qua_han','nhom_tuoi_no'],
- ...result.rows.map(x=>[result.cutoff,x.line,x.id,x.customer,x.recognized,x.due,x.amount,x.paid,x.outstanding,x.days,x.bucket])]);
+ const rows=[['ngay_chot','dong_nguon','id_cong_no','ma_khach','ngay_ghi_nhan','han_thanh_toan','so_phai_thu','da_thu_den_ngay_chot','con_phai_thu','ngay_qua_han','nhom_tuoi_no'],
+ ...result.rows.map(x=>[result.cutoff,x.line,x.id,x.customer,x.recognized,x.due,x.amount,x.paid,x.outstanding,x.days,x.bucket])];
+ return safeCsv?safeCsv(rows):rows;
 }
 const samples={
  cutoff:'2026-03-31',

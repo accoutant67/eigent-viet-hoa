@@ -9,9 +9,9 @@ const TncnCore=(()=>{
   if(!(signed?/^-?\d{1,16}$/:/^\d{1,16}$/).test(v))throw Error('phải là số nguyên VND theo mẫu, không dấu tách');
   return BigInt(v);
  }
- function fromCsv(rows,source){
+ function fromRows(rows,source){
   const top=rows.findIndex(row=>header.every(h=>row.map(x=>clean(x).toLowerCase()).includes(h)));
-  if(top<0)throw Error('Thiếu tiêu đề theo CSV mẫu.');
+  if(top<0)throw Error('Thiếu tiêu đề theo Excel mẫu.');
   const h=rows[top].map(x=>clean(x).toLowerCase());
   if(header.some(k=>h.filter(x=>x===k).length!==1))throw Error('Cột bị lặp.');
   const out=[];
@@ -90,6 +90,6 @@ const TncnCore=(()=>{
   ['2026-01','000000000004','Người mẫu D','TEST-01','7000000','0','7000000'],
   ['2026-02','000000000004','Tên khác','TEST-02','7000000','0','7000000']
  ];
- return {header,amount,fromCsv,review,exportSummary,exportTrace,sample};
+ return {header,amount,fromRows,fromCsv:fromRows,review,exportSummary,exportTrace,sample};
 })();
 if(typeof module!=='undefined')module.exports=TncnCore;

@@ -13,6 +13,6 @@ const td=add('td',''),a=add('a','GitHub');a.href=src;a.target='_blank';a.rel='no
 g('progress-summary').textContent=current.length+' / '+WorkflowRegistry.records.length+' mục.';
 }
 g('progress-search').addEventListener('input',render);g('progress-filter').addEventListener('change',render);
-g('progress-download').addEventListener('click',()=>{const data=[['Chức năng','Tiến độ','Giao diện','Xử lý','Xuất file','Kiểm thử','Còn thiếu','Việc tiếp theo','Mã nguồn'],...current.map(r=>[r.title,r.status,r.interface,r.processing,r.output,r.test,r.blocker,r.next,src])];const a=add('a','');a.href=URL.createObjectURL(new Blob([SkillEngine.safeCsv(data)],{type:'text/csv;charset=utf-8'}));a.download='TIEN_DO_KE_TOAN.csv';document.body.append(a);a.click();const u=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);});
+g('progress-download').addEventListener('click',()=>{const data=[['Chức năng','Tiến độ','Giao diện','Xử lý','Xuất file','Kiểm thử','Còn thiếu','Việc tiếp theo','Mã nguồn'],...current.map(r=>[r.title,r.status,r.interface,r.processing,r.output,r.test,r.blocker,r.next,src])];XlsxWorkflow.save('TIEN_DO_KE_TOAN.xlsx',{TienDo:data});});
 render();
 })();

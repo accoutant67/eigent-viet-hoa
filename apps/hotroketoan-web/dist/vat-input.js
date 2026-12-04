@@ -28,7 +28,7 @@ async function zipReader(file){
     if(start+en.n>end)throw Error('Thành phần Excel bị cắt hoặc không hợp lệ.');
     const bytes=new Uint8Array(buf,start,en.n);
     if(en.method===0&&bytes.length===en.size)return bytes;
-    if(en.method!==8||typeof DecompressionStream==='undefined')throw Error('Định dạng nén không được hỗ trợ; hãy xuất CSV UTF-8.');
+    if(en.method!==8||typeof DecompressionStream==='undefined')throw Error('Định dạng nén không được hỗ trợ. Hãy lưu lại tệp bằng Excel (.xlsx).');
     const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
     const out=new Uint8Array(en.size);let pos=0;
     try{while(true){const q=await reader.read();if(q.done)break;if(pos+q.value.length>en.size)throw Error('Dữ liệu nén có kích thước bất thường.');out.set(q.value,pos);pos+=q.value.length;}}finally{await reader.cancel().catch(()=>{});}
@@ -39,9 +39,7 @@ async function zipReader(file){
 }
 const colNo=s=>{let i=0;for(const c of (s.match(/^[A-Z]{1,3}/)||[''])[0])i=i*26+c.charCodeAt(0)-64;return i-1;};
 async function getSheets(file){
-  if(!file)throw Error('Chọn một bảng hóa đơn CSV hoặc XLSX.');
-  if(/\.csv$|\.tsv$/i.test(file.name))return [{name:file.name,rows:SkillEngine.csv(await file.text())}];
-  if(!/\.xlsx$/i.test(file.name))throw Error('Chỉ nhận CSV hoặc XLSX cho bảng hóa đơn.');
+  if(!file||!/\.xlsx$/i.test(file.name))throw Error('Chỉ nhận bảng Excel .xlsx.');
   const read=await zipReader(file);
   const wb=xmlDoc(await read('xl/workbook.xml')), rel=xmlDoc(await read('xl/_rels/workbook.xml.rels'));
   const ss=await read('xl/sharedStrings.xml',true);const strings=ss?els(xmlDoc(ss),'si').map(s=>els(s,'t').map(t=>t.textContent).join('')):[];
@@ -55,13 +53,18 @@ async function getSheets(file){
     const rows=[];
     for(const r of els(xmlDoc(await read(path)),'row')){
       const at=Number(r.getAttribute('r'))-1;if(!Number.isInteger(at)||at<0||at>50000||++n>50000)throw Error('Workbook vượt giới hạn 50.000 dòng.');
+      if(Object.hasOwn(rows,at))throw Error('Sheet Excel có số dòng bị lặp.');
       const row=[];
       for(const c of els(r,'c')){
         const i=colNo(c.getAttribute('r')||''), t=c.getAttribute('t');
-        if(i<0||i>=1024)continue;
+        if(i<0||i>=1024)throw Error('Sheet Excel có địa chỉ ô không hợp lệ hoặc vượt giới hạn cột.');
+        if(Object.hasOwn(row,i))throw Error('Sheet Excel có ô bị lặp.');
+        if(t==='e')throw Error('Sheet Excel có ô đang báo lỗi.');
         if(els(c,'f').length)throw Error('Bảng có ô công thức. Hãy xác minh dữ liệu và dán giá trị vào bản sao trước khi rà.');
         const val=els(c,'v')[0]?.textContent||'';
-        row[i]=t==='s'?(strings[Number(val)]||''):t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):val;
+        if((!t||t==='n')&&/^[-+]?\d{16,}$/.test(val))throw Error('Số trong ô '+(c.getAttribute('r')||'')+' vượt giới hạn 15 chữ số của Excel; xác minh lại nguồn và lưu dạng Văn bản.');
+        if(t==='s'&&(!/^\d+$/.test(val)||!Object.hasOwn(strings,Number(val))))throw Error('Không đọc được ô văn bản của Excel.');
+        row[i]=t==='s'?strings[Number(val)]:t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):t==='b'?({'0':'FALSE','1':'TRUE'})[val]??'BOOLEAN':val;
       }rows[at]=Array.from(row,x=>x??'');
     }
     out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,rows:Array.from(rows,r=>r||[])});

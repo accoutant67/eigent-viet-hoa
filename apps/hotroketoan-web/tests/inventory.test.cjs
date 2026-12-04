@@ -27,20 +27,24 @@ test('no-activity periods and strict column/number handling',()=>{
  a.throws(()=>I.report(csv('ma_hang,don_vi\nX,g'),csv(m),'2026-11'),/tiêu đề/);
  a.equal(run('X,cái,0,0\n','2026-11-02,N,1,X,cái,NHAP,0.0001\n').heldMovements,1);
 });
-test('Inventory page uploads two CSVs, downloads workbook, and invalidates old result',
+test('Inventory page uploads two Excel workbooks, downloads workbook, and invalidates old result',
  {skip:!process.env.SKILL_TEST_JSDOM},async()=>{
  const {JSDOM}=require(process.env.SKILL_TEST_JSDOM),fs=require('node:fs'),path=require('node:path');
  const here=path.resolve(__dirname,'../dist');
  const dom=new JSDOM(fs.readFileSync(path.join(here,'inventory.html'),'utf8'),{runScripts:'outside-only'});
  try{
   const w=dom.window,$=id=>w.document.getElementById(id);
-  let downloaded=null;
+  let downloaded=null;Object.assign(w,{TextDecoder,Blob,DecompressionStream});
   w.XLSX={...XLSX,writeFile:(book,name)=>{downloaded={name,bytes:XLSX.write(book,{type:'buffer',bookType:'xlsx'})};}};
-  w.eval(['engine','inventory-core','inventory-ui'].map(x=>fs.readFileSync(path.join(here,x+'.js'),'utf8')).join('\n'));
+  w.eval(['vat-input','xlsx-workflow','inventory-core','inventory-ui'].map(x=>fs.readFileSync(path.join(here,x+'.js'),'utf8')).join('\n'));
   $('inv-sample').click();a.match($('inv-status').textContent,/2\/2 dòng đã tính/);
-  function input(id,name,data){const ctl=$(id);Object.defineProperty(ctl,'files',{configurable:true,value:[{name,size:data.length,text:async()=>data}]});ctl.dispatchEvent(new w.Event('change'));}
-  input('inv-opening','first.csv',o+'0009,cái,1,1.5');
-  input('inv-moves','second.csv',m+'2026-11-07,N1,1,0009,cái,NHAP,0.5');
+  function input(id,rows){
+   const b=XLSX.utils.book_new(),ctl=$(id);XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet(rows),'Nguon');
+   const data=XLSX.write(b,{type:'buffer',bookType:'xlsx'});
+   Object.defineProperty(ctl,'files',{configurable:true,value:[{name:id+'.xlsx',size:data.length,arrayBuffer:async()=>Uint8Array.from(data).buffer}]});ctl.dispatchEvent(new w.Event('change'));
+  }
+  input('inv-opening',[['ma_hang','don_vi','ton_dau','ton_cuoi_doi_chieu'],['0009','cái','1','1.5']]);
+  input('inv-moves',[['ngay','so_ct','dong','ma_hang','don_vi','loai','so_luong'],['2026-11-07','N1','1','0009','cái','NHAP','0.5']]);
   a.equal($('inv-save').disabled,true);
   await $('inv-run').onclick();a.match($('inv-status').textContent,/1\/1 dòng đã tính/);
   $('inv-save').click();a.equal(downloaded.name,'Doi-chieu-kho-2026-11.xlsx');

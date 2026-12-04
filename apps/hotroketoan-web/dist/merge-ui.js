@@ -3,11 +3,17 @@
 const f=x=>document.getElementById('mg-'+x), e=(tag,txt)=>{const x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;return x;};
 let files=[],sample=false,last=null,seq=0;
 const fixtures=[
- {name:'chi-nhanh-A.csv',sheets:[{name:'CSV',rows:[['ma','don_vi','so_tien'],['001','A','150000'],['002','B','200000'],['011','A','200000']]}]},
+ {name:'chi-nhanh-A.xlsx',sheets:[{name:'Doanh thu',rows:[['ma','don_vi','so_tien'],['001','A','150000'],['002','B','200000'],['011','A','200000']]}]},
  {name:'chi-nhanh-B.xlsx',sheets:[{name:'Doanh thu',rows:[['so_tien','ma','don_vi'],['300000','003','A'],['500000','011','A'],['50,000','004','B']]}]}
 ];
 function reset(s=''){seq++;last=null;f('save').disabled=true;f('results').replaceChildren();f('status').textContent=s;}
-function choose(list){files=Array.from(list);sample=false;reset();f('name').textContent=files.length?files.length+' tệp đã chọn.':'Chưa chọn tệp.';}
+const validExcel=x=>Boolean(x&&/\.xlsx$/i.test(x.name)&&x.size>0&&x.size<=8*1024*1024);
+const excelError='Chỉ nhận Excel .xlsx, tối đa 8 MiB mỗi tệp.';
+function choose(list){
+ files=Array.from(list);sample=false;reset();
+ if(files.some(x=>!validExcel(x))){files=[];f('files').value='';f('status').textContent=excelError;}
+ f('name').textContent=files.length?files.length+' tệp đã chọn.':'Chưa chọn tệp.';
+}
 f('files').addEventListener('change',x=>choose(x.target.files));
 f('files').closest('label').addEventListener('dragover',x=>x.preventDefault());
 f('files').closest('label').addEventListener('drop',x=>{x.preventDefault();f('files').value='';choose(x.dataTransfer.files);});
@@ -30,9 +36,9 @@ async function run(){
   else for(const x of files){
    let sheets;
    try{
-    if(!/\.(xlsx|csv)$/i.test(x.name)||x.size>8*1024*1024)throw Error('Chỉ nhận XLSX/CSV tối đa 8 MiB mỗi tệp.');
+    if(!validExcel(x))throw Error(excelError);
     sheets=await VatInput.getSheets(x);
-   }catch(error){source.push({name:x.name,error:error.message||'Không đọc được tệp'});}
+   }catch(error){source.push({name:x.name,error:/CSV|TSV/i.test(error.message||'')?'Không đọc được gói Excel. Hãy lưu lại dưới dạng Excel .xlsx rồi thử lại.':(error.message||'Không đọc được tệp')});}
    if(sheets){
     for(const sh of sheets){for(const row of sh.rows){lines++;cells+=row.length;for(const value of row)chars+=String(value??'').length;}
       if(lines>11000||cells>350000||chars>3000000)throw Error('Tổng nội dung vượt giới hạn an toàn của trình duyệt. Hãy chia thành bộ tệp nhỏ hơn.');}

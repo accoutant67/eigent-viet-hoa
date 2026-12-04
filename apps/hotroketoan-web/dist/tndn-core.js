@@ -7,18 +7,18 @@ const TndnCore=(()=>{
  const fold=x=>clean(x).normalize('NFC').toLocaleUpperCase('vi');
  function date(s){return /^20\d\d-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00Z').toISOString().slice(0,10)===s;}
  function validYear(s){if(!/^20\d{2}$/.test(clean(s)))throw Error('Nhập năm cần đối chiếu (YYYY).');return clean(s);}
- function fromCsv(rows,source){
+ function fromRows(rows,source){
   const hidx=rows.findIndex(r=>header.every(k=>r.some(v=>clean(v).toLowerCase()===k)));
-  if(hidx<0)throw Error('CSV thiếu tiêu đề theo mẫu.');
+  if(hidx<0)throw Error('Excel thiếu tiêu đề theo mẫu.');
   const h=rows[hidx].map(v=>clean(v).toLowerCase());
-  if(header.some(k=>h.filter(v=>v===k).length!==1))throw Error('CSV có cột bị lặp.');
+  if(header.some(k=>h.filter(v=>v===k).length!==1))throw Error('Excel có cột bị lặp.');
   const out=[];
   for(let n=hidx+1;n<rows.length;n++){
    const r=rows[n];if(!r.some(v=>clean(v)))continue;
    if(r.length!==h.length){out.push({source,line:n+1,fileError:'Số cột không khớp tiêu đề'});continue;}
    out.push({source,line:n+1,...Object.fromEntries(header.map(k=>[k,clean(r[h.indexOf(k)])]))});
   }
-  if(!out.length)throw Error('CSV không có bản ghi.');
+  if(!out.length)throw Error('Excel không có bản ghi.');
   return out;
  }
  function review(rows,year,confirmed=false){
@@ -80,6 +80,6 @@ const TndnCore=(()=>{
   ['2026-11-01','TN-01',keys[5],'4500000','BIEN_LAI_MAU'],
   ['2026-10-02','CP-02',keys[1],'123000','']
  ];
- return {header,keys,labels,validYear,fromCsv,review,summaryRows,traceRows,sample};
+ return {header,keys,labels,validYear,fromRows,fromCsv:fromRows,review,summaryRows,traceRows,sample};
 })();
 if(typeof module!=='undefined')module.exports=TndnCore;

@@ -4,12 +4,16 @@
  const status={approved:'Mã đã duyệt',proposed:'Mã đề xuất',duplicate:'Trùng chính xác',conflict:'Cần rà',unsupported:'Chưa hỗ trợ'};
  let result=null,seq=0;
  function clear(){seq++;result=null;$('result').replaceChildren();$('export').disabled=true;$('status').textContent='Chưa đối chiếu.';}
- function source(text,isCatalog){
-  const arr=SkillEngine.csv(text);if((arr.shift()??[]).map(s=>s.trim().toLowerCase()).join(',')!==cols.join(','))throw Error('Dùng đúng tiêu đề CSV để tránh nhầm cột.');
+ const demoRows=[cols,['HANG','Vít thép','cái','',''],['HANG','Vit thép','cái','',''],
+  ['PHAP_NHAN','Đơn vị giả A','','0000000001',''],['PHAP_NHAN','Đơn vị giả B','','0000000001','']];
+ const catalogRows=[cols,['HANG','Vít thép','cái','','TEST001']];
+ function source(rows,isCatalog){
+  const [header=[],...arr]=rows;
+  if(header.length<cols.length||cols.some((c,i)=>String(header[i]??'').trim().toLowerCase()!==c)||header.slice(cols.length).some(x=>String(x??'').trim()))throw Error('Dùng đúng năm cột Excel theo mẫu để tránh nhầm cột.');
   if(arr.length>10000)throw Error('Tối đa 10.000 dòng mỗi tệp.');
-  return arr.map((r,i)=>({r,line:i+2})).filter(({r})=>r.some(v=>v.trim())).map(({r,line})=>{
-   if(r.length!==5)throw Error('Dòng '+line+' không đủ 5 cột.');
-   const [kind,name,unit,taxId,code]=r.map(x=>x.trim());
+  return arr.map((r,i)=>({r,line:i+2})).filter(({r})=>r.some(v=>String(v??'').trim())).map(({r,line})=>{
+   if(r.slice(cols.length).some(x=>String(x??'').trim()))throw Error('Dòng '+line+' có dữ liệu ngoài 5 cột mẫu.');
+   const [kind,name,unit,taxId,code]=cols.map((_,i)=>String(r[i]??'').trim());
    return {kind:kind==='HANG'?'product':kind==='PHAP_NHAN'?'legal-party':kind,name,unit,taxId,code,line,origin:isCatalog?'Danh mục đã duyệt':'Đầu vào'};
   });
  }
@@ -35,23 +39,25 @@
  $('run').onclick=async()=>{
   clear();const rev=seq;
   try{
-   if(!files.input)throw Error('Chọn CSV đầu vào.');
+   if(!files.input)throw Error('Chọn Excel .xlsx đầu vào.');
    const all=await Promise.all(['input','approved'].map(async k=>{
     if(!files[k])return [];
-    if(files[k].size>5*1024*1024||!/\.csv$/i.test(files[k].name))throw Error('Chỉ nhận CSV UTF-8 tối đa 5 MB.');
-    return source(new TextDecoder('utf-8',{fatal:true}).decode(await files[k].arrayBuffer()),k==='approved');
+    if(files[k].size>5*1024*1024||!/\.xlsx$/i.test(files[k].name))throw Error('Chỉ nhận Excel .xlsx tối đa 5 MB.');
+    return source(await XlsxWorkflow.readRows(files[k],{maxRows:10001}),k==='approved');
    }));
    if(rev===seq)show(...all);
   }catch(e){if(rev===seq)$('status').textContent=e.message;}
  };
- $('demo').onclick=()=>{set('input',null);set('approved',null);for(const k of ['input','approved'])$(k).value='';show(source(cols.join(',')+'\nHANG,Vít thép,cái,,\nHANG,Vit thép,cái,,\nPHAP_NHAN,Đơn vị giả A,,0000000001,\nPHAP_NHAN,Đơn vị giả B,,0000000001,',false),source(cols.join(',')+'\nHANG,Vít thép,cái,,TEST001',true));};
+ $('demo').onclick=()=>{set('input',null);set('approved',null);for(const k of ['input','approved'])$(k).value='';show(source(demoRows,false),source(catalogRows,true));};
+ const save=(name,sheet,rows)=>{try{XlsxWorkflow.save(name,{[sheet]:rows});}catch(e){$('status').textContent=e.message;}};
+ $('template').onclick=()=>save('ma-hang-doi-tuong-mau.xlsx','DauVao',demoRows);
+ $('catalog-template').onclick=()=>save('danh-muc-da-duyet-mau.xlsx','DanhMuc',catalogRows);
  $('export').onclick=()=>{
   if(!result)return;
   const {raw,input,approved}=result;
   const rows=[['Nguồn','Dòng','Loại','Tên','Đơn vị','MST dạng văn bản','Mã','Trạng thái','Lý do'],
    ...raw.results.map(r=>['Đầu vào',input[r.index].line,r.kind,r.name,r.unit,r.taxId,r.code,status[r.status],r.reason]),
    ...raw.catalogIssues.map(r=>['Danh mục đã duyệt',approved[r.index].line,'','','','','','Cần rà',r.reason])];
-  const url=URL.createObjectURL(new Blob([SkillEngine.safeCsv(rows)],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='ma-hang-doi-tuong-soat-xet.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  save('ma-hang-doi-tuong-soat-xet.xlsx','SoatXet',rows);
  };
 })();

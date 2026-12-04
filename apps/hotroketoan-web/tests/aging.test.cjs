@@ -61,20 +61,32 @@ test('Standalone /aging page handles demo, synthetic file input and actual expor
  const dom=new JSDOM(fs.readFileSync(path.join(dist,'aging.html'),'utf8'),{runScripts:'outside-only',url:'https://example.invalid/aging',virtualConsole:vc});
  try{
   const w=dom.window,$=k=>w.document.getElementById(k);
-  let downloadName,downloadBlob;
-  w.URL.createObjectURL=b=>{downloadBlob=b;return 'blob:mock';};w.URL.revokeObjectURL=()=>{};
-  w.HTMLAnchorElement.prototype.click=function(){downloadName=this.download;};
-  w.eval(['engine','aging-engine','aging-ui'].map(n=>fs.readFileSync(path.join(dist,n+'.js'),'utf8')).join('\n'));
+  const X={...require(path.join(dist,'mst-vendor/xlsx.full.min.js'))};
+  Object.assign(w,{XLSX:X,TextDecoder,TextEncoder,Blob,DecompressionStream});
+  const bytes=b=>X.write(b,{type:'array',bookType:'xlsx'});
+  const file=(name,rows)=>{
+   const b=X.utils.book_new();X.utils.book_append_sheet(b,X.utils.aoa_to_sheet(rows),'Dữ liệu');
+   const arr=bytes(b);return {name:name+'.xlsx',size:arr.byteLength,arrayBuffer:async()=>arr};
+  };
+  let saved;
+  X.writeFile=(b,name)=>{saved={book:X.read(bytes(b),{type:'array'}),name};};
+  w.eval(['engine','vat-input','xlsx-workflow','aging-engine','aging-ui'].map(n=>fs.readFileSync(path.join(dist,n+'.js'),'utf8')).join('\n'));
   $('aging-demo').click();
   a.match($('aging-result').textContent,/Còn phải thu: 850\.000/);
-  $('aging-export').click();a.equal(downloadName,'gia_lap_tuoi_no_2026-03-31.csv');a.ok(downloadBlob.size>250);
+  $('aging-export').click();a.equal(saved.name,'gia_lap_tuoi_no_2026-03-31.xlsx');a.equal(saved.book.Sheets[saved.book.SheetNames[0]].I2.v,600000);
   $('aging-date').value='2026-04-01';$('aging-date').dispatchEvent(new w.Event('input'));
   a.equal($('aging-export').disabled,true);
   for(const [name,h,r] of [['invoices',L.invoiceHeaders,L.samples.invoices],['payments',L.paymentHeaders,L.samples.payments]])
-   Object.defineProperty($('aging-'+name),'files',{value:[{name:name+'.csv',size:100,text:async()=>csv(h,r)}]});
+   Object.defineProperty($('aging-'+name),'files',{value:[file(name,[h,...r])],configurable:true});
   await $('aging-run').onclick();
   a.match($('aging-result').textContent,/Còn phải thu: 750\.000/);
-  $('aging-export').click();a.equal(downloadName,'tuoi_no_2026-04-01.csv');
+  $('aging-export').click();a.equal(saved.name,'tuoi_no_2026-04-01.xlsx');
+  a.equal(saved.book.Sheets[saved.book.SheetNames[0]].A2.v,'2026-04-01');
+  a.equal(saved.book.Sheets[saved.book.SheetNames[0]].I2.v,500000);
+  Object.defineProperty($('aging-payments'),'files',{value:[{name:'thu.csv',size:10}]});
+  $('aging-payments').dispatchEvent(new w.Event('input'));
+  $('aging-confirm').checked=true;await $('aging-run').onclick();
+  a.match($('aging-status').textContent,/Excel .xlsx/);a.equal($('aging-export').disabled,true);
   w.document.dispatchEvent(new w.CustomEvent('workbench:draft-import',{detail:{extra:{agingV1:{cutoff:'2026-04-01'}}}}));
   a.equal($('aging-confirm').checked,false);a.equal($('aging-export').disabled,true);
   a.deepEqual(errors,[]);

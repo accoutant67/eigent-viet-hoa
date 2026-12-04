@@ -17,6 +17,7 @@ const localAliases={
  invoice:{id:['ma dong hoa don','id dong hoa don','ma cong no'],so_tien:['so tien phai thu','so con phai thu','con phai thu']}
 };
 function parse(text,csv,source,side){
+ if(Array.isArray(text))return parseExcelRows(text,source,side);
  const choices=Object.fromEntries(Object.entries(aliases).map(([k,n])=>[k,[...n,...(localAliases[side]?.[k]??[])]]));
  const raw=text.replace(/^\ufeff/,''), lines=raw.split(/\r\n|[\r\n]/);
  let header=-1,names;
@@ -28,7 +29,7 @@ function parse(text,csv,source,side){
   if(got.length!==3||headers.some(k=>got.filter(n=>n===k).length!==1))continue;
   header=i;names=got;break;
  }
- if(header<0)throw Error(source+': cần đúng 3 cột định danh dòng, tham chiếu và số tiền; xem CSV mẫu.');
+ if(header<0)throw Error(source+': cần đúng 3 cột định danh dòng, tham chiếu và số tiền; xem Excel mẫu.');
  for(const line of lines.slice(0,header)){
   if(!line.trim())continue;
   const prefix=csv(line)[0]??[];
@@ -39,12 +40,24 @@ function parse(text,csv,source,side){
  const delimiter=lines[header].match(/[,;\t]/)?.[0]??',';
  for(let i=header;i<lines.length;i++)assertCsvQuotes(lines[i],delimiter,source+' · dòng '+(i+1));
  const rows=csv(lines.slice(header).join('\n'));
+ return parseDataRows(rows,source,header,names,false);
+}
+function parseExcelRows(rows,source,side){
+ const choices=Object.fromEntries(Object.entries(aliases).map(([k,n])=>[k,[...n,...(localAliases[side]?.[k]??[])]]));
+ const trimmed=r=>r.slice(0,r.reduce((i,x,j)=>String(x??'').trim()?j+1:i,0));
+ const keys=r=>trimmed(r).map(x=>headers.find(k=>choices[k].includes(headerKey(x))));
+ const top=rows.slice(0,15).findIndex(r=>{const h=keys(r);return h.length===3&&headers.every(k=>h.filter(v=>v===k).length===1);});
+ if(top<0)throw Error(source+': cần đúng 3 cột định danh dòng, tham chiếu và số tiền; xem Excel mẫu.');
+ for(const row of rows.slice(0,top)){const r=trimmed(row);if(r.length&&(r.length!==1||!/^(sao ke|bang sao ke|bang cong no|bang doi soat|bao cao cong no|ky|tu ngay|den ngay)(?: |:|$)/.test(headerKey(r[0]))))throw Error(source+': có dòng không nhận diện trước hàng tiêu đề. Không bỏ qua giao dịch.');}
+ return parseDataRows(rows.slice(top).map(trimmed),source,top,keys(rows[top]),true);
+}
+function parseDataRows(rows,source,header,names,excel){
  if(!rows.length||rows.length>10001)throw Error(source+': tối đa 10.000 bản ghi.');
  const result=[],ids=new Set(),errors=[];
  for(let i=1;i<rows.length;i++){
   const r=rows[i],at=k=>String(r[names.indexOf(k)]??'').trim(), line=header+i+1;
   if(r.every(v=>!String(v).trim()))continue;
-  if(r.length!==3){errors.push({source,line,reason:'Sai số cột.'});continue;}
+  if(excel?r.length>3:r.length!==3){errors.push({source,line,reason:'Sai số cột.'});continue;}
   const id=at('id'),rawRef=at('tham_chieu'),ref=normalize(rawRef),amt=at('so_tien');
   if(!validId(id)||rawRef&&!validRef(rawRef)||!/^\d{1,13}$/.test(amt)||BigInt(amt)===0n){errors.push({source,line,reason:'Sai mã dòng, tham chiếu hoặc số tiền VND nguyên dương.'});continue;}
   if(ids.has(id.toUpperCase())){errors.push({source,line,reason:'ID nguồn bị lặp; không xác định được dòng độc lập.'});continue;}
@@ -89,7 +102,7 @@ function report(r,csv){
  const out=[['nhom','trang_thai','tham_chieu','nguon','dong_nguon','id','so_tien']];
  for(const [i,g] of r.groups.entries())for(const [side,rows] of [['SAO_KE',g.bank],['HOA_DON',g.invoices]])
   for(const row of rows)out.push([i+1,statuses[g.status],g.ref,side,row.line,row.id,row.amount]);
- return csv(out);
+ return csv?csv(out):out;
 }
 const samples={
  bank:[['GD01',' ck  001 ','700000'],['GD02','CK002','400000'],['GD03','CK003','200000'],['GD04','CK003','100000'],['GD05','CK004','30000'],['GD06','CK005','130000'],['GD07','','5000']],
@@ -120,15 +133,18 @@ function checkBalance(text,csv,opening,closing){
   return BigInt(s);
  };
  const start=balance(opening),end=balance(closing);
+ const excel=Array.isArray(text),rows=excel?text:(()=>{
  const raw=text.replace(/^\ufeff/,''),delimiter=raw.split(/[\r\n]/,1)[0].match(/[,;\t]/)?.[0]??',';
  assertCsvQuotes(raw,delimiter,'Sao kê');
- const rows=csv(raw);
+ return csv(raw);
+ })();
  if(!rows.length||rows.length>10001)throw Error('Sao kê: tối đa 10.000 bản ghi.');
- const names=rows[0].map(v=>String(v).trim().toLowerCase());
+ const top=excel?rows.findIndex(r=>r.some(v=>String(v??'').trim())):0;
+ const names=(rows[top]??[]).map(v=>String(v??'').trim().toLowerCase());
  if(names.length!==3||balanceHeaders.some(k=>names.filter(n=>n===k).length!==1))throw Error('Sao kê: cần đúng 3 cột '+balanceHeaders.join(', ')+'.');
  const totals={VAO:0n,RA:0n,PHI:0n},ids=new Set(),errors=[];
  let count=0;
- for(let i=1;i<rows.length;i++){
+ for(let i=top+1;i<rows.length;i++){
   const r=rows[i],at=k=>String(r[names.indexOf(k)]??'').trim();
   if(r.every(v=>!String(v).trim()))continue;
   const id=at('id'),kind=at('loai').toUpperCase(),value=at('so_tien');

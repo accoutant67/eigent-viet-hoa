@@ -25,16 +25,27 @@ t('two catalog codes for one identity, or a code shared with a malformed row, ar
  const {results:r,catalogIssues}=resolve([p('Ống','m'),p('Kẽm','kg')],[p('Ống','m','A'),p('Ống','m','B'),p('Kẽm','kg','C'),p('Sai đơn vị','','c')]);
  a.deepEqual(r.map(x=>x.reason),['CATALOG_IDENTITY_CONFLICT','CATALOG_CODE_CONFLICT']);a.deepEqual(catalogIssues,[{index:3,reason:'MISSING_OR_INVALID_UNIT'}]);
 });
-t('page runs fake product and legal party import and downloads a review CSV',{skip:!process.env.SKILL_TEST_JSDOM},async()=>{
+t('page imports synthetic input and approved Excel and exports typed review workbook',{skip:!process.env.SKILL_TEST_JSDOM},async()=>{
  const {JSDOM}=require(process.env.SKILL_TEST_JSDOM),fs=require('node:fs'),path=require('node:path');
- const read=n=>fs.readFileSync(path.resolve(__dirname,'../dist',n),'utf8');
+ const X=require('../dist/mst-vendor/xlsx.full.min.js'),read=n=>fs.readFileSync(path.resolve(__dirname,'../dist',n),'utf8');
  const dom=new JSDOM(read('master-data.html'),{runScripts:'outside-only'}),w=dom.window,$=x=>w.document.getElementById('master-'+x);
  try{
-  let blob;w.URL.createObjectURL=x=>{blob=x;return 'blob:demo';};w.URL.revokeObjectURL=()=>{};w.HTMLAnchorElement.prototype.click=function(){};
-  w.eval(['engine.js','accounting-master-data.js','master-data-ui.js'].map(read).join('\n'));
+  const out=[];
+  w.TextDecoder=TextDecoder;
+  w.XLSX={...X,writeFile:(book,name)=>out.push({name,bytes:X.write(book,{type:'array',bookType:'xlsx',compression:false})})};
+  w.eval(['engine.js','vat-input.js','xlsx-workflow.js','accounting-master-data.js','master-data-ui.js'].map(read).join('\n'));
   $('demo').click();a.match($('status').textContent,/1 đã duyệt · 1 đề xuất · 2 cần rà/);
-  $('export').click();const t=await new Promise(r=>{const f=new w.FileReader();f.onload=()=>r(f.result);f.readAsText(blob);});
-  a.match(t,/0000000001/);a.match(t,/TAX_ID_NAME_CONFLICT/);a.match(t,/TEST001/);
-  $('input').dispatchEvent(new w.Event('change'));a.equal($('export').disabled,true);
+  $('template').click();$('catalog-template').click();
+  a.equal(out[0].name,'ma-hang-doi-tuong-mau.xlsx');
+  a.equal(out[1].name,'danh-muc-da-duyet-mau.xlsx');
+  const select=(key,file)=>{Object.defineProperty($(key),'files',{configurable:true,value:[{name:file.name,size:file.bytes.byteLength,arrayBuffer:async()=>file.bytes}]});$(key).dispatchEvent(new w.Event('change'));};
+  select('input',out[0]);select('approved',out[1]);await $('run').onclick();
+  a.match($('status').textContent,/1 đã duyệt · 1 đề xuất · 2 cần rà/);
+  $('export').click();a.equal(out[2].name,'ma-hang-doi-tuong-soat-xet.xlsx');
+  const report=X.read(out[2].bytes).Sheets.SoatXet;
+  a.equal(report.G2.v,'TEST001');a.equal(report.F4.v,'0000000001');a.equal(report.F4.t,'s');
+  a.equal(report.I4.v,'TAX_ID_NAME_CONFLICT');a.equal(report.G4.v,'');
+  select('input',{...out[0],name:'khong-ho-tro.csv'});await $('run').onclick();
+  a.match($('status').textContent,/Chỉ nhận Excel/);a.equal($('export').disabled,true);
  }finally{dom.window.close();}
 });

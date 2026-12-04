@@ -12,20 +12,20 @@ const InvoiceCore=(()=>{
   s=clean(s);const m=/^(\d{1,16})(?:\.(\d{1,2}))?$/.exec(s);
   if(!m)return null;return BigInt(m[1])*100n+BigInt((m[2]||'').padEnd(2,'0'));
  }
- function csv(rows,source){
+ function tabular(rows,source){
   const top=rows.findIndex(a=>fields.every(f=>a.some(x=>clean(x).toLowerCase()===f)));
-  if(top<0)throw Error('Không tìm thấy tiêu đề CSV theo mẫu.');
+  if(top<0)throw Error('Không tìm thấy tiêu đề Excel theo mẫu.');
   const heads=rows[top].map(x=>clean(x).toLowerCase());
-  if(fields.some(f=>heads.filter(x=>x===f).length!==1))throw Error('CSV có tiêu đề bị trùng.');
-  if(heads.filter(x=>x==='mst_mua').length>1)throw Error('CSV có tiêu đề mst_mua bị trùng.');
+  if(fields.some(f=>heads.filter(x=>x===f).length!==1))throw Error('Excel có tiêu đề bị trùng.');
+  if(heads.filter(x=>x==='mst_mua').length>1)throw Error('Excel có tiêu đề mst_mua bị trùng.');
   const map=[...fields,...(heads.includes('mst_mua')?['mst_mua']:[])].map(f=>[f,heads.indexOf(f)]);
   const out=[];
   for(let n=top+1;n<rows.length;n++){
    const r=rows[n];if(!r.some(x=>clean(x)))continue;
-   if(r.length!==heads.length)throw Error('Số cột không khớp ở dòng '+(n+1)+'.');
+   if(r.length>heads.length&&r.slice(heads.length).some(x=>clean(x)))throw Error('Số cột không khớp ở dòng '+(n+1)+'.');
    out.push({source,line:n+1,...Object.fromEntries(map.map(([f,i])=>[f,clean(r[i])]))});
   }
-  if(!out.length)throw Error('CSV không có hóa đơn.');
+  if(!out.length)throw Error('Excel không có hóa đơn.');
   return out;
  }
  function xml(source,payload,DOM=DOMParser){
@@ -74,11 +74,11 @@ const InvoiceCore=(()=>{
   return [['tep_nguon','dong','ngay','so','ky_hieu','mst_ban','tien_hang','tien_thue','tong','ket_qua','ma_co','ghi_chu','mst_mua'],...rows.map(r=>[r.source,r.line,r.ngay,r.so,r.ky_hieu,r.mst_ban,r.tien_hang,r.tien_thue,r.tong,r.flags.length?'CAN_RA':'KHONG_PHAT_HIEN_SAI_LECH_CO_BAN',r.flags.map(x=>x.code).join('; '),r.flags.map(x=>x.info).join(' '),r.mst_mua])];
  }
  const sample=[
-  {source:'gia-lap.csv',line:2,ngay:'2026-07-01',so:'0001',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'1000000',tien_thue:'80000',tong:'1080000'},
-  {source:'gia-lap.csv',line:3,ngay:'2026-07-02',so:'0002',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
-  {source:'gia-lap.csv',line:4,ngay:'2026-07-02',so:'2',ky_hieu:'testa',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
-  {source:'gia-lap.csv',line:5,ngay:'2026-06-30',so:'0003',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'530000'}
+  {source:'gia-lap.xlsx',line:2,ngay:'2026-07-01',so:'0001',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'1000000',tien_thue:'80000',tong:'1080000'},
+  {source:'gia-lap.xlsx',line:3,ngay:'2026-07-02',so:'0002',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
+  {source:'gia-lap.xlsx',line:4,ngay:'2026-07-02',so:'2',ky_hieu:'testa',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
+  {source:'gia-lap.xlsx',line:5,ngay:'2026-06-30',so:'0003',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'530000'}
  ];
- return {fields,period,buyer,money,csv,xml,analyze,exportRows,sample};
+ return {fields,period,buyer,money,tabular,xml,analyze,exportRows,sample};
 })();
 if(typeof module!=='undefined')module.exports=InvoiceCore;
