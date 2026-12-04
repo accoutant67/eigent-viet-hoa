@@ -56,7 +56,8 @@ $('jour-run').onclick=async()=>{
   const rows=mode?[csv([Journal.cols,...Journal.seedPosts]),csv([Journal.accounts,...Journal.seedAccounts])]:
    await Promise.all([inputFile(posts,'nhật ký'),inputFile(accounts,'danh mục tài khoản')]);
   if(run!==rev)return;
-  r=Journal.review(Journal.parse(rows[0],Journal.cols,SkillEngine.csv),Journal.parse(rows[1],Journal.accounts,SkillEngine.csv),$('jour-period').value.trim());
+  const input=Journal.parsePostings?Journal.parsePostings(rows[0],SkillEngine.csv):{legs:false,rows:Journal.parse(rows[0],Journal.cols,SkillEngine.csv)};
+  r=Journal.review(input.rows,Journal.parse(rows[1],Journal.accounts,SkillEngine.csv),$('jour-period').value.trim(),input.legs);
   draw(r);
  }catch(e){if(run===rev)$('jour-status').textContent=e.message;}
 };
@@ -64,6 +65,7 @@ function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'
 $('jour-use-seed').onclick=()=>{mode=true;posts=null;accounts=null;for(const id of ['jour-posts','jour-accounts']){$(id).value='';$(id+'-name').textContent='Đang dùng dữ liệu giả lập.';}$('jour-period').value='2026-07';$('jour-run').click();};
 $('jour-sample-posts').onclick=()=>download('journal_mau_gia_lap.csv',csv([Journal.cols,...Journal.seedPosts]));
 $('jour-sample-accounts').onclick=()=>download('tai_khoan_mau_gia_lap.csv',csv([Journal.accounts,...Journal.seedAccounts]));
+if($('jour-sample-legs'))$('jour-sample-legs').onclick=()=>download('journal_nhieu_dong_mau_gia_lap.csv',csv([Journal.legCols,['2026-07-03','CT01','1','156','Nợ','250000'],['2026-07-03','CT01','2','331','Có','200000'],['2026-07-03','CT01','3','112','Có','50000']]));
 check.querySelector('input').onchange=e=>{btn.disabled=!r?.out||r.warnings.length>50||!e.target.checked;};
 btn.onclick=()=>{try{if(!r?.out||r.warnings.length>50)return;download('can_doi_phat_sinh_soat_xet_'+r.period+'.csv',Journal.result(r,csv,check.querySelector('input').checked));}catch(e){$('jour-status').textContent=e.message;}};
 })();
