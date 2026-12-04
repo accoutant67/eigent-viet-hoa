@@ -45,7 +45,7 @@ const cases={
  'ho-kinh-doanh':'Nguồn thu chi của hai hộ trong một kỳ; không trộn hồ sơ, chọn mẫu theo tình huống sau khi kiểm căn cứ.',
  mausbot:'Một tác vụ qua hai mô-đun, một dữ liệu bị chặn; kết quả phải có nhật ký, không tự gửi hồ sơ hoặc đánh dấu thành công khi dừng.'
 };
-const active=records.filter(r=>r.route); 
+const active=records.filter(r=>r.route&&r.release!=='candidate');
 async function checkLive(base){
  const baseUrl=new URL(base);if(baseUrl.origin!=='https://skillketoan.pages.dev')throw Error('Only the project production origin is supported.');
  const routes=[...new Set([...active.map(r=>r.route.split('#')[0]||'/'),'/tndn','/tra-luat'])];
