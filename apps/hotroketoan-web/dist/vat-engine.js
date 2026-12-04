@@ -60,7 +60,9 @@ const VatDraft=(()=>{
    const day=norm(r.ngay), series=norm(r.ky_hieu), no=norm(r.so), sell=norm(r.mst_ban), buy=norm(r.mst_mua), code=norm(r.ct_hang), taxCode=norm(r.ct_thue);
    const owner=idkey(mst), sellOwn=idkey(sell)===owner,buyOwn=idkey(buy)===owner;
    const dir=sellOwn!==buyOwn?(sellOwn?'Bán':'Mua'):'';
-   const key=dir&&idok(sell)&&series&&no?JSON.stringify([idkey(sell),series.toUpperCase(),no]):'';
+   // XML/Excel can carry different leading-zero padding for the same invoice number.
+   const sequence=/^\d+$/.test(no)?no.replace(/^0+(?=\d)/,''):no;
+   const key=dir&&idok(sell)&&series&&no?JSON.stringify([idkey(sell),series.toUpperCase(),sequence]):'';
    if(key)counts.set(key,(counts.get(key)||0)+1);
    if(!validDate(day))e.push('Ngày sai định dạng hoặc không tồn tại');
    else if(day<p.start||day>=p.end)e.push('Ngày hóa đơn ngoài kỳ');

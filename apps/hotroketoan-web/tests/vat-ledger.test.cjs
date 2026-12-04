@@ -48,3 +48,13 @@ t('Unconfirmed [22] and [25] remain blank after Excel → XML',()=>{
  const {x}=L.review(sources(),{...form,opening:'',deductible:''});
  a.match(L.convert(asSheets(x)).xml,/<ChiTieu ma="25" trangThai="CHUA_XAC_NHAN"\/>/);
 });
+t('Invoice duplicates with and without leading zeroes block VAT export without changing source number',()=>{
+ const r=['2026-07-05','0001','TESTB','0000000004','0000000001','NORMAL','1000000','100000','1100000','23','24'];
+ const first=L.review(sources([r],[]),{...form,deductible:'0'}).x;
+ a.equal(first.complete,true);a.equal(first.rows[0].no,'0001');a.equal(first.summary[23],1000000);
+ const duplicate=[...r];duplicate[1]='1';
+ const {x}=L.review(sources([r,duplicate],[]),{...form,deductible:'0'});
+ a.equal(x.complete,false);a.equal(x.summary[23],0);a.equal(x.errors.length,2);
+ for(const error of x.errors)a.match(error.reason,/Trùng bộ MST người bán/);
+ a.throws(()=>V.xlsx(x),/còn ngoại lệ/);
+});
