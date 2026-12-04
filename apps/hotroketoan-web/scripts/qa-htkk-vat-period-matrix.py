@@ -4,6 +4,9 @@
 Use --tt80-dir and --tt89-dir to point to extracted installer members; directories
 may be the same. TT80 dir must contain menu.xml. No installation or requests made.
 This does not prove native HTKK period encoding, tax calculations, or filing.
+The installer offers TT89 from 01/10/2026 and retains TT80 through 31/12/2026.
+Those are software menu ranges, not legal rules. Jul–Sep/Q3 and supplements
+are excluded from the matrix pending verification of native selection.
 """
 from argparse import ArgumentParser
 from copy import deepcopy
@@ -33,8 +36,8 @@ VERSIONS = {
 # Month and quarter strings below are illustrative, following the annotations in
 # the common XSD. None is claimed to be read from an actual HTKK export.
 CASES = [
-    ('TT80', 'M', '09/2026', '2026-09-01', '2026-09-30'),
-    ('TT80', 'Q', '3/2026', '2026-07-01', '2026-09-30'),
+    ('TT80', 'M', '06/2026', '2026-06-01', '2026-06-30'),
+    ('TT80', 'Q', '2/2026', '2026-04-01', '2026-06-30'),
     ('TT89', 'M', '10/2026', '2026-10-01', '2026-10-31'),
     ('TT89', 'Q', '4/2026', '2026-10-01', '2026-12-31'),
 ]
