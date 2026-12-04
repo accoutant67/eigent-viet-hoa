@@ -12,10 +12,10 @@ t('Mobile layout preserves two-column quick tasks and one-column workspace',()=>
  a.match(css,/@media\(max-width:760px\)\{[\s\S]*\.home-tiles\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  a.match(css,/\.home-layout\.layout\{grid-template-columns:1fr\}/);
 });
-t('Warm ivory, charcoal and champagne retain readable contrast',()=>{
+t('NEU-inspired primary colors retain readable contrast',()=>{
  const l=h=>{const [r,g,b]=h.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
- for(const [a1,b] of [['515052','f7f5f0'],['715729','fffdfa'],['e8d8b6','2b2e36'],['fff9ee','24272d']]){
+ for(const [a1,b] of [['465770','f9f8f8'],['084c90','ffffff'],['c5e0f8','084c90'],['ffffff','112f62']]){
   const ls=[l(a1),l(b)].sort((x,y)=>y-x);a.ok((ls[0]+.05)/(ls[1]+.05)>=4.5,a1+'/'+b);
  }
- a.match(css,/--home-paper:#f7f5f0/);a.match(css,/--home-deep:#24272d/);
+ a.match(css,/--home-paper:#f9f8f8/);a.match(css,/--home-deep:#112f62/);
 });
