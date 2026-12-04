@@ -15,3 +15,9 @@ Rà soát: 04/12/2026, dữ liệu giả. Không dùng để nộp. Không thay 
 ## Chạy lại
 - `node --test tests/*.test.cjs`
 - Cài JSDOM chỉ trong thư mục kiểm thử tạm; chạy `NODE_PATH=/duong-dan-thu-muc-tam/node_modules node scripts/qa-bhxh600.cjs /duong-dan/mau-trang-600.xlsx /duong-dan-rieng/600_SYNTHETIC_KHONG_NOP.xlsx`. Tệp trắng và tệp đầu ra không nằm trong kho công khai.
+
+### Bổ sung cùng ngày: đã lấy và đọc bộ cài 5.8.6 trên Linux
+- Gói tải qua liên kết được [Cục Thuế công bố](https://www.gdt.gov.vn/wps/portal/home/hotrokekhai) là RAR5 chứa MSI và CAB. SHA-256 của tệp tải: `474d7955c6f0d4cc7e13a9040412772348d5aa70ade368e07c412efb89a95571`. Đây là dấu vân tay tệp đã tải, không phải checksum do Cục Thuế công bố; chưa thẩm định chữ ký Authenticode.
+- Đọc tĩnh CAB, không chạy bộ cài. Tìm được các XSD `_1_gtgt_tt89_309.xsd`, `_5_qtt_tncn_tt89_309.xsd`, tệp ánh xạ ô và XML mẫu cấu trúc của 01/GTGT. Các XSD và phụ thuộc biên dịch được ngoại tuyến. Bổ sung này thay kết luận trước ở trên rằng chưa tìm thấy XSD.
+- `scripts/check-htkk-xsd.py` khóa dấu vân tay từng XSD và không dùng mạng. Thử với XML soát xét giả do web sinh: bị XSD chính thức từ chối đúng như dự kiến; không tự đổi tên namespace hay nới schema để đạt. Chưa có một XML do HTKK Windows xuất để làm ca đối chứng dương; biên dịch XSD không chứng minh nhập hay cách tính tự động trên Windows. Không đưa bộ cài, XSD hoặc workbook nguyên gốc vào repo.
+- [Dịch vụ công: thủ tục 1.007014](https://vpcp.dichvucong.gov.vn/p/home/dvc-chi-tiet-thu-tuc-hanh-chinh.html?ma_thu_tuc=1.007014) giúp đối chiếu trình tự và phân biệt tình huống/phụ lục. Bản trang công khai kiểm ngày 04/12 vẫn dẫn TT80/2021 và NĐ126/2020 ở phần thành phần hồ sơ; không dùng trang đó làm căn cứ duy nhất để điền TT89, mà đối chiếu văn bản đúng kỳ và dữ liệu trong bộ cài. Không đăng nhập cổng thuế, không ký/gửi dữ liệu giả hoặc thật.
