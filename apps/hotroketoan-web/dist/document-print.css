@@ -19,3 +19,7 @@
 #dc-invoice-box{min-width:0;margin:0;padding:12px;border:1px solid #cad9cf;border-radius:12px}
 #dc-invoice-box legend{padding:0 .4rem;font-weight:700}
 .doc-local{margin:0 0 14px;padding:10px 12px;border:1px solid #cad9cf;border-radius:12px}.doc-local summary{cursor:pointer;font-weight:700}.doc-local-row{margin:.7rem 0}.doc-local-row p{margin:0 0 .4rem}.doc-local-buttons{display:flex;gap:8px;flex-wrap:wrap}.doc-local-buttons button{appearance:none;border:1px solid #81a38f;border-radius:8px;padding:.45rem .65rem;background:#f2f8f4;color:#173f2e;font:inherit;font-size:.92rem;cursor:pointer}.doc-local-buttons button:disabled{opacity:.55;cursor:default}.doc-local-buttons button:focus-visible{outline:2px solid #225743;outline-offset:2px}.doc-local-status{margin-block:0 12px}
+
+#dc-number-box[hidden]{display:none!important}
+
+.doc-companion{margin:0 0 .75rem;padding:.5rem .65rem;background:#eff7f0;color:#1c4833;border:1px solid #81a38f;border-radius:8px;font:inherit;cursor:pointer;text-align:left}

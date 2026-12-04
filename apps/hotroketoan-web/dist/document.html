@@ -22,9 +22,11 @@
 <label>Địa danh lập văn bản<input id="dc-place" maxlength="80" placeholder="Ví dụ: Đồng Nai"></label>
 <label>Ngày lập văn bản<input id="dc-date" type="date" min="1900-01-01" max="2099-12-31"></label>
 <label class="doc-wide">Lý do hoặc nội dung bạn muốn trình bày<textarea id="dc-body" maxlength="8000" rows="5" placeholder="Bạn có thể viết bằng lời bình thường. Nêu sự việc, lý do và đề nghị cụ thể."></textarea></label>
+<label class="doc-wide" id="dc-number-box" hidden>Số/ký hiệu văn bản <small>(gợi ý cho bản nháp, có thể sửa)</small><input id="dc-number" maxlength="80" placeholder="Web gợi ý khi có nội dung; có thể thay bằng số của đơn vị"></label>
 <label class="doc-wide">Mã mẫu hoặc số thông báo của cơ quan nhận <small>(nếu có)</small><input id="dc-notice" maxlength="160" placeholder="Ví dụ: 04/SS-HĐĐT"></label>
 <fieldset class="doc-wide" id="dc-invoice-box" hidden><legend>Thông tin để xuất mẫu hóa đơn</legend>
 <p class="hint">Mẫu 04/SS-HĐĐT chỉ tự xuất cho trường hợp hóa đơn điện tử thông thường sai tên, địa chỉ hoặc số tiền bằng chữ, còn mã số thuế, số tiền, thuế suất, tiền thuế và hàng hóa đều đúng. Không dùng lựa chọn này nếu hóa đơn đã được thay thế hoặc điều chỉnh.</p>
+<button type="button" id="dc-companion" class="doc-companion">Chỉ soạn công văn giải trình gửi kèm</button>
 <div class="vat-fields">
 <label class="doc-wide">Tình trạng hóa đơn<select id="dc-invFlow"><option value="">Chọn tình trạng</option><option value="notice">Chỉ sai tên, địa chỉ hoặc số tiền bằng chữ; chưa điều chỉnh/thay thế</option><option value="other">Đã thay thế/điều chỉnh, cần khai bổ sung hoặc trường hợp khác</option></select></label>
 <div id="dc-inv-details" class="doc-wide vat-fields" hidden>

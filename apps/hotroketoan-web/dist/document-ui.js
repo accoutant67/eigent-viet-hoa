@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const f=x=>document.getElementById('dc-'+x),e=(tag,t)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;return el;};
-const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','notice','enclosures','signRole'];
+const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','number','notice','enclosures','signRole'];
 const hrIds={employee:'hrEmployee',position:'hrPosition',effective:'hrEffective',number:'hrNumber',oldSalary:'hrOldSalary',newSalary:'hrNewSalary',payBasis:'hrPayBasis',newPosition:'hrNewPosition',term:'hrTerm',termEnd:'hrTermEnd',basis:'hrBasis'};
 const invIds={flow:'invFlow',kind:'invKind',code:'invCode',model:'invModel',series:'invSeries',number:'invNumber',date:'invDate',mistake:'invMistake',wrong:'invWrong',right:'invRight'};
 const invoiceValues=()=>({...Object.fromEntries(Object.entries(invIds).map(([k,id])=>[k,f(id).value])),confirmed:f('invConfirmed').checked});
@@ -11,19 +11,31 @@ const clear=()=>{latestInvoice=null;latest=null;latestPlan=null;latestHR=null;la
 const busy=on=>{f('spinner').hidden=!on;f('run').disabled=on;f('run-label').textContent=on?'Đang kiểm tra nguồn và tạo…':'Tạo văn bản';f('result').setAttribute('aria-busy',String(on));};
 function fields(){
  const kind=HrDecisions.identify(f('dossier').value), open=!!kind;
- f('invoice-box').hidden=DocumentDraft.routing(values())!=='invoice';
+ const data=values(), g=DocumentDraft.generalKind(data,!!DossierPlan.review(data));
+ f('invoice-box').hidden=!!g?.companion||DocumentDraft.routing(data)!=='invoice';
+ f('number-box').hidden=!g||open;
+ if(data.body.trim()){
+  const target=open?f('hrNumber'):g?f('number'):null;
+  if(target&&!target.value&&globalThis.crypto?.getRandomValues)target.value=DocumentDraft.suggestNumber(open?'decision':'letter');
+ }
  f('inv-details').hidden=f('invFlow').value!=='notice';
  f('hr-box').hidden=!open;f('hr-box').open=open;
  f('hrSalary').hidden=kind!=='salary-decision';f('hrAppointment').hidden=kind!=='appointment-decision';
 }
 for(const id of [...ids,...Object.values(hrIds),...Object.values(invIds),'hrAuthority','invConfirmed','template']) f(id).addEventListener(['template','hrAuthority','invConfirmed','invFlow','invKind','invMistake'].includes(id)?'change':'input',()=>{gen++;clear();busy(false);if(['dossier','notice','body','invFlow'].includes(id))fields();});
 fields();
+f('companion').addEventListener('click',()=>{
+ f('dossier').value='Công văn giải trình gửi kèm về việc xử lý hóa đơn';
+ f('dossier').dispatchEvent(new Event('input',{bubbles:true}));
+ f('status').textContent='Đang chọn công văn gửi kèm, không thay tờ khai. Nêu sự việc và đề nghị trong ô nội dung rồi bấm Tạo văn bản.';
+ f('body').focus();
+});
 const dateVal=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'';
 function templateValues(x){return {
  TEN_CONG_TY:x.company,MA_SO_THUE:x.taxId,DIA_CHI:x.address,KINH_GUI:x.recipient,
  NGUOI_DAI_DIEN:x.representative,DIA_DANH:x.place,NGAY_LAP:dateVal(x.date),NOI_DUNG:x.body,
  CHUC_DANH:x.signRole,HO_SO_DINH_KEM:x.enclosures,TEN_HO_SO:x.dossier,NGAY_HIEU_LUC:dateVal(x.hr.effective),
- TEN_NHAN_VIEN:x.hr.employee,LUONG_CU:x.hr.oldSalary,LUONG_MOI:x.hr.newSalary,CHUC_VU:x.hr.newPosition||x.hr.position,SO_VAN_BAN:x.hr.number
+ TEN_NHAN_VIEN:x.hr.employee,LUONG_CU:x.hr.oldSalary,LUONG_MOI:x.hr.newSalary,CHUC_VU:x.hr.newPosition||x.hr.position,SO_VAN_BAN:x.number||x.hr.number
 };}
 function sourcesFor(x){
  if(typeof DocumentSourceIndex==='undefined')return;
@@ -73,7 +85,7 @@ async function templateAction(file,data,my){
 }
 function view(result){
  const section=e('div');section.className='notice';
- section.append(e('h2','Bản dự thảo chưa ký'),e('p',result.company),e('p','Mã số thuế: '+result.taxId),e('p','Địa chỉ: '+result.address),e('p',result.place+', '+result.date),e('p','V/v: '+result.dossier),e('p','Kính gửi: '+result.to));
+ section.append(e('h2','Bản dự thảo chưa ký'),e('p','Số: '+result.number),e('p',result.company),e('p','Mã số thuế: '+result.taxId),e('p','Địa chỉ: '+result.address),e('p',result.place+', '+result.date),e(result.titled?'h3':'p',(result.titled?'':'V/v: ')+result.dossier),e('p','Kính gửi: '+result.to));
  for(const s of result.body.split(/\r?\n/))section.append(e('p',s));
  section.append(e('p','Người đại diện: '+result.representative));
  const a=e('a','Xem nguồn tham khảo: Mẫu 1.5');a.href=result.method.source;a.target='_blank';a.rel='noopener noreferrer';
@@ -86,7 +98,7 @@ f('form').addEventListener('invalid',event=>{
 },true);
 f('form').addEventListener('submit',async event=>{
  event.preventDefault();if(f('run').disabled)return;
- const my=++gen;clear();const data=values();
+ const my=++gen;clear();fields();const data=values();
  const file=f('template').files?.[0];if(file){await templateAction(file,data,my);return;}
  const hr=HrDecisions.assess(data);
  if(hr){
@@ -95,6 +107,19 @@ f('form').addEventListener('submit',async event=>{
   f('result').append(e('h2',hr.title),e('p',hr.dateText));for(const line of hr.lines)f('result').append(e('p',line));
   addLink('Nguồn pháp luật để đối chiếu',hr.source);sourcesFor(data);
   f('export').textContent='Tải dự thảo Word';f('export').hidden=false;return;
+ }
+ let common=null;
+ try{common=DocumentDraft.generalRequest(data,{hasChecklist:!!DossierPlan.review(data)});}
+ catch(err){f('status').textContent=err.message;return;}
+ if(common){
+  busy(true);
+  try{
+   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));if(my!==gen)return;
+   latest=common;view(common);
+   f('status').textContent=(common.companion?'Đã soạn công văn gửi kèm; không thay hồ sơ bắt buộc.':'Đã soạn theo khung hành chính chung.')+(common.draftNumber?' Số gợi ý dành cho bản nháp; thay theo sổ của đơn vị trước khi phát hành.':'');
+   f('export').textContent=data.format==='pdf'?'In / lưu PDF':'Tải Word';f('export').hidden=false;
+  }finally{if(my===gen)busy(false);}
+  return;
  }
  const assessment=DossierPlan.assess(DocumentDraft,data);
  if(assessment.kind==='checklist'){
@@ -158,10 +183,10 @@ f('export').onclick=()=>{
  if(f('format').value==='pdf'){
   const x=latest, head=e('div'),left=e('div'),right=e('div'),sign=e('div');
   head.className='doc-print-head';sign.className='doc-print-sign';
-  left.append(e('strong',x.company.split(/\r?\n/)[0]),...x.company.split(/\r?\n/).slice(1).map(line=>e('p',line)),e('p','Mã số thuế: '+x.taxId),e('p','Địa chỉ: '+x.address),e('p','Số: '+x.number),e('p','V/v: '+x.dossier));
+  left.append(e('strong',x.company.split(/\r?\n/)[0]),...x.company.split(/\r?\n/).slice(1).map(line=>e('p',line)),e('p','Mã số thuế: '+x.taxId),e('p','Địa chỉ: '+x.address),e('p','Số: '+x.number),...(!x.titled?[e('p','V/v: '+x.dossier)]:[]));
   right.append(e('strong','CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'),e('p','Độc lập - Tự do - Hạnh phúc'),e('p','________________'),e('p',x.place+', '+x.date));
   head.append(left,right);
-  const mid=e('div');mid.className='doc-print-mid';mid.append(e('strong','DỰ THẢO · CHƯA KÝ'),e('p','Kính gửi: '+x.to));
+  const mid=e('div');mid.className='doc-print-mid';mid.append(e('strong','DỰ THẢO · CHƯA KÝ'),...(x.titled?[e('h2',x.dossier.toLocaleUpperCase('vi'))]:[]),...(x.companion?[e('p','Công văn gửi kèm, không thay biểu mẫu hoặc hồ sơ bắt buộc.')]:[]),e('p','Kính gửi: '+x.to));
   for(const line of x.body.split(/\r?\n/)) {const p=e('p',line||' ');p.className='doc-print-body';mid.append(p);}
   const recipients=e('div');recipients.append(e('strong','Nơi nhận:'),e('p','- Như trên;'),e('p','- Lưu: [Cần xác định].'));
   const signer=e('div');signer.append(e('strong',x.signRole),e('p',' '),e('p',' '),e('strong',x.representative));

@@ -1,7 +1,7 @@
 'use strict';
 const DocumentLocal=(()=>{
  const fields={company:180,taxId:14,address:450,recipient:250,representative:180,place:80,signRole:120,
-  dossier:180,format:6,date:10,body:8000,notice:160,enclosures:700,hrEmployee:180,hrPosition:180,
+  dossier:180,number:80,format:6,date:10,body:8000,notice:160,enclosures:700,hrEmployee:180,hrPosition:180,
   hrEffective:10,hrNumber:80,hrOldSalary:14,hrNewSalary:14,hrPayBasis:15,hrNewPosition:180,hrTerm:15,hrTermEnd:10,hrBasis:700,
   invFlow:12,invKind:12,invCode:80,invModel:1,invSeries:6,invNumber:8,invDate:10,invMistake:12,invWrong:180,invRight:180};
  const profile=['company','taxId','address','recipient','representative','place','signRole'];

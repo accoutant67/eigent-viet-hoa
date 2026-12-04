@@ -156,9 +156,11 @@ const DocumentDraft=(()=>{
   if(!x?.method?.allow)throw Error('Cần xác minh loại mẫu.');
   const center={align:'center',after:90};
   const company=x.company.split(/\r?\n/).slice(0,20);
-  const header=block(company.map((s,i)=>line(i===0?s.toLocaleUpperCase('vi'):s,{...center,bold:i===0,size:26})).join('')+(x.taxId?line('Mã số thuế: '+x.taxId,{...center,size:22}):'')+(x.address?line('Địa chỉ: '+x.address,{...center,size:22}):'')+line('Số: '+x.number,center)+line('V/v: '+x.dossier,{...center,size:24}),
+  const header=block(company.map((s,i)=>line(i===0?s.toLocaleUpperCase('vi'):s,{...center,bold:i===0,size:26})).join('')+(x.taxId?line('Mã số thuế: '+x.taxId,{...center,size:22}):'')+(x.address?line('Địa chỉ: '+x.address,{...center,size:22}):'')+line('Số: '+x.number,center)+(x.titled?'':line('V/v: '+x.dossier,{...center,size:24})),
    line('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{...center,bold:true,size:25})+line('Độc lập - Tự do - Hạnh phúc',{...center,bold:true,size:27})+line('________________',center)+line(x.place+', '+x.date,{...center,italic:true,size:24}));
   const body=line('DỰ THẢO · CHƯA KÝ',{align:'center',bold:true,size:22,before:130,after:155})+
+    (x.titled?line(x.dossier.toLocaleUpperCase('vi'),{align:'center',bold:true,size:29,after:180}):'')+
+    (x.companion?line('Công văn gửi kèm, không thay biểu mẫu hoặc hồ sơ bắt buộc.',{align:'center',italic:true,size:22}):'')+
     line('Kính gửi: '+x.to,{align:'center',after:220})+
     x.body.split(/\r?\n/).map(s=>line(s,{align:'both',after:125})).join('');
   const signing=block(line('Nơi nhận:',{bold:true,italic:true,size:23})+line('- Như trên;',{size:23})+line('- Lưu: [Cần xác định].',{size:23}),
@@ -257,6 +259,39 @@ const DocumentDraft=(()=>{
    block(line('NGƯỜI MUA',{...middle,bold:true,size:22})+line('(Chữ ký số của người mua nếu có)',{...middle,italic:true,size:20}),
     line(x.place+', '+x.signed,{...middle,size:22})+line('NGƯỜI NỘP THUẾ hoặc ĐẠI DIỆN HỢP PHÁP',{...middle,bold:true,size:23})+line('(Chữ ký số, chữ ký điện tử)',{...middle,italic:true,size:20})+line(x.representative,{...middle,bold:true,before:250}),3600,5750),zip);
  }
- return {prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
+ // A draft reference is not an issuer's registration number and is never used by statutory forms.
+ function suggestNumber(kind,crypto=globalThis.crypto){
+  const token=crypto.getRandomValues(new Uint8Array(5));
+  return Array.from(token,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()+'/'+(kind==='decision'?'QĐ':'CV')+'-NHAP';
+ }
+ function generalTitle(v){return clean(v).replace(/^(?:hãy\s+)?(?:soạn|tạo|lập|viết)(?:\s+(?:giúp|cho)\s+(?:tôi|mình))?\s+(?=(?:công văn|văn bản|giải trình|đề nghị|thông báo|báo cáo|biên bản|thư mời|tờ trình)(?:\s|$))/iu,'');}
+ function generalKind(x,hasChecklist=false){
+  const title=fold(generalTitle(x.dossier)), text=fold(x.body);
+  if(!title||gates.test(title)||/\b(?:mau\s*(?:so|bat buoc)|phu luc\s*(?:[ivx]+|\d+)|giay chung nhan|bien ban xu phat|quyet dinh|bao cao tai chinh)\b|\b\d{2}\s*\/\s*[a-z]{2}/.test(title))return null;
+  // Explicit separate letter may describe a named tax procedure, but never generates that procedure's form.
+  if(/^cong van (?:giai trinh |trinh bay |de nghi )?(?:gui|kem|dinh kem)\b/.test(title))
+   return {kind:/giai trinh/.test(title)?'explanation':'letter',companion:true,titled:false};
+  if(hasChecklist||clean(x.notice)||routing(x)==='invoice'||needsInvoiceCheck(title+' '+text)||gates.test(text)||category(title)!=='unknown'
+   ||/\b(?:khai bo sung|quyet toan thue|hoan thue|bao hiem|dang ky|cap phep|nha nuoc cap)\b/.test(title))return null;
+  if(/^(?:cong van|van ban|giai trinh|de nghi|xin)\b/.test(title))return {kind:/giai trinh/.test(title)?'explanation':'letter',companion:false,titled:false};
+  if(/^(?:thong bao|bao cao|thu moi|to trinh|bien ban)\b/.test(title))return {kind:'letter',companion:false,titled:true};
+  return null;
+ }
+ function generalRequest(x,{hasChecklist=false}={}){
+  const g=generalKind(x,hasChecklist);
+  if(!g)return null;
+  if(!['docx','pdf'].includes(x.format))throw Error('Khung văn bản chung xuất Word hoặc in/lưu PDF.');
+  const title=short(generalTitle(x.dossier),'tên văn bản',180), company=short(x.company,'tên đơn vị',180), body=short(x.body,'nội dung',8000);
+  const taxId=clean(x.taxId), address=clean(x.address), enclosures=clean(x.enclosures);
+  if(taxId&&!/^\d{10}(?:-\d{3})?$/.test(taxId))throw Error('Kiểm tra lại mã số thuế.');
+  if(address.length>450||enclosures.length>700)throw Error('Địa chỉ hoặc danh sách tài liệu vượt giới hạn.');
+  const place=short(x.place,'địa danh lập văn bản',80), issued=short(x.date,'ngày lập văn bản',10);date(issued);
+  const prose=g.kind==='explanation'?polishedBody(company,body,enclosures)
+   :body+(enclosures?'\nTài liệu kèm theo:\n'+enclosures:'');
+  const draft=prepare({...x,dossier:'Công văn trao đổi',kind:g.kind,confirmed:true,company,body:prose,place,taxId,address});
+  return {...draft,dossier:title,companion:g.companion,titled:g.titled,
+   draftNumber:/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
+ }
+ return {suggestNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;
