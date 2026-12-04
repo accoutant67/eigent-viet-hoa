@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tuổi nợ phải thu · Skill Kế Toán</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/work-drafts.css">
+<script defer src="/engine.js"></script><script defer src="/aging-engine.js"></script><script defer src="/aging-ui.js"></script><script defer src="/work-drafts-core.js"></script><script defer src="/work-drafts.js"></script>
+</head>
+<body>
+<header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">CÔNG NỢ PHẢI THU</p><h1>Tuổi nợ phải thu</h1><p>Tính số còn phải thu đến ngày chốt theo các khoản đã đối chiếu. Không tự ghép theo tên và không gửi nhắc nợ.</p></div></section>
+<div class="htkk-layout">
+<section class="workspace htkk-card"><h2>Dữ liệu cùng phạm vi</h2>
+<p><label>Ngày chốt <input id="aging-date" type="date" min="1900-01-01" max="9999-12-31"></label></p>
+<label class="drop"><strong>Danh sách công nợ phải thu (CSV UTF-8)</strong><input id="aging-invoices" type="file" accept=".csv"></label>
+<label class="drop"><strong>Các khoản đã thu và đã đối chiếu (CSV UTF-8)</strong><input id="aging-payments" type="file" accept=".csv"></label>
+<details><summary>Cột dữ liệu cần có</summary><p>Công nợ: <code>id_cong_no,ma_khach,ngay_ghi_nhan,han_thanh_toan,so_phai_thu</code>. Khoản thu: <code>id_khoan_thu,id_cong_no,ngay_thu,so_da_thu</code>.</p><p>Ngày trong tệp dùng YYYY-MM-DD. Số tiền VND nguyên dương, không có dấu phân cách. Mỗi khoản thu chỉ thuộc một mã công nợ đã xác định; không dùng mã ngân hàng trùng làm mã khoản đã tách. Nếu xác nhận không có khoản thu, tải CSV chỉ có hàng tiêu đề thay vì bỏ qua tệp.</p></details>
+<p><label><input id="aging-confirm" type="checkbox"> Tôi xác nhận hai nguồn cùng phạm vi, đã gồm đầy đủ các khoản thu đến ngày chốt.</label></p>
+<div class="row"><button class="action" id="aging-run" type="button">Tính tuổi nợ</button><button class="action alt" id="aging-demo" type="button">Thử dữ liệu giả</button></div>
+<div class="row"><button class="action alt" id="aging-demo-invoices" type="button">Tải CSV công nợ mẫu</button><button class="action alt" id="aging-demo-payments" type="button">Tải CSV khoản thu mẫu</button></div>
+</section>
+<section class="workspace htkk-card"><h2>Kết quả kiểm tra</h2><p id="aging-status" role="status">Chưa kiểm.</p><div id="aging-result"></div><div class="row"><button class="action" id="aging-export" type="button" disabled>Tải CSV tuổi nợ</button></div></section>
+</div>
+<footer><a href="/">Về Skill Kế Toán</a> · <a href="/bank.html">Đối soát thu tiền</a></footer>
+</main>
+</body>
+</html>

@@ -23,3 +23,20 @@ test('balances beyond JS safe integer remain exact',()=>{
  const r=forecast('2026-12-07','0',Array.from({length:15},(_,i)=>({id:'c'+i,date:'2026-12-07',side:'THU',amount:'999999999999999'})));
  a.equal(r.weeks.at(-1).base.close,14999999999999985n);
 });
+test('CSV input to 13 displayed rows and Excel scenario workbook',{skip:!process.env.SKILL_TEST_JSDOM},async()=>{
+ const fs=require('node:fs'),path=require('node:path'),{JSDOM}=require(process.env.SKILL_TEST_JSDOM), XLSX=require('../dist/mst-vendor/xlsx.full.min.js');
+ const read=n=>fs.readFileSync(path.resolve(__dirname,'../dist',n),'utf8');
+ const dom=new JSDOM(read('cash-forecast.html'),{runScripts:'outside-only'});
+ try{
+  const w=dom.window,$=id=>w.document.getElementById('cash-'+id);
+  let captured;w.TextDecoder=TextDecoder;w.XLSX={...XLSX,writeFile:book=>{captured=XLSX.write(book,{type:'buffer',bookType:'xlsx'});}};
+  w.eval(['engine.js','cash-forecast-core.js','cash-forecast-ui.js'].map(read).join('\n'));
+  $('sample').click();a.equal($('out').querySelectorAll('tr').length,14);a.match($('status').textContent,/-200 VND/);
+  const csv='id,ngay,loai,so_tien,ngay_kich_ban\n007,2026-12-07,CHI,1400,2026-12-14';
+  Object.defineProperty($('files'),'files',{value:[{name:'gia-lap.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
+  $('files').dispatchEvent(new w.Event('change'));a.equal($('save').disabled,true);
+  await $('run').onclick();$('save').click();
+  const book=XLSX.read(captured,{type:'buffer'});
+  a.equal(book.Sheets.Nguon.B2.v,'007');a.equal(book.Sheets.DuBao13Tuan.G2.v,'-400');a.equal(book.Sheets.DuBao13Tuan.K2.v,'1000');
+ }finally{dom.window.close();}
+});
