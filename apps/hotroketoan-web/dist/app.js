@@ -19,11 +19,25 @@ function copy(txt,status){
   if(!navigator.clipboard)showCopy(txt,status);
 }
 function showCopy(txt,status){status.textContent='Hãy sao chép yêu cầu dưới đây:';const t=mk('textarea');t.value=txt;t.readOnly=true;status.append(t);t.select();}
+function choose(row,focus=false){
+  if(selected!==row){selected=row;files=[];run++;render();}
+  catalogUI();
+  if(focus)$('workflow-name')?.focus();
+}
 function catalogUI(){
-  const e=$('catalog');e.replaceChildren(); const query=SkillEngine.norm($('search').value); let group='';
-  for(const row of catalog){if(query&&!SkillEngine.norm(row.join(' ')).includes(query))continue;if(group!==row[1]){group=row[1];e.append(mk('h3',group));}
-    const b=mk('button',row[2],'item');b.type='button';b.setAttribute('aria-pressed',String(selected===row));b.onclick=()=>{selected=row;files=[];run++;render();catalogUI();$('workflow-name').focus();};e.append(b);}
-  if(!e.children.length)e.append(mk('p','Không tìm thấy skill phù hợp.','hint notice'));
+  const e=$('catalog');e.replaceChildren();const query=SkillEngine.norm($('search').value), wanted=$('catalog-group')?.value;let group='',count=0;
+  const equivalents={mst:'dki dk mã số thuế mất mã NIBOT',bhxh:'VNPT 600 607 608 630 bảo hiểm xã hội','van-ban':'Word PDF docx công văn giải trình','to-khai':'GTGT VAT Excel XML HTKK 01 GTGT','quyet-toan':'TNCN TNDN quyết toán','gop-excel':'merge excel','ngan-hang':'sao kê ngân hàng'};
+  const needles=query.split(' ').filter(Boolean);
+  for(const row of catalog){
+    if(wanted&&row[1]!==wanted)continue;
+    const plain=SkillEngine.norm(row.join(' ')+' '+(equivalents[row[0]]||''));
+    if(needles.some(needle=>!plain.includes(needle)))continue;
+    count++;
+    if(group!==row[1]){group=row[1];e.append(mk('h3',group));}
+    const b=mk('button',row[2],'item');b.type='button';b.setAttribute('aria-pressed',String(selected===row));b.onclick=()=>choose(row,true);e.append(b);
+  }
+  const summary=$('catalog-summary');if(summary)summary.textContent=count+' / '+catalog.length+' mục';
+  if(!count)e.append(mk('p','Không tìm thấy mục phù hợp. Thử từ khóa ngắn hơn hoặc đổi nhóm.','hint notice'));
 }
 function xmlDoc(str){if(/<!DOCTYPE|<!ENTITY/i.test(str))throw Error('XML có khai báo DOCTYPE/ENTITY; không mở loại tệp này.');const d=new DOMParser().parseFromString(str,'text/xml');if(d.getElementsByTagName('parsererror').length)throw Error('XML không hợp lệ về cú pháp.');return d;}
 async function getSheets(file){
@@ -117,4 +131,13 @@ function render(){
     copy(instruction+(workflowRules[id]?' Kiểm riêng: '+workflowRules[id]:''),status);
   },true),link('Mở ChatGPT',dot));if(addedSkills.has(id)) bar.append(link('Nguồn tham khảo',learningSource));guide.append(bar);work.append(guide);
 }
-$('search').addEventListener('input',catalogUI);catalogUI();render();
+const groupSelect=$('catalog-group');
+if(groupSelect){
+ for(const g of new Set(catalog.map(row=>row[1]))){const option=mk('option',g);option.value=g;groupSelect.append(option);}
+ groupSelect.addEventListener('change',catalogUI);
+}
+$('search').addEventListener('input',catalogUI);
+for(const a of document.querySelectorAll('a[href="#mst"]'))a.addEventListener('click',()=>choose(catalog[0]));
+window.addEventListener('hashchange',()=>{if(location.hash==='#mst')choose(catalog[0]);});
+catalogUI();render();
+if(location.hash==='#mst')requestAnimationFrame(()=>$('mst')?.scrollIntoView({block:'start'}));

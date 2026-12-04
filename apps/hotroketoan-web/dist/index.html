@@ -1,8 +1,94 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://skillketoan.pages.dev/api/skill-help; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#11352b"><meta name="description" content="Không gian làm việc riêng của Skill Kế Toán."><title>Skill Kế Toán · Bàn làm việc</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="/work-drafts.css"><script src="/work-drafts-core.js" defer></script><script src="/work-drafts.js" defer></script><link rel="stylesheet" href="/help-chat.css"></head>
-<body><header><div class="brand"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>KHÔNG GIAN LÀM VIỆC</small></div></div><span class="private">◈ &nbsp; Danh mục công khai</span></header>
-<main><section class="hero"><div><p class="eyebrow">BÀN LÀM VIỆC KẾ TOÁN</p><h1>Hôm nay làm<br><em>việc gì?</em></h1><p>Chọn quy trình, thả tài liệu đúng kỳ và xem bước tiếp theo.</p></div><div class="hero-stats"><b>38</b><span>QUY TRÌNH NGHIỆP VỤ</span><small>Từ thuế, lương và BHXH đến kiểm tra hồ sơ.</small></div></section>
-<div class="htkk-entry"><div><b>Thư viện tờ khai HTKK</b><p>Danh mục biểu mẫu, rà folder trên máy và checklist bàn giao Excel + XML.</p></div><div class="row"><a class="action" href="/htkk.html">Mở thư viện HTKK</a><a class="action alt" href="/bhxh.html">Tạo Excel BHXH</a><a class="action alt" href="/vat.html">Soát xét 01/GTGT</a><a class="action alt" href="/tncn.html">Rà nguồn TNCN</a><a class="action alt" href="/tndn.html">Rà nguồn TNDN</a><a class="action alt" href="/bank.html">Đối chiếu sao kê</a><a class="action alt" href="/merge.html">Gộp Excel</a><a class="action alt" href="/invoice.html">Kiểm hóa đơn</a><a class="action alt" href="/journal.html">Kiểm nhật ký</a><a class="action alt" href="/document.html">Soạn văn bản Word</a><a class="action alt" href="/tra-luat.html">Tra luật công khai</a><a class="action alt" href="/progress.html">Tiến độ 38 mục</a></div></div><div class="layout"><aside aria-label="Danh mục skill"><div class="aside-head"><h2>Danh mục skill</h2><label for="search">Tìm theo tên hoặc nghiệp vụ</label><input id="search" type="search" placeholder="Ví dụ: MST, lương, BHXH"></div><div id="catalog"></div></aside>
-<section class="workspace" aria-labelledby="workflow-name"><div id="work"></div></section></div>
-<footer>Skill Kế Toán <span> · </span> Tệp không được tải lên bởi trang này. Không ký, nộp tờ khai hoặc ghi đè file gốc.</footer>
-<section class="htkk-entry" aria-label="Nguồn học"><div><b>Nguồn học bổ sung</b><p>Quy trình đối chiếu, chứng từ và báo cáo được diễn giải lại thành hướng dẫn. Không cài công cụ hoặc xử lý dữ liệu qua các trang nguồn.</p></div><a class="action alt" href="https://duyailab.com/nghe/ke-toan/" target="_blank" rel="noopener noreferrer">DuyAI Lab</a><a class="action alt" href="https://github.com/nguyenvansuai/skill-ketoan-tai-chinh" target="_blank" rel="noopener noreferrer">Bộ 12 skill gốc</a><a class="action alt" href="https://academy.openai.com/public/resources/use-cases-finance" target="_blank" rel="noopener noreferrer">OpenAI Academy</a></section></main><script src="engine.js" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/mst-admin-map.js" defer></script><script src="/mst-htkk.js" defer></script><script src="/workflow-registry.js" defer></script><script src="app.js" defer></script><script src="/help-chat-core.js?v=20261204-2" defer></script><script src="/help-chat.js?v=20261204-2" defer></script></body></html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://skillketoan.pages.dev/api/skill-help; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123b30">
+  <meta name="description" content="Mở nhanh công cụ kế toán, biểu mẫu thuế, hồ sơ BHXH và soạn văn bản.">
+  <title>Skill Kế Toán · Trang làm việc</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/home.css?v=20261204-1">
+  <link rel="stylesheet" href="/work-drafts.css">
+  <link rel="stylesheet" href="/help-chat.css">
+  <script src="/work-drafts-core.js" defer></script><script src="/work-drafts.js" defer></script>
+</head>
+<body class="accounting-home">
+<a class="home-skip" href="#cong-cu">Đến danh mục nghiệp vụ</a>
+<header class="home-header">
+  <a class="home-brand" href="/" aria-label="Trang chủ Skill Kế Toán"><span class="home-mark" aria-hidden="true">SK</span><b>Skill Kế Toán</b></a>
+  <nav aria-label="Điều hướng chính">
+    <a href="#cong-cu">Nghiệp vụ</a>
+    <a href="/htkk.html">Biểu mẫu HTKK</a>
+    <a href="/tra-luat.html">Tra luật</a>
+    <a class="home-nav-progress" href="/progress.html">Tiến độ</a>
+  </nav>
+</header>
+<main class="home-main">
+  <section class="home-intro" aria-labelledby="home-title">
+    <div class="home-intro-inner">
+      <div>
+        <p class="home-eyebrow">KHÔNG GIAN LÀM VIỆC KẾ TOÁN</p>
+        <h1 id="home-title">Tìm đúng nghiệp vụ.<br>Làm ngay.</h1>
+        <p class="home-lead">Mở công cụ thuế, BHXH và văn bản từ một chỗ.</p>
+        <a class="home-intro-link" href="#cong-cu">Xem danh mục nghiệp vụ <span aria-hidden="true">↓</span></a>
+      </div>
+      <svg class="home-ill" viewBox="0 0 500 305" fill="none" aria-hidden="true" focusable="false">
+        <path d="M-10 282H520M-10 236H520M-10 190H520M-10 144H520M-10 98H520M-10 52H520M43 0V305M100 0V305M157 0V305M214 0V305M271 0V305M328 0V305M385 0V305M442 0V305M499 0V305" stroke="#97BEA2" stroke-opacity=".15"/>
+        <path d="M122 252 438 193M152 270 453 214" stroke="#B7CDB3" stroke-opacity=".24"/>
+        <rect x="235" y="52" width="174" height="206" rx="14" transform="rotate(12 235 52)" fill="#183E32" stroke="#82AB91"/>
+        <rect x="170" y="32" width="173" height="213" rx="15" transform="rotate(-8 170 32)" fill="#E9EADC" stroke="#B5C9AD"/>
+        <path d="M203 79l96-14M207 101l71-10M212 134l100-14M216 157l100-14M219 181l100-14M223 204l64-9M263 126l10 71" stroke="#6E8C73" stroke-width="2" stroke-linecap="round"/>
+        <rect x="314" y="161" width="104" height="85" rx="12" fill="#1D5341" stroke="#9FB7A0"/>
+        <path d="m340 204 16 14 32-32" stroke="#E0E7BD" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="121" cy="86" r="3" fill="#CADBBA"/><circle cx="454" cy="92" r="3" fill="#CADBBA"/>
+      </svg>
+    </div>
+  </section>
+
+  <div class="home-wrap">
+    <section class="home-quick" aria-labelledby="home-quick-title">
+      <div class="home-section-title"><h2 id="home-quick-title">Mở nhanh</h2><p>4 nghiệp vụ thường dùng</p></div>
+      <div class="home-tiles">
+        <a class="home-tile" href="#mst"><span class="home-tile-kind">THUẾ</span><strong>Đăng ký MST</strong><span class="home-tile-note">Lọc danh sách và xuất mẫu 05ĐK-TH.</span><span class="home-tile-arrow" aria-hidden="true">↗</span></a>
+        <a class="home-tile" href="/bhxh.html"><span class="home-tile-kind">NHÂN SỰ</span><strong>Hồ sơ BHXH</strong><span class="home-tile-note">Điền và tải Excel theo mẫu VNPT.</span><span class="home-tile-arrow" aria-hidden="true">↗</span></a>
+        <a class="home-tile" href="/document.html"><span class="home-tile-kind">HỒ SƠ</span><strong>Soạn văn bản</strong><span class="home-tile-note">Công văn, giải trình và quyết định.</span><span class="home-tile-arrow" aria-hidden="true">↗</span></a>
+        <a class="home-tile" href="/vat.html"><span class="home-tile-kind">SOÁT XÉT</span><strong>Thuế GTGT</strong><span class="home-tile-note">Đối chiếu bảng mua vào, bán ra.</span><span class="home-tile-arrow" aria-hidden="true">↗</span></a>
+      </div>
+      <nav class="home-services" aria-label="Công cụ liên quan">
+        <a href="/tncn.html">TNCN</a><a href="/tndn.html">TNDN</a><a href="/bank.html">Đối chiếu sao kê</a><a href="/merge.html">Gộp Excel</a><a href="/invoice.html">Kiểm hóa đơn</a><a href="/journal.html">Kiểm nhật ký</a>
+      </nav>
+    </section>
+    <section class="home-directory" id="cong-cu" aria-labelledby="directory-title">
+      <div class="home-section-title"><h2 id="directory-title">Danh mục nghiệp vụ</h2><a href="/progress.html">Xem tiến độ từng mục ↗</a></div>
+      <div class="layout home-layout">
+        <aside aria-label="Tìm và chọn nghiệp vụ">
+          <div class="aside-head">
+            <label for="search">Tìm theo tên hoặc từ khóa</label>
+            <input id="search" type="search" placeholder="Ví dụ: MST, lương, BHXH" autocomplete="off">
+            <label class="home-filter-label" for="catalog-group">Nhóm nghiệp vụ</label>
+            <select id="catalog-group"><option value="">Tất cả các nhóm</option></select>
+            <p id="catalog-summary" class="home-catalog-summary" role="status"></p>
+          </div>
+          <div id="catalog"></div>
+        </aside>
+        <section class="workspace home-workspace" id="mst" aria-labelledby="workflow-name">
+          <div id="work"></div>
+          <noscript><p>Bật JavaScript để chọn nghiệp vụ và xử lý tệp trên thiết bị.</p></noscript>
+        </section>
+      </div>
+    </section>
+    <footer class="home-footer"><p><strong>Skill Kế Toán</strong> · Tệp nghiệp vụ xử lý trên thiết bị. Web không tự ký hay nộp hồ sơ.</p>
+      <details><summary>Nguồn học bổ sung</summary><div><a href="https://duyailab.com/nghe/ke-toan/" target="_blank" rel="noopener noreferrer">DuyAI Lab</a><a href="https://github.com/nguyenvansuai/skill-ketoan-tai-chinh" target="_blank" rel="noopener noreferrer">Bộ 12 skill gốc</a><a href="https://academy.openai.com/public/resources/use-cases-finance" target="_blank" rel="noopener noreferrer">OpenAI Academy</a></div></details>
+    </footer>
+  </div>
+</main>
+<script src="/engine.js" defer></script>
+<script src="/mst-vendor/xlsx.full.min.js" defer></script>
+<script src="/mst-admin-map.js" defer></script>
+<script src="/mst-htkk.js" defer></script>
+<script src="/workflow-registry.js" defer></script>
+<script src="/app.js?v=20261204-home" defer></script>
+<script src="/help-chat-core.js?v=20261204-2" defer></script>
+<script src="/help-chat.js?v=20261204-2" defer></script>
+</body></html>
