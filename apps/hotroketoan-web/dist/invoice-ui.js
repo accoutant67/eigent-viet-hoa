@@ -27,7 +27,7 @@
  async function run(){
   clear('Đang đọc dữ liệu trên thiết bị…');const stamp=tick,current=files.slice();
   try{
-   const p=get('period').value;InvoiceCore.period(p);
+   const p=get('period').value,buyer=get('buyer').value;InvoiceCore.period(p);InvoiceCore.buyer(buyer);
    if(!current.length)throw Error('Chọn ít nhất một CSV hoặc XML.');
    if(current.length>50||current.reduce((s,f)=>s+f.size,0)>25*1024*1024)throw Error('Tối đa 50 tệp và 25 MiB tổng cộng.');
    const rows=[];
@@ -42,7 +42,7 @@
     }catch(e){if(e instanceof RangeError)throw e;rows.push(fileProblem(f,e));}
     if(stamp!==tick)return;
    }
-   if(stamp===tick)draw(InvoiceCore.analyze(rows,p));
+   if(stamp===tick)draw(InvoiceCore.analyze(rows,p,buyer));
   }catch(e){if(stamp===tick)get('summary').textContent=e.message;}
  }
  function download(name,content){
@@ -51,12 +51,13 @@
  }
  get('file').addEventListener('change',e=>setFiles(e.target.files));
  get('period').addEventListener('input',()=>clear());
+ get('buyer').addEventListener('input',()=>clear());
  get('drop').addEventListener('dragover',e=>e.preventDefault());
  get('drop').addEventListener('drop',e=>{e.preventDefault();setFiles(e.dataTransfer.files);});
  get('run').addEventListener('click',run);
  get('sample').addEventListener('click',()=>{
   clear();files=[];get('file').value='';get('names').textContent='4 dòng giả lập (không gửi đi).';
-  get('period').value='2026-07';
+  get('period').value='2026-07';get('buyer').value='';
   const sampleXML='<HDon><DLHDon><TTChung><NLap>2026-07-01</NLap><SHDon>0001</SHDon><KHHDon>TESTA</KHHDon><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><MST>0000000001</MST></NBan><TToan><TgTCThue>1000000</TgTCThue><TgTThue>80000</TgTThue><TgTTTBSo>1080000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>';
   try{
    const fixtureCSV=SkillEngine.safeCsv([InvoiceCore.fields,...InvoiceCore.sample.slice(1).map(r=>InvoiceCore.fields.map(k=>r[k]))]);
@@ -65,5 +66,5 @@
  });
  get('template').addEventListener('click',()=>download('HOA_DON_GIA_LAP.csv',SkillEngine.safeCsv([InvoiceCore.fields,...InvoiceCore.sample.map(r=>InvoiceCore.fields.map(k=>r[k]))])));
  get('report').addEventListener('click',()=>{if(results)download('SOAT_XET_HOA_DON.csv',SkillEngine.safeCsv(InvoiceCore.exportRows(results)));});
- get('reset').addEventListener('click',()=>{setFiles([]);get('period').value='';});
+ get('reset').addEventListener('click',()=>{setFiles([]);get('period').value='';get('buyer').value='';});
 })();

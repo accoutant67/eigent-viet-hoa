@@ -37,7 +37,7 @@ test('CSV case-normalized headers, source line and strict row/header shape',()=>
  assert.throws(()=>C.csv([fields],'bad.csv'),/không có hóa đơn/);
 });
 const elm=(localName,textContent='',...children)=>({localName,textContent,children});
-const main=elm('DLHDon','',elm('TTChung','',elm('NLap','2026-07-10'),elm('SHDon','0001'),elm('KHHDon','TESTA'),elm('DVTTe','VND')),elm('NDHDon','',elm('NBan','',elm('MST','0000000001')),elm('TToan','',elm('TgTCThue','100.01'),elm('TgTThue','8.01'),elm('TgTTTBSo','108.02'))));
+const main=elm('DLHDon','',elm('TTChung','',elm('NLap','2026-07-10'),elm('SHDon','0001'),elm('KHHDon','TESTA'),elm('DVTTe','VND')),elm('NDHDon','',elm('NBan','',elm('MST','0000000001')),elm('NMua','',elm('MST','0000000002-001')),elm('TToan','',elm('TgTCThue','100.01'),elm('TgTThue','8.01'),elm('TgTTTBSo','108.02'))));
 const dom=tree=>class {parseFromString(){return {documentElement:tree,getElementsByTagNameNS(){return [];},doctype:null};}};
 test('XML rejects DTD/entity and syntax, unsupported or ambiguous shape',()=>{
  class NoParse {constructor(){throw Error('Should not parse DTD')}}
@@ -60,4 +60,18 @@ test('report preserves source and CSV cells protect formula-looking strings',()=
  assert(out.includes("\"'=TEST.csv\""));
  assert(out.includes("\"'=001\""));
  assert(out.includes('DINH_DANH'));
+});
+
+test('purchase audit compares buyer only when explicitly requested; preserves branch digits',()=>{
+ const x=C.xml('sample.xml','<HDon/>',dom(elm('HDon','',main)));
+ assert.equal(x[0].mst_mua,'0000000002-001');
+ assert.equal(C.analyze(x,'2026-07','0000000002001')[0].flags.length,0);
+ assert.equal(C.analyze(x,'2026-07','0000000002')[0].flags[0].code,'MST_MUA_LECH');
+ assert.throws(()=>C.buyer('invalid'),/MST bên mua/);
+ const row=fields.map(k=>C.sample[0][k]);
+ const y=C.csv([[...fields,'mst_mua'],[...row,'']],'sample.csv');
+ assert.equal(C.analyze(y,'2026-07')[0].flags.length,0);
+ assert.equal(C.analyze(y,'2026-07','0000000002')[0].flags[0].code,'MST_MUA_THIEU');
+ assert.throws(()=>C.csv([[...fields,'mst_mua','mst_mua'],[...row,'','']],'bad.csv'),/mst_mua/);
+ assert.equal(C.exportRows(C.analyze(x,'2026-07'))[1].at(-1),'0000000002-001');
 });
