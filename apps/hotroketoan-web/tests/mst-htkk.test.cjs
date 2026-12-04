@@ -50,3 +50,15 @@ test('Real-world punctuation in date header and legacy ward lookup, never use a 
  a.throws(()=>H.address('Ấp Mẫu, Xã Chia, Huyện Cũ, Tỉnh Cũ',dir),/bị chia/);
  a.throws(()=>H.address('Ấp Mẫu, Xã Cũ, Huyện Khác, Tỉnh Cũ',dir),/Chưa xác minh/);
 });
+test('One named master sheet is authoritative: company tabs do not add people or overwrite it',()=>{
+ const other=mk(ad,1);other[1]='Tên khác tại sheet chi tiết';other[5]='Nơi khác';const total=mk(ad,1);
+ const x=E.processMst([{name:'Chi tiết',rows:[headers,other,mk(ad,2)]},{name:'TỔNG HỢP DS T10.2026',rows:[headers,total,mk(ad,0)]}],
+  [{name:'NIBOT',rows:lookup([mk(ad,0)[2]])}],true);
+ a.equal(x.counts.source,2);a.equal(x.counts.known,1);a.equal(x.candidates.length,1);
+ a.equal(x.candidates[0].name,total[1]);a.equal(x.candidates[0].address,ad);
+ a.equal(x.master,'TỔNG HỢP DS T10.2026');
+});
+test('Reject two named master sheets instead of choosing a month arbitrarily',()=>{
+ const sheets=[{name:'Tổng T10',rows:[headers,mk(ad,0)]},{name:'Tổng T11',rows:[headers,mk(ad,1)]}];
+ a.throws(()=>E.processMst(sheets,[{name:'NIBOT',rows:lookup([])}],true),/nhiều sheet tổng/);
+});

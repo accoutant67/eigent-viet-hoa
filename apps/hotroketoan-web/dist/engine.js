@@ -52,8 +52,13 @@ function readRows(sheets, isWorker) {
   if(!headers)throw Error(isWorker?'Không tìm thấy cột HỌ VÀ TÊN và CCCD người lao động.':'Không tìm thấy cột MST TRA CỨU và MÃ SỐ THUẾ trong NIBOT.');
   return {parsed,skipped};
 }
+function workerSource(sheets){
+  const primary=sheets.filter(s=>/^(?:tong hop|(?:ds|danh sach) tong|tong(?: ds| danh sach)?|master|all)(?: |$)/.test(norm(s.name)));
+  if(primary.length>1)throw Error('Có nhiều sheet tổng. Chỉ giữ sheet tổng của kỳ cần đăng ký rồi thử lại.');
+  return primary.length===1?primary:sheets;
+}
 function processMst(workerSheets, nibotSheets, full) {
-  const w=readRows(workerSheets,true), n=readRows(nibotSheets,false);
+  const roster=workerSource(workerSheets), w=readRows(roster,true), n=readRows(nibotSheets,false);
   const unique=new Map(), matches=new Map(), candidates=[], exceptions=[];
   let duplicate=0,invalid=0,known=0,indeterminate=0,badNibot=0;
   const warn=(r,why)=>exceptions.push({...r,why});
@@ -75,7 +80,7 @@ function processMst(workerSheets, nibotSheets, full) {
     if(!r.name||!r.dob||!r.sex||!r.address||(r.current&&uid(r.current)!==uid(r.address))){indeterminate++;warn(r,'Thiếu họ tên/ngày sinh/giới tính/địa chỉ hoặc hai địa chỉ khác nhau');continue;}
     candidates.push(r);
   }
-  return {candidates,exceptions,counts:{source:w.parsed.length,unique:unique.size,known,duplicate,invalid,indeterminate,claims:candidates.length,badNibot,skipped:w.skipped+n.skipped}};
+  return {candidates,exceptions,master:roster.length===1&&workerSheets.length>1?roster[0].name:null,counts:{source:w.parsed.length,unique:unique.size,known,duplicate,invalid,indeterminate,claims:candidates.length,badNibot,skipped:w.skipped+n.skipped}};
 }
 function safeCsv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{
   let s=String(v??''); if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s; return '"'+s.replace(/"/g,'""')+'"';
