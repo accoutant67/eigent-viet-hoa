@@ -134,8 +134,15 @@ const Bhxh=(()=>{
   tab.HuongDan=notes;
   return VatDraft.workbook(tab);
  }
- async function fill(book,input){
-  const tables=await VatInput.getSheets(input);
+ async function fill(book,input){return fillData(book,await VatInput.getSheets(input));}
+ function formRows(book,groups){
+  return book.targets.map(sh=>{
+   const keys=sh.fields.map(x=>x.key);
+   const rows=(groups[sh.name]??[]).map(r=>keys.map(k=>r[k]??''));
+   return {name:sh.name,rows:[keys,...rows]};
+  });
+ }
+ async function fillData(book,tables){
   const targetNames=new Set(book.targets.map(sh=>sh.name));
   if(tables.some(sh=>!targetNames.has(sh.name)&&sh.name!=='HuongDan'&&sh.rows.some(r=>r.some(s))))throw Error('Tệp dữ liệu có sheet không thuộc mẫu này.');
   const counts=[],idsMain=new Set(), events=new Set();
@@ -211,6 +218,6 @@ const Bhxh=(()=>{
   for(const p of book.read.entries)if(!p.endsWith('/'))parts[p]=Object.hasOwn(book.patched,p)?enc.encode(serial.serializeToString(book.patched[p])):await book.read.take(p);
   return {bytes:VatDraft.zip(parts),counts};
  }
- return {open,source,fill,validate};
+ return {open,source,fill,fillData,formRows,validate};
 })();
 if(typeof module!=='undefined')module.exports=Bhxh;
