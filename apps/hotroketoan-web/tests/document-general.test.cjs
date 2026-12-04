@@ -4,7 +4,7 @@ const base={company:'Công ty giả lập',format:'docx',recipient:'Cơ quan th�
 const docXml=x=>D.make(x,parts=>parts['word/document.xml']);
 test('Common request does not need a template code; entered number stays intact',()=>{
  const d=D.generalRequest(base);a.equal(d.number,'000127/CV-AC');a.equal(d.draftNumber,false);
- a.match(docXml(d),/000127\/CV-AC/);a.match(docXml(d),/ngày 04 tháng 12 năm 2026/);a.match(docXml(d),/DỰ THẢO/);
+ a.match(docXml(d),/000127\/CV-AC/);a.match(docXml(d),/ngày 04 tháng 12 năm 2026/);a.doesNotMatch(docXml(d),/DỰ THẢO/);
  const bare=D.generalRequest({...base,number:''});a.match(bare.number,/Số\/ký hiệu/);
 });
 test('Number is a provisional reference and template does not require it',()=>{
@@ -29,6 +29,6 @@ test('Specific forms and existing trade cases keep original routing; no generic 
 });
 test('Explicit cover letter can describe replacement and supplemental filing without posing as official form',()=>{
  const out=D.generalRequest({...base,dossier:'Công văn giải trình gửi kèm về việc xử lý hóa đơn',body:'Hóa đơn số 001 đã được lập thay thế ngày 21/11. Đề nghị xem xét nội dung kèm hồ sơ khai bổ sung.',notice:'Số 01/TB-CQT'});
- a.equal(out.companion,true);const xml=docXml(out);a.match(xml,/không thay biểu mẫu hoặc hồ sơ bắt buộc/);a.match(xml,/Hóa đơn số 001/);
+ a.equal(out.companion,true);const xml=docXml(out);a.doesNotMatch(xml,/không thay biểu mẫu hoặc hồ sơ bắt buộc/);a.match(xml,/Hóa đơn số 001/);
  a.doesNotMatch(xml,/04\/SS-HĐĐT|01\/TB-CQT/);
 });

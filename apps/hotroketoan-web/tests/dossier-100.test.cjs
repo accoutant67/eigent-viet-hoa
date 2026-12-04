@@ -20,7 +20,7 @@ for(const row of rows)test(row.id+' '+row.input.dossier,()=>{
   a.ok(strip(q.draft.body).includes(strip(check)));
   a.equal(q.draft.taxId,input.taxId);a.equal(q.draft.representative,input.representative);
   let parts;D.make(q.draft,v=>parts=v);const content=parts['word/document.xml'];
-  a.match(content,/DỰ THẢO · CHƯA KÝ/);a.match(content,/ngày 04 tháng 12 năm 2026/);
+  a.doesNotMatch(content,/DỰ THẢO · CHƯA KÝ/);a.match(content,/ngày 04 tháng 12 năm 2026/);
   a.ok(strip(content).includes(strip(X(check))));a.ok(content.includes(input.taxId));
   archive=D.make(q.draft,V.zip);
   result={status:'Có bản Word dự thảo',source:[q.draft.method.source],output:q.draft.body};

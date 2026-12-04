@@ -32,7 +32,7 @@ function word(r,q){
   return {status:'pdf-eligible',sources:[q.draft.method.source],output:q.draft.body,document:false};
  }
  inspect(D.make,q.draft,xml=>{
-  a.match(xml,/DỰ THẢO · CHƯA KÝ/);
+  a.doesNotMatch(xml,/DỰ THẢO · CHƯA KÝ/);
   include(xml,'ngày 04 tháng 12 năm 2026');
   include(xml,E(check));
   include(xml,E(input.taxId));
@@ -111,7 +111,7 @@ function hr(r){
   }else include(output,'Không ấn định ngày kết thúc');
  }
  inspect(D.hrWord,q,xml=>{
-  a.match(xml,/DỰ THẢO NỘI BỘ · CHƯA KÝ/);
+  a.doesNotMatch(xml,/DỰ THẢO NỘI BỘ · CHƯA KÝ/);
   include(xml,E(input.hr.employee));include(xml,E(input.hr.basis));
   for(const label of ['Điều 1.','Điều 2.','Điều 3.'])include(xml,label);
   a.doesNotMatch(xml,/<(?:w:)?(object|drawing|pict)[ >]/i);

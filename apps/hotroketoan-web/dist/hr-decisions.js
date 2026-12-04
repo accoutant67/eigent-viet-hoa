@@ -72,7 +72,7 @@ const HrDecisions=(()=>{
     if(reason)lines.push('Nội dung bổ sung đã được xác nhận: '+reason);
     lines.push('Điều 3. Người được bổ nhiệm và các bộ phận có liên quan phối hợp thực hiện quyết định này.');
    }
-   return {kind:'hr-draft',key,title,source:salary?labor:enterprise,company,signer,role,place,date:issued,dateText,effective,employee,basis,lines,number:number||'[Bổ sung số, ký hiệu]',oldSalary:oldSalary?.toString()??null,newSalary:newSalary?.toString()??null};
+   return {kind:'hr-draft',key,title,source:salary?labor:enterprise,company,taxId,address:s(x.address),signer,role,place,date:issued,dateText,effective,employee,basis,lines,number:number||'[Bổ sung số, ký hiệu]',oldSalary:oldSalary?.toString()??null,newSalary:newSalary?.toString()??null};
   }catch(e){return blocked(e.message);}
  }
  return {identify,assess};

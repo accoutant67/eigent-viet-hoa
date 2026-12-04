@@ -85,9 +85,14 @@ async function templateAction(file,data,my){
 }
 function view(result){
  const section=e('div');section.className='notice';
- section.append(e('h2','Bản dự thảo chưa ký'),e('p','Số: '+result.number),e('p',result.company),e('p','Mã số thuế: '+result.taxId),e('p','Địa chỉ: '+result.address),e('p',result.place+', '+result.date),e(result.titled?'h3':'p',(result.titled?'':'V/v: ')+result.dossier),e('p','Kính gửi: '+result.to));
+ section.append(e('h2',result.company),e('p','Số: '+result.number),e('p',result.place+', '+result.date),
+  e(result.titled?'h3':'p',(result.titled?'':'V/v: ')+DocumentDraft.subject(result)),e('p','Kính gửi: '+result.to));
+ for(const line of DocumentDraft.identityLines(result))section.append(e('p',line));
  for(const s of result.body.split(/\r?\n/))section.append(e('p',s));
- section.append(e('p','Người đại diện: '+result.representative));
+ if(result.review?.length){
+  const review=e('aside');review.append(e('h3','Cần kiểm tra trước khi phát hành'));const items=e('ul');
+  for(const note of result.review)items.append(e('li',note));review.append(items);f('result').append(review);
+ }
  const a=e('a','Xem nguồn tham khảo: Mẫu 1.5');a.href=result.method.source;a.target='_blank';a.rel='noopener noreferrer';
  const note=e('details');note.append(e('summary','Nguồn và phạm vi'),e('p',DocumentDraft.sourceNote),a);
  f('result').append(section,note);
@@ -177,23 +182,28 @@ f('export').onclick=()=>{
    }
   }catch(err){f('status').textContent=err.message;}return;
  }
- if(latestHR){downloadWord(DocumentDraft.hrWord(latestHR,VatDraft.zip),'QUYET_DINH_DU_THAO.docx');return;}
+ if(latestHR){downloadWord(DocumentDraft.hrWord(latestHR,VatDraft.zip),'QUYET_DINH.docx');return;}
  if(latestPlan){downloadWord(DocumentDraft.checklistWord(latestPlan,VatDraft.zip),'BANG_RA_SOAT_NOI_BO.docx');return;}
  if(!latest)return;
  if(f('format').value==='pdf'){
-  const x=latest, head=e('div'),left=e('div'),right=e('div'),sign=e('div');
+  const x=latest, head=e('div'),left=e('div'),right=e('div'),serial=e('div'),when=e('div'),sign=e('div');
   head.className='doc-print-head';sign.className='doc-print-sign';
-  left.append(e('strong',x.company.split(/\r?\n/)[0]),...x.company.split(/\r?\n/).slice(1).map(line=>e('p',line)),e('p','Mã số thuế: '+x.taxId),e('p','Địa chỉ: '+x.address),e('p','Số: '+x.number),...(!x.titled?[e('p','V/v: '+x.dossier)]:[]));
-  right.append(e('strong','CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'),e('p','Độc lập - Tự do - Hạnh phúc'),e('p','________________'),e('p',x.place+', '+x.date));
-  head.append(left,right);
-  const mid=e('div');mid.className='doc-print-mid';mid.append(e('strong','DỰ THẢO · CHƯA KÝ'),...(x.titled?[e('h2',x.dossier.toLocaleUpperCase('vi'))]:[]),...(x.companion?[e('p','Công văn gửi kèm, không thay biểu mẫu hoặc hồ sơ bắt buộc.')]:[]),e('p','Kính gửi: '+x.to));
-  for(const line of x.body.split(/\r?\n/)) {const p=e('p',line||' ');p.className='doc-print-body';mid.append(p);}
-  const recipients=e('div');recipients.append(e('strong','Nơi nhận:'),e('p','- Như trên;'),e('p','- Lưu: [Cần xác định].'));
-  const signer=e('div');signer.append(e('strong',x.signRole),e('p',' '),e('p',' '),e('strong',x.representative));
+  const leftRule=e('hr'),rightRule=e('hr');leftRule.className='doc-print-rule short';rightRule.className='doc-print-rule';
+  left.append(e('strong',x.company.toLocaleUpperCase('vi')),leftRule);
+  right.append(e('strong','CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'),e('p','Độc lập - Tự do - Hạnh phúc'),rightRule);
+  serial.append(e('p','Số: '+x.number),...(!x.titled?[e('p','V/v: '+DocumentDraft.subject(x))]:[]));
+  when.append(e('i',x.place+', '+x.date));head.append(left,right,serial,when);
+  const mid=e('div');mid.className='doc-print-mid';
+  if(x.titled)mid.append(e('h2',x.dossier.toLocaleUpperCase('vi')));
+  mid.append(e('p','Kính gửi: '+x.to));
+  for(const line of DocumentDraft.identityLines(x)){const p=e('p',line);p.className='doc-print-identity';mid.append(p);}
+  for(const line of x.body.split(/\r?\n/)){const p=e('p',line||' ');p.className='doc-print-body';mid.append(p);}
+  const recipients=e('div');recipients.append(e('strong','Nơi nhận:'),e('p','- Như trên;'),e('p','- Lưu.'));
+  const signer=e('div');signer.append(e('strong',x.signRole==='[Chức danh cần kiểm tra]'?'NGƯỜI ĐẠI DIỆN':x.signRole.toLocaleUpperCase('vi')),e('p','(Ký, ghi rõ họ tên)'),e('p',' '),e('p',' '),e('strong',x.representative));
   sign.append(recipients,signer);f('print').replaceChildren(head,mid,sign);
   f('status').textContent='Trong hộp in, chọn Lưu thành PDF nếu thiết bị hỗ trợ.';
   window.print();return;
  }
- downloadWord(DocumentDraft.make(latest,VatDraft.zip),'CONG_VAN_DU_THAO.docx');
+ downloadWord(DocumentDraft.make(latest,VatDraft.zip),'VAN_BAN_HANH_CHINH.docx');
 };
 })();
