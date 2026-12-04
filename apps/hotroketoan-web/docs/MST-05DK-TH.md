@@ -16,3 +16,5 @@
 - Ba ô tệp và một nút **Lọc và tải Excel (.xls)**. Chọn NIBOT là xác định đây là danh sách người đã có MST của cùng kỳ, không cần tích thêm ô. Kiểm tra các trường bắt buộc và an toàn địa chỉ vẫn chạy nền.
 - Nếu có đúng một sheet đặt tên là sheet tổng, dùng sheet đó làm danh sách chính; không lấy dòng lặp từ sheet chi tiết. Nếu có nhiều sheet tổng theo nhiều kỳ, yêu cầu chỉ giữ đúng kỳ. Nếu không có sheet tổng, hợp nhất các sheet có cấu trúc nhận diện được.
 - Nếu có dòng chưa điền, lý do nằm trong phần thu gọn; không làm phát sinh file CSV.
+
+- Các dòng chỉ có trạng thái/tổng kết và sheet không nhận diện được trong NIBOT không chặn cả đợt. Tách cảnh báo nguồn khỏi các dòng lao động; CCCD có khả năng trùng mất số 0 đầu chỉ tạm giữ chính dòng đó. Nếu có MST thật nhưng hoàn toàn không xác định được người, báo đúng vị trí trong NIBOT và không điền người chưa đối chiếu chắc. Không áp quy tắc này để coi danh sách tra cứu sai kỳ (không khớp CCCD nào) là kết quả hợp lệ.

@@ -75,6 +75,7 @@ function render(){
         const name='Bang_Ke_05DK_TH_'+count+'_nguoi.xls', get=()=>download(name,fill.bytes,'application/vnd.ms-excel');
         bar.append(action('Tải lại Excel (.xls)',get,true));area.append(bar);get();
        }
+       for(const note of matched.warnings)area.append(mk('p',note,'hint'));
        if(review.length){
         const why=mk('details'), totals=new Map();
         for(const row of review)totals.set(row.why,(totals.get(row.why)||0)+1);

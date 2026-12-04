@@ -62,3 +62,20 @@ test('Reject two named master sheets instead of choosing a month arbitrarily',()
  const sheets=[{name:'Tổng T10',rows:[headers,mk(ad,0)]},{name:'Tổng T11',rows:[headers,mk(ad,1)]}];
  a.throws(()=>E.processMst(sheets,[{name:'NIBOT',rows:lookup([])}],true),/nhiều sheet tổng/);
 });
+test('340 clean matches plus unrelated NIBOT sheet: allow 128 valid candidates and isolate 3 disputed rows',()=>{
+ const workers=Array.from({length:471},(_,i)=>mk(ad,i));const disputed=workers.slice(468).map(x=>[x[0],x[1]+' mâu thuẫn',...x.slice(2)]);
+ const n=[{name:'Kết quả',rows:[...lookup(workers.slice(0,340).map(w=>w[2])),['','','Hoàn tất']]},{name:'Ghi chú',rows:[['Hướng dẫn in và lọc kết quả']]}];
+ const out=E.processMst([{name:'TỔNG HỢP',rows:[headers,...workers,...disputed]}],n,true);
+ a.equal(out.counts.known,340);a.equal(out.candidates.length,128);a.equal(out.exceptions.length,3);
+ a.equal(out.warnings.length,1);
+});
+test('Unknown lookup IDs freeze only plausible matches; a truly unlinked positive MST is identified explicitly',()=>{
+ const workers=[mk(ad,0),mk(ad,1),mk(ad,2)];workers[1][2]='000123456789';
+ const n=lookup([workers[0][2]]);
+ n.push(['123456789','9876543210','Có MST']);n.push(['TRAILER','','Thông báo cuối bảng']);
+ let out=E.processMst([{name:'Tổng',rows:[headers,...workers]}],[{name:'NIBOT',rows:n}],true);
+ a.equal(out.counts.known,1);a.equal(out.candidates[0].id,workers[2][2]);a.match(out.exceptions[0].why,/NIBOT tại/);
+ n.push(['','9999999990','Có MST']);
+ out=E.processMst([{name:'Tổng',rows:[headers,...workers]}],[{name:'NIBOT',rows:n}],true);
+ a.equal(out.candidates.length,0);a.match(out.warnings[0],/NIBOT:5/);
+});
