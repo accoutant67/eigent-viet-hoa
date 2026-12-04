@@ -49,12 +49,44 @@ const DocumentDraft=(()=>{
   return /giai trinh/.test(d)?'explanation':'letter';
  }
  const endSentence=s=>/[.!?…;:]$/.test(s)?s:s+'.';
- const spoken=(s,company='Công ty')=>s.replace(/^[-–•]\s+/,'')
-   .replace(/(?<![\p{L}\p{N}])(?:bên em|công ty em|công ty mình|bên mình|bên tôi)(?=\s|[,.;:]|$)/giu,()=>company)
-   .replace(/^em(?=\s)/iu,()=>company).replace(/làm h[oóò][aáà] đơn/giu,'lập hóa đơn')
+ // Keep the submitted facts and names; only normalize familiar spoken phrasing.
+ const spoken=(s,company='Công ty')=>s.replace(/^[-–•]\s+/u,'')
+   .replace(/^(?:(do|vì)\s+)?(?:bên em|công ty em|công ty mình|bên mình|bên tôi|em)(?=\s|[,.;:]|$)/iu,(_,cause)=>(cause?cause+' ':'')+company)
+   .replace(/làm h[oóò][aáà] đơn/giu,'lập hóa đơn')
+   .replace(/chưa kịp gửi/giu,'chưa gửi kịp')
    .replace(/đến tận ngày/giu,'đến ngày').replace(/dẫn đến xảy ra/giu,'dẫn đến')
    .replace(/\s+(?:ạ|nha|nhé)(?=[.!?…]?$)/iu,'').trim();
  const sentence=s=>endSentence(s.charAt(0).toLocaleUpperCase('vi')+s.slice(1));
+ const requestVerb=/^(?:Công ty\s+)?(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s+/iu;
+ const recipientHead=/^(?:(?:quý\s+)?(?:cơ quan(?:\s+thuế)?|đơn vị|công ty|đối tác)|anh\/chị)\s+/iu;
+ const actionHead=/^(?:chấp nhận|xem xét|hướng dẫn|kiểm tra|hỗ trợ|phản hồi|xác nhận|đối chiếu|cung cấp|gia hạn|cho phép|bổ sung|tiếp nhận|chấp thuận|thông báo|phối hợp|sắp xếp|gửi|trả lời|giải đáp)(?=\s|[,.;:!?]|$)/iu;
+ function splitRequest(raw){
+  // A clear request at the start of the line/sentence, or an explicit first-person request
+  // appended to a rough note. Do not split embedded factual claims such as “đã có đề nghị”.
+  if(requestVerb.test(raw))return ['',raw];
+  let mark=raw.match(/[.;]\s+(?=(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s)/iu);
+  if(!mark)mark=raw.match(/\s+(?=muốn được\s+(?:quý\s+)?cơ quan(?:\s+thuế)?\s+(?:chấp nhận|xem xét|hướng dẫn|hỗ trợ))/iu);
+  return mark?[raw.slice(0,mark.index+(mark[0].startsWith('.')?1:0)).trim(),raw.slice(mark.index+mark[0].length).trim()]:[raw,''];
+ }
+ function formalRequest(raw,companion,voice){
+  const intent=raw.match(requestVerb)?.[0]??'';
+  // A quoted action by someone else is not an instruction addressed to the recipient.
+  const withRecipient=raw.slice(intent.length).trim();
+  const audience=withRecipient.match(recipientHead)?.[0]??'';
+  let goal=withRecipient.slice(audience.length);
+  if(!goal)return sentence(raw);
+  const lowered=goal.charAt(0).toLocaleLowerCase('vi')+goal.slice(1);
+  if(!actionHead.test(lowered))return sentence(raw);
+  if(companion&&/^(?:chấp nhận|cho phép)(?:\s+để)?\s+(?:bổ sung|điều chỉnh)/iu.test(goal))
+   goal=goal.replace(/^(?:chấp nhận|cho phép)(?:\s+để)?\s+/iu,'xem xét và hướng dẫn việc ').replace(/\s+tránh thiệt hại cho công ty[.!]?$/iu,'');
+  else goal=lowered;
+  // Distinguish asking the recipient to act from asking permission to act ourselves.
+  const mode=fold(intent).replace(/^cong ty\s+/,'');
+  if(!companion&&!audience&&/^xin duoc$/.test(mode))return endSentence(voice+' xin được '+goal);
+  if(!companion&&/^mong/.test(mode))return endSentence(voice+' kính mong '+(!audience&&/duoc$/.test(mode)?'được ':'')+audience+goal);
+  if(!companion&&!audience&&mode==='muon duoc')return endSentence(voice+' kính mong được '+goal);
+  return endSentence(voice+' kính đề nghị '+(!companion?audience:'')+goal);
+ }
  function chronologyNotes(body){
   const s=String(body??''), dates=[...s.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g)];
   if(!/hoa don|thay the|dieu chinh|ke khai/.test(fold(s)))return [];
@@ -67,44 +99,37 @@ const DocumentDraft=(()=>{
   return [...new Set(notes)];
  }
  function administrativeBody(body,{kind='letter',companion=false,enclosures='',titled=false,company='Công ty'}={}){
-  const detail=String(body??'').split(/\r?\n/).map(s=>spoken(s,company)).filter(Boolean), out=[];
+  const voice=/^công ty(?:\s|$)/iu.test(company)?'Công ty':company;
+  const detail=String(body??'').split(/\r?\n/).map(s=>spoken(s,voice)).filter(Boolean);
+  const out=[], requests=[];
   const explanation=kind==='explanation';
-  if(explanation)out.push('Công ty kính trình bày sự việc, nguyên nhân và đề nghị xem xét như sau:');
-  else if(!titled)out.push('Công ty kính trao đổi với Quý đơn vị về nội dung sau:');
-  let request=[], facts=[], reasons=[], consequences=[];
-  for(let raw of detail){
-   // Split only explicit markers from the author's text; don't infer missing events or legal conclusions.
-   let ask=raw.match(/(?:[.;,]\s*|\s+)(?=(?:kính\s+)?(?:đề nghị|mong(?: muốn)?|muốn được|xin(?: được)?)\s)/iu);
-   if(/^(?:kính\s+)?(?:đề nghị|mong(?: muốn)?|muốn được|xin(?: được)?)\s/iu.test(raw))ask={index:0,0:''};
-   if(ask){
-    const part=raw.slice(ask.index+ask[0].length).trim();raw=raw.slice(0,ask.index).trim();
-    const re=/^(?:kính\s+)?(?:đề nghị|mong(?: muốn)?|muốn được|xin(?: được)?)\s+/iu;
-    let goal=part.replace(re,'').replace(/^(?:quý\s+)?cơ quan(?:\s+thuế)?\s+(?=chấp nhận|xem xét|hướng dẫn|kiểm tra|hỗ trợ)/iu,'');
-    if(companion&&/^(?:chấp nhận|cho phép)(?:\s+để)?\s+(?:bổ sung|điều chỉnh)/iu.test(goal))
-     goal=goal.replace(/^(?:chấp nhận|cho phép)(?:\s+để)?\s+/iu,'xem xét và hướng dẫn việc ').replace(/\s+tránh thiệt hại cho công ty[.!]?$/iu,'');
-    if(goal)request.push(endSentence('Công ty kính đề nghị '+goal.charAt(0).toLocaleLowerCase('vi')+goal.slice(1)));
+  for(const item of detail){
+   // Notices and minutes are not correspondence; retain their submitted sequence.
+   if(titled){out.push(sentence(item));continue;}
+   const [raw,ask]=splitRequest(item);
+   if(ask)requests.push(formalRequest(ask,companion,voice));
+   if(!raw)continue;
+   const impact=raw.match(/^(.+?\s+mới (?:được )?thay thế)\s+dẫn đến\s+(.+)$/iu);
+   const cause=(impact?.[1]??raw).match(/^(?:do|vì)\s+([^,;]+)[,;]\s+(.+)$/iu);
+   const dates=(cause?.[2]??impact?.[1]??raw).match(/^((?:h[oó][aá] đơn)(?: (?:gốc|thay thế))? số [\p{L}\d.-]+) ngày (\d{1,2}\/\d{1,2}(?:\/\d{4})?) đến ngày (\d{1,2}\/\d{1,2}(?:\/\d{4})?) mới (?:được )?thay thế([.!])?$/iu);
+   if(dates){
+    out.push(sentence(dates[1]+' ghi ngày '+dates[2]+'. Việc thay thế được thực hiện vào ngày '+dates[3]));
+    if(cause)out.push(sentence('Nguyên nhân là '+cause[1]));
+    if(impact)out.push(sentence('Việc này dẫn đến '+impact[2]));
+    continue;
    }
-   if(!raw||/^công ty[.;]?$/iu.test(raw))continue;
-   const addFact=f=>{
-    const dates=f.match(/^((?:h[oó][aá] đơn)(?: (?:gốc|thay thế))? số [\p{L}\d.-]+) ngày (\d{1,2}\/\d{1,2}(?:\/\d{4})?) đến ngày (\d{1,2}\/\d{1,2}(?:\/\d{4})?) mới (?:được )?thay thế[.!]?$/iu);
-    if(dates){
-     facts.push(sentence(dates[1]+' là chứng từ liên quan đến nội dung giải trình. Theo thông tin Công ty ghi nhận, ngày '+dates[2]+' là mốc được ghi trong thông tin hóa đơn; việc thay thế được thực hiện vào ngày '+dates[3]));
-    }else facts.push(sentence(f));
-   };
-   const cause=raw.match(/^(?:do|vì)\s+([^,;]+)[,;]\s+(.+)$/iu);
-   if(cause){reasons.push(sentence('Nguyên nhân phát sinh là '+cause[1]));raw=cause[2];}
-   else if(/^(?:nguyên nhân|lý do)\s*(?:là|:)/iu.test(raw)){reasons.push(sentence(raw));continue;}
-   const impact=raw.match(/^(.+?)\s+(?:dẫn đến|khiến cho|khiến)\s+(.+)$/iu);
-   if(impact){addFact(impact[1]);consequences.push(sentence('Việc này dẫn đến '+impact[2].replace(/^xảy ra\s+/iu,'')));}
-   else addFact(raw);
+   const reason=explanation&&raw.match(/^(?:do|vì)\s+([^,;.!?]+[.]?)$/iu);
+   if(reason){out.push(sentence('Nguyên nhân là '+reason[1]));continue;}
+   // Preserve the cause next to the event, rather than moving it away from its referent.
+   out.push(sentence(raw.replace(/^về việc\s*:\s*/iu,'').replace(/^nội dung sự việc\s*:\s*/iu,'')));
   }
-  out.push(...facts,...reasons,...consequences);
-  if(companion&&consequences.some(x=>/to khai|ke khai/.test(fold(x)))&&/hoa don/.test(fold(body)))
-   out.push('Để xác định nội dung cần bổ sung, cần đối chiếu thông tin trên hóa đơn với các chỉ tiêu đã ghi trên tờ khai có liên quan.');
-  if(enclosures){const names=enclosures.split(/\r?\n/).map(clean).filter(Boolean);if(names.length)out.push('Tài liệu kèm theo: '+names.join('; ')+'.');}
-  if(!request.length&&explanation)request.push('Công ty kính đề nghị Quý cơ quan xem xét nội dung giải trình nêu trên.');
-  out.push(...request);
-  if(!titled||explanation)out.push('Trân trọng.');
+  if(enclosures){
+   const names=enclosures.split(/\r?\n/).map(clean).filter(Boolean);
+   if(names.length)out.push(endSentence('Tài liệu kèm theo: '+names.join('; ')));
+  }
+  if(requests.length)out.push(...requests);
+  else if(explanation)out.push(voice+' kính đề nghị xem xét nội dung giải trình trên.');
+  if(!titled)out.push('Trân trọng.');
   return out.join('\n');
  }
  const invoiceEvidence=Object.freeze({url:'https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/91-btc.signed.pdf',size:3423905,sha256:'3986d7970bd3658ce66523d8f8fcfca22c34abffb807e733b459e4729e06aab6'});

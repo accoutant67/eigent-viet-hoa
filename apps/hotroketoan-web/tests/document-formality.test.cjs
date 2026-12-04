@@ -13,7 +13,7 @@ test('Two-column header has number/date on one row, company details after the ad
 });
 test('Explanation follows facts, reason, consequences and request, retaining numbers and flagging missing year',()=>{
  const q=D.generalRequest(info),b=q.body;
- a.match(b,/kính trình bày[\s\S]*số 123[\s\S]*ngày 14\/11\/2025[\s\S]*ngày 3\/12[\s\S]*Nguyên nhân phát sinh[\s\S]*Việc này dẫn đến sai sót[\s\S]*kính đề nghị xem xét và hướng dẫn việc bổ sung hóa đơn[\s\S]*Trân trọng/iu);
+ a.match(b,/^Hóa đơn thay thế số 123[\s\S]*ngày 14\/11\/2025[\s\S]*ngày 3\/12[\s\S]*Nguyên nhân là[\s\S]*Việc này dẫn đến sai sót[\s\S]*kính đề nghị xem xét và hướng dẫn việc bổ sung hóa đơn[\s\S]*Trân trọng/iu);
  a.doesNotMatch(b,/3\/12\/20|căn cứ Luật|đã nộp hồ sơ|đã được chấp nhận|tránh thiệt hại/i);
  a.ok(q.review.some(x=>x.includes('3/12')));a.ok(q.review.some(x=>x.includes('kỳ kê khai')));
  a.match(b,/sai sót trong quá trình lập hóa đơn/i);
@@ -22,4 +22,28 @@ test('No fabricated attachments, factual claims or mandatory form substitution',
  const q=D.generalRequest({...info,dossier:'Đề nghị đối chiếu công nợ',body:'Đề nghị đối chiếu số phát sinh theo sao kê tháng 11.'});
  a.ok(q);a.doesNotMatch(q.body,/tài liệu kèm theo|chịu trách nhiệm|cam kết/i);
  a.equal(D.generalRequest({...info,dossier:'Mẫu 01/GTGT'}),null);
+});
+test('A plain business note becomes specific administrative prose without generic introduction',()=>{
+ const q=D.generalRequest({...info,dossier:'Công văn đề nghị bổ sung chứng từ',body:'Bên em chưa nhận được 02 biên bản của tháng 11. Mong Quý đơn vị gửi lại trước ngày 10/12/2026 nhé.'});
+ a.equal(q.body,'Công ty chưa nhận được 02 biên bản của tháng 11.\nCông ty kính mong Quý đơn vị gửi lại trước ngày 10/12/2026.\nTrân trọng.');
+ a.doesNotMatch(q.body,/kính trao đổi|nội dung sau/);
+});
+test('A request preserves third-party positions, negation, amounts and dates',()=>{
+ const q=D.generalRequest({...info,dossier:'Công văn về đối chiếu công nợ',body:'Đối tác đề nghị đối chiếu 15.200.000 đồng. Công ty chưa xác nhận số tiền này. Đề nghị Quý đơn vị gửi bảng đối chiếu ngày 30/11/2026.'});
+ a.match(q.body,/^Đối tác đề nghị đối chiếu 15\.200\.000 đồng\. Công ty chưa xác nhận số tiền này\.\nCông ty kính đề nghị Quý đơn vị gửi bảng đối chiếu ngày 30\/11\/2026\./);
+ a.doesNotMatch(q.body,/đã thống nhất|thừa nhận|cam kết/);
+});
+test('Multiple explanations keep their original cause/effect pairing',()=>{
+ const q=D.generalRequest({...info,dossier:'Công văn giải trình về chứng từ',body:'Do thiếu phụ lục A, hồ sơ 001 chưa được hoàn thiện.\nVì bản in B bị nhòe, Công ty chưa đối chiếu được hồ sơ 007.\nĐề nghị hướng dẫn bổ sung.'});
+ a.match(q.body,/^Do thiếu phụ lục A, hồ sơ 001 chưa được hoàn thiện\.\nVì bản in B bị nhòe, Công ty chưa đối chiếu được hồ sơ 007\.\nCông ty kính đề nghị hướng dẫn bổ sung\./);
+});
+test('A notice keeps its instructions as instructions, without a mail-style signoff',()=>{
+ const q=D.generalRequest({...info,dossier:'Thông báo lịch đối chiếu nội bộ',body:'Đề nghị các phòng gửi chứng từ trước ngày 09/12/2026.\nBộ phận kế toán tổng hợp ngày 10/12/2026.'});
+ a.equal(q.body,'Đề nghị các phòng gửi chứng từ trước ngày 09/12/2026.\nBộ phận kế toán tổng hợp ngày 10/12/2026.');
+});
+test('Do not turn our intended action into a request for the recipient to act',()=>{
+ for(const [text,want] of [
+  ['Xin được gửi bổ sung phụ lục A.','Công ty xin được gửi bổ sung phụ lục A.'],
+  ['Mong được hướng dẫn thủ tục bổ sung.','Công ty kính mong được hướng dẫn thủ tục bổ sung.']
+ ])a.match(D.administrativeBody(text),new RegExp('^'+want));
 });

@@ -44,7 +44,7 @@ t('Public evidence lookup sends only a fixed anonymous GET and stops on a change
 
 t('The issued date lands below the national heading, and explanation text is edited without inventing facts',()=>{
  const info={...basic,dossier:'Công văn giải trình về giao dịch cung ứng dịch vụ',company:'Công ty A',taxId:'0123456789',address:'Địa chỉ giả',place:'Đồng Nai',date:'2026-11-04',format:'docx',body:'do bên em chưa tập hợp đủ 03 chứng từ vào ngày 06/10/2026 ạ',enclosures:'Hợp đồng số 01'};
- const d=D.makeRequest(info);a.match(d.body,/Do Công ty A chưa tập hợp đủ 03 chứng từ vào ngày 06\/10\/2026\./);
+ const d=D.makeRequest(info);a.match(d.body,/Nguyên nhân là Công ty chưa tập hợp đủ 03 chứng từ vào ngày 06\/10\/2026\./);
  a.match(d.body,/Tài liệu kèm theo: Hợp đồng số 01/);a.doesNotMatch(d.body,/chịu trách nhiệm|cam kết|căn cứ Luật|bên em/i);
  let parts;D.make(d,v=>parts=v);
  a.match(parts['word/document.xml'],/CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM[\s\S]*Đồng Nai, ngày 04 tháng 11 năm 2026/);
