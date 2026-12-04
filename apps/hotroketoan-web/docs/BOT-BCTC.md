@@ -20,3 +20,7 @@ Mục tiêu cuối: một màn hình chọn đơn vị và năm tài chính, ké
 - B09: chính sách, số chi tiết và thông tin định tính có bằng chứng; không tự suy cam kết. TT133 kiểm riêng bộ biểu và F01 khi áp dụng.
 - Bài giả lập (triệu đồng, chưa xét thuế): góp vốn qua ngân hàng 100, mua tồn kho trả 20, bán chịu 30 với giá vốn 12, thu khách 10, chi phí trả 3. Đối chiếu tiền 87, phải thu 20, tồn 8, tài sản 115; lãi trước thuế 15; LCTT hoạt động kinh doanh −13, đầu tư 0, tài chính +100. Các số này là đáp án minh họa, không phải BCTC pháp định.
 - Bài ngoại lệ: cùng một tổng trên tờ khai có thể là mua hàng để bán hoặc mua tài sản cố định, tùy chứng từ. Khi thiếu hợp đồng/giao nhận hoặc sổ liên quan, không tự chọn cách ghi nhận hoặc đổ số vào BCTC.
+
+## Ca liên kết đã chạy và mốc tiếp theo
+- Bộ kiểm `tests/bctc-synthetic-chain.test.cjs` chạy liên kết B01 soát xét, B02 từ phát sinh đã duyệt và B03 từ bằng chứng dòng tiền, cùng cửa kiểm khóa sổ. Từ bài tập trên, số giả khớp tài sản 115, tiền 87, lợi nhuận trước thuế 15. Nếu bỏ bằng chứng thuế, giữ số trước thuế nhưng chặn đánh dấu đủ bộ. B09 ở ca này chỉ là tín hiệu kiểm tra giả lập, không phải tệp thuyết minh sinh ra.
+- [Bằng chứng B09](B09-EVIDENCE.md) và [hạch toán](BOT-HACH-TOAN.md) dành cho các bot xử lý tiếp. Mốc đủ bộ dùng thực tế: đầu vào sổ đã khóa và chứng từ được xác nhận, xác định bộ biểu đúng chế độ/niên độ, ánh xạ số vào từng mẫu và mở lại so với sổ; không gắn nhãn hoàn chỉnh khi B02, B03 hoặc B09 chưa có đầu ra thật, hoặc còn ngoại lệ.

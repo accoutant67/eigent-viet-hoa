@@ -1,0 +1,85 @@
+'use strict';
+const CashflowReconcile=(()=>{
+// Internal reconciliation, not a statutory B03-DN output or source of classifications.
+const classes=['operating','investing','financing'];
+const allocations=new Set([...classes,'internal','noncash']);
+const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(v);
+const id=v=>typeof v==='string'?v.toUpperCase():'';
+const date=v=>{
+ if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!/^20/.test(v))return false;
+ const ms=Date.parse(v+'T00:00:00Z');return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===v;
+};
+const amount=(v,allowZero=false)=>{
+ if(typeof v!=='string'||!/^\d{1,18}$/.test(v))return null;
+ const n=BigInt(v);
+ return n>0n||allowZero?n:null;
+};
+function reconcile(input){
+ const rows=input?.rows, b01=input?.b01, scope=input?.period, errors=[];
+ const add=(line,code,message)=>errors.push({line,code,message});
+ if(!scope||!date(scope.start)||!date(scope.end)||scope.start>scope.end)add(0,'BAD_PERIOD','Cần ngày đầu và cuối kỳ hợp lệ.');
+ if(input?.complete!==true||!validId(input?.sourceRef))add(0,'UNCONFIRMED_SOURCE','Xác nhận nguồn đã bao quát đủ biến động tiền trong kỳ và ghi mã tham chiếu.');
+ if(!b01||b01.approved!==true||!validId(b01.sourceRef)||!validId(b01.cashScopeRef))add(0,'UNCONFIRMED_B01','Cần số dư B01 đã duyệt và mã phạm vi tiền/tiền tương đương.');
+ if(!b01||b01.currency!=='VND'||b01.start!==scope?.start||b01.end!==scope?.end||b01.cashScopeRef!==input?.cashScopeRef||!validId(input?.cashScopeRef))
+  add(0,'B01_SCOPE_MISMATCH','B01 và nguồn biến động phải cùng kỳ, phạm vi tiền và đơn vị VND.');
+ if(b01&&id(b01.sourceRef)===id(input?.sourceRef))add(0,'B01_NOT_INDEPENDENT','Mã nguồn B01 phải khác mã nguồn biến động.');
+ const opening=amount(b01?.opening,true),closing=amount(b01?.closing,true);
+ if(opening===null||closing===null)add(0,'BAD_B01_BALANCE','Số dư đầu/cuối VND phải được nhập riêng; không mặc định ô trống là 0.');
+ if(!Array.isArray(rows)||rows.length>10000)add(0,'BAD_ROWS','Cần danh sách tối đa 10.000 dòng; danh sách rỗng chỉ dùng khi đã xác nhận đầy đủ.');
+ if(errors.length)return {ok:false,errors};
+
+ const totals=Object.fromEntries(classes.map(k=>[k,{in:0n,out:0n,net:0n}]));
+ const excluded={noncash:0,internal:0},internal=new Map(),seen=new Set(),audit=[];
+ for(const [i,r] of rows.entries()){
+  const line=i+1;
+  if(!r||!validId(r.id)){add(line,'BAD_ID','Thiếu mã dòng nguồn duy nhất.');continue;}
+  const key=id(r.id);
+  if(seen.has(key)){add(line,'DUPLICATE_ID','Trùng mã dòng nguồn.');continue;}
+  seen.add(key);
+  if(!date(r.date)||r.date<scope.start||r.date>scope.end){add(line,'OUT_OF_PERIOD','Ngày dòng không hợp lệ hoặc ngoài kỳ.');continue;}
+  if(r.approved!==true||!validId(r.evidenceRef)||!allocations.has(r.category)){
+   add(line,'UNVERIFIED_CLASS','Cần nhóm lưu chuyển do người dùng xác nhận cùng mã bằng chứng; không suy từ diễn giải.');continue;
+  }
+  if(r.category==='noncash'){
+   if(r.cashAccount||r.direction||r.transferId||amount(r.amount,true)!==0n){
+    add(line,'NONCASH_CONTRADICTION','Dòng phi tiền tệ phải xác nhận 0 VND biến động tiền và không có tài khoản tiền, chiều tiền hoặc mã chuyển.');continue;
+   }
+   excluded.noncash++;
+   audit.push({line,id:r.id,category:r.category,date:r.date,evidenceRef:r.evidenceRef,included:false});
+   continue;
+  }
+  const n=amount(r.amount);
+  if(n===null||(r.direction!=='in'&&r.direction!=='out')||!validId(r.cashAccount)){
+   add(line,'BAD_CASH_MOVE','Dòng tiền cần chiều vào/ra, tài khoản tiền và số VND nguyên dương.');continue;
+  }
+  if(r.category==='internal'){
+   if(!validId(r.transferId)){add(line,'MISSING_TRANSFER','Cần mã ghép chuyển tiền nội bộ.');continue;}
+   const transfer=id(r.transferId);
+   if(!internal.has(transfer))internal.set(transfer,[]);
+   internal.get(transfer).push({line,id:r.id,direction:r.direction,n,account:id(r.cashAccount),date:r.date,evidenceRef:r.evidenceRef});
+   continue;
+  }
+  if(r.transferId){add(line,'CONFLICTING_TRANSFER','Không tính vào B03 dòng vừa mang mã chuyển nội bộ vừa thuộc nhóm lưu chuyển.');continue;}
+  totals[r.category][r.direction]+=n;
+  totals[r.category].net+=r.direction==='in'?n:-n;
+  audit.push({line,id:r.id,category:r.category,date:r.date,evidenceRef:r.evidenceRef,amount:n,direction:r.direction,included:true});
+ }
+ for(const [transfer, legs] of internal){
+  const [a,b]=legs;
+  if(legs.length!==2||a.account===b.account||a.direction===b.direction||a.n!==b.n){
+   for(const leg of legs)add(leg.line,'UNBALANCED_TRANSFER','Chuyển nội bộ '+transfer+' phải có hai chân đối chiều, cùng tiền, khác tài khoản.');
+   continue;
+  }
+  excluded.internal+=2;
+  for(const leg of legs)audit.push({line:leg.line,id:leg.id,category:'internal',date:leg.date,evidenceRef:leg.evidenceRef,transferId:transfer,included:false});
+ }
+ if(errors.length)return {ok:false,errors};
+ const movement=classes.reduce((n,k)=>n+totals[k].net,0n);
+ const calculatedClosing=opening+movement,difference=closing-calculatedClosing;
+ if(difference!==0n)add(0,'UNBALANCED_B01','Số dư tính lại không khớp B01. Không tự tạo dòng cân đối.');
+ return {ok:errors.length===0,errors,opening,closing,calculatedClosing,difference,movement,totals,excluded,
+  evidence:{movement:input.sourceRef,b01:b01.sourceRef,cashScopeRef:input.cashScopeRef},audit:audit.sort((a,b)=>a.line-b.line)};
+}
+return {classes,reconcile};
+})();
+if(typeof module!=='undefined')module.exports=CashflowReconcile;
