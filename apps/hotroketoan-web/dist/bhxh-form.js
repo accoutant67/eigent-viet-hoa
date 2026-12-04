@@ -47,7 +47,7 @@ const BhxhForm=(()=>{
   if((basicReq[code]||[]).includes(f.key))el.setAttribute('aria-required','true');
   label.appendChild(el);return {label,el};
  }
- function mount(host,model){
+ function mount(host,model,saved){
   host.replaceChildren();
   const primary=model.targets[0], workers=n('div'), add=n('button','+ Thêm người lao động','action alt');
   add.type='button';
@@ -62,9 +62,10 @@ const BhxhForm=(()=>{
     d.append(title,slot,addButton);groupRows.set(sh.name,entries);host.append(d);
    }
    groupRows.set(sh.name,entries);
-   function entry(){
+   function entry(previous){
     if(entries.length>=100)return;
-    const ix=++serial;
+    const has=Number.isInteger(previous?.id)&&previous.id>=1&&previous.id<=200000;
+    const ix=has?previous.id:serial+1;serial=Math.max(serial,ix);
     const card=n('fieldset',null,'bhxh-person'),legend=n('legend'),basic=n('div',null,'vat-fields'),extra=n('details',null,'bhxh-optional'),advanced=n('div',null,'vat-fields');
     const controls=new Map(), ks=j===0?quick[model.code]:sh.fields.map(x=>x.key).slice(0,4);
     extra.append(n('summary','Thông tin khác theo mẫu VNPT'),advanced);
@@ -73,6 +74,7 @@ const BhxhForm=(()=>{
     const list=[...new Set([...ks,...sh.fields.map(x=>x.key)])];
     for(const f of [...shared,...list.filter(k=>k!=='STT'&&!(j===0&&k==='LoaiCheDo')).map(k=>known.get(k)).filter(Boolean)]){
      const q=control(f,model.code,'bhxh-data-'+ix+'-'+f.key.replace(/[^A-Za-z0-9_]/g,'_'));controls.set(f.key,q.el);
+     if(typeof previous?.values?.[f.key]==='string')q.el.value=previous.values[f.key];
      (ks.includes(f.key)||f.key==='STT'?basic:advanced).appendChild(q.label);
     }
     const rm=n('button','Xóa dòng','action alt');rm.type='button';
@@ -90,10 +92,18 @@ const BhxhForm=(()=>{
     entries.forEach((r,k)=>{r.legend.textContent=j===0?'Người lao động '+(k+1)+' · ID '+r.id:sh.name+' · dòng '+(k+1);r.rm.disabled=j===0&&entries.length===1;});
     addButton.disabled=entries.length>=100;
    }
-   addButton.addEventListener('click',entry);
-   if(j===0){host.prepend(workers,add);entry();}
+   addButton.addEventListener('click',()=>entry());
+   if(j===0)host.prepend(workers,add);
+   const prior=Array.isArray(saved?.[sh.name])?saved[sh.name].slice(0,100):[];
+   for(const p of prior)entry(p);
+   if(j===0&&!prior.length)entry();
   }
-  return {data(){
+  return {snapshot(){
+   const result=Object.fromEntries([...groupRows].map(([key,list])=>[key,list.map(r=>({
+    id:r.id,values:Object.fromEntries([...r.controls].map(([k,e])=>[k,e.value]).filter(([,v])=>v!==''))
+   })).filter(r=>Object.keys(r.values).length)]));
+   return Object.values(result).some(list=>list.length)?result:null;
+  },data(){
    const out=Object.create(null);
    for(const [name,list] of groupRows){
     out[name]=list.map(r=>{

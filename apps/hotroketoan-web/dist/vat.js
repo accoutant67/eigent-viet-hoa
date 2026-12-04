@@ -16,7 +16,7 @@
  function clear(side){
   if(side)split[side]=null;else file=null;
   const su=side?'-'+side:'';
-  f('file'+su).value='';f('filename'+su).textContent='Chưa chọn tệp.';
+  f('file'+su).value='';globalThis.WorkDraftFiles?.note('vat-file'+su,[]);f('filename'+su).textContent='Chưa chọn tệp.';
  }
  function validFile(x,excelOnly=false){return (excelOnly?/\.xlsx$/i:/\.(csv|xlsx)$/i).test(x.name)&&x.size>0&&x.size<=15*1024*1024;}
  function setFile(x,side=''){
@@ -27,6 +27,7 @@
   if(!validFile(x)){
    clear(side);f('status').textContent='Chọn CSV hoặc XLSX, tối đa 15 MB mỗi tệp.';return;
   }
+  globalThis.WorkDraftFiles?.note('vat-file'+su,[x]);
   if(side)split[side]=x;else{file=x;f('combined').open=true;}
   f('filename'+su).textContent=x.name;
  }

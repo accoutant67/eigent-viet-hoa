@@ -33,8 +33,9 @@ async function getSheets(file){
   return MstHtkk.tables(XLSX,new Uint8Array(await file.arrayBuffer()));
 }
 function render(){
-  const [id,group,title,desc,inputLabels,out]=selected; const work=$('work');
+  const [id,group,title,desc,inputLabels,out]=selected; const work=$('work');work.dataset.draftScope=id;
   work.replaceChildren(mk('span',group+' · '+(localModes[id]||(addedSkills.has(id)?'Hướng dẫn thực hành':'Xử lý cùng Skill Kế Toán')),'badge'));
+  queueMicrotask(()=>document.dispatchEvent(new Event('workbench:draft-scope')));
   const heading=mk('h2',title);heading.id='workflow-name';heading.tabIndex=-1;work.append(heading,mk('p',desc,'subtitle'));
   const target=typeof WorkflowRegistry!=='undefined'?WorkflowRegistry.get(id):null;
   if(target&&target.route&&target.route!=='/#mst'){const own=mk('div',undefined,'row');const a=mk('a','Mở công cụ · '+target.status,'action');a.href=target.route;own.append(a);work.append(own);}
@@ -49,11 +50,11 @@ function render(){
     const valid=arr.filter(f=>f.size<=fileCap);
     if(valid.length!==arr.length){status.textContent='Có tệp vượt 20 MiB, chưa nhận tệp đó.';}
     else status.textContent='';
-    files[index]=valid;names[index].textContent=valid.map(f=>f.name).join(', ')||'Chưa chọn tệp';
+    files[index]=valid;globalThis.WorkDraftFiles?.note('work-source-'+index,valid);names[index].textContent=valid.map(f=>f.name).join(', ')||'Chưa chọn tệp';
     run++;area.replaceChildren();
   }
   inputLabels.split('|').forEach((label,index)=>{
-    const slot=mk('label',undefined,'drop'),input=mk('input');input.type='file';input.multiple=!(id==='mst');
+    const slot=mk('label',undefined,'drop'),input=mk('input');input.type='file';input.id='work-source-'+index;input.multiple=!(id==='mst');
     if(id==='mst'&&index<2)input.accept='.xlsx,.xls,.csv,.tsv';
     if(id==='mst'&&index===2)input.accept='.xls';
     input.onchange=()=>put(index,Array.from(input.files));names[index]=mk('small','Chưa chọn tệp');

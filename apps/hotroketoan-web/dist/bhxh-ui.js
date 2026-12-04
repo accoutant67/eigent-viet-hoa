@@ -2,7 +2,8 @@
 (()=>{
  const f=n=>document.getElementById('bhxh-'+n);
  const state={template:null,source:null};
- let rev=0,busy=false,model=null,form=null;
+ let rev=0,busy=false,model=null,form=null,pendingDraft=null;
+ let inspection=Promise.resolve();
  const say=x=>{f('status').textContent=x;};
  function sync(){
   f('input').disabled=busy||!model;
@@ -22,7 +23,9 @@
   try{
    const b=await Bhxh.open(state.template,f('code').value);
    if(seq!==rev)return;
-   model=b;form=BhxhForm.mount(f('form'),b);say('Đã nhận mẫu '+b.code+(b.version?' · '+b.version:'')+'. Nhập thông tin và tải Excel.');
+   model=b;form=BhxhForm.mount(f('form'),b,pendingDraft?.code===b.code?pendingDraft.groups:null);
+   if(pendingDraft?.code===b.code)pendingDraft=null;
+   say('Đã nhận mẫu '+b.code+(b.version?' · '+b.version:'')+'. Nhập thông tin và tải Excel.');
   }catch(e){if(seq===rev){f('form').textContent='Chưa mở form; kiểm tra mẫu đã chọn.';say(e.message||'Không đọc được mẫu VNPT.');}}
   finally{if(seq===rev){busy=false;sync();}}
  }
@@ -30,7 +33,7 @@
   const x=files?.length===1?files[0]:null;
   state[kind]=x&&/\.xlsx$/i.test(x.name)&&x.size>0&&x.size<=12*1024*1024?x:null;
   f('name-'+kind).textContent=state[kind]?.name??'Chưa chọn tệp.';
-  if(kind==='template')void inspect();else sync();
+  if(kind==='template')inspection=inspect();else sync();
   if(!state[kind])say('Chọn một tệp XLSX cho mỗi ô, tối đa 12 MB.');
  }
  for(const k of Object.keys(state)){
@@ -40,7 +43,21 @@
   drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
   drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');input.value='';choose(k,e.dataTransfer.files);});
  }
- f('code').addEventListener('change',()=>{say('');void inspect();});
+ f('code').addEventListener('change',()=>{say('');inspection=inspect();});
+ document.addEventListener('workbench:draft-export',e=>{
+  const groups=form?.snapshot();
+  e.detail.provide(groups?{code:f('code').value,groups}:pendingDraft);
+ });
+ document.addEventListener('workbench:draft-import',e=>{
+  const x=e.detail.extra;
+  if(!x||typeof x!=='object'||!x.groups||x.code!==f('code').value)return;
+  const task=(async()=>{
+   await inspection;
+   if(model?.code!==x.code){pendingDraft=x;return 'needs-template';}
+   form=BhxhForm.mount(f('form'),model,x.groups);sync();return 'applied';
+  })();
+  e.detail.apply(task);
+ });
  f('input').addEventListener('click',()=>{if(model&&!busy)download('VNPT_'+model.code+'_BANG_NHAP.xlsx',Bhxh.source(model));});
  async function run(batch){
   if(!model||!form||busy||batch&&!state.source)return;
