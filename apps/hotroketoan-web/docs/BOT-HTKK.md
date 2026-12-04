@@ -7,3 +7,7 @@
 5. **Nghiệm thu thật**: dùng HTKK đúng bản trong môi trường thử riêng được phép, chỉ hồ sơ thử; xuất đối chứng và thử nhập lại; sau đó thử XML do web sinh, mở và kết xuất lại để so sánh. Không ký/nộp, không sửa hồ sơ thật hay dùng mã số thật để qua kiểm tra. Nếu không thể thử Windows, đánh dấu phần còn thiếu. Chỉ gọi “nhập được HTKK” sau khi thấy chính HTKK đọc thành công đúng mẫu, đúng kỳ và đúng bản.
 
 Trạng thái riêng: đã có danh mục → đã chọn đúng mẫu → đã kiểm XSD/đối chiếu số → đã nhập lại trên Windows. Không dùng một trạng thái thay cho trạng thái khác.
+
+**Kiểm kê XSD 5.8.6 (04/12/2026).** Chạy `python scripts/qa-htkk-schema-inventory.py <thư-mục-XSD-đã-trích> --strict`. Đã kiểm đúng dấu vân tay bộ trích và biên dịch ngoại tuyến 620/620 tệp XSD với danh sách phụ thuộc nội bộ đã giới hạn. Đây là số **tệp XSD**, gồm phiên bản và tệp dùng chung, không phải số mẫu độc lập hay hồ sơ nhập được. Danh mục menu vẫn là 260 mục theo giai đoạn hiệu lực. Hồ sơ Windows phải có đối chứng riêng.
+
+**05/QTT-TNCN năm 2025:** Mẫu TT80 trong bộ cài 5.8.6 có mã 953/schema 2.9.3. Không dùng cùng mã/phiên bản cho TT89. Đối chiếu dòng trên phụ lục 05-1/05-2/05-3 rồi mới so với tổng trên tờ chính; số thực lãnh không thay thu nhập chịu thuế. Chưa xác minh xuất và nhập lại hồ sơ năm 2025 bằng cấu hình thử trên Windows. Nguồn: [thông báo HTKK 5.8.6 của Cục Thuế](https://gdt.gov.vn/wps/wcm/connect/gdt%2Bcontent/sa_gdt/htkk/info_sup_declare/d26a7bdf-eb55-48eb-9974-76c575cf6fad).
