@@ -73,3 +73,28 @@ test('Exact VND integers at precision above JS Number, and zero from confirmed e
  a.equal(reconcile(empty).ok,true);a.equal(reconcile(empty).movement,0n);
  empty.b01.closing='';a.equal(reconcile(empty).ok,false);
 });
+const independent=rows=>({...period,currency:'VND',approved:true,cashScopeRef:'TIEN-VND',sourceRef:'INDEPENDENT-CASHBOOK',
+ rows:rows.map(({id,date,cashAccount,direction,amount})=>({id,date,cashAccount,direction,amount}))});
+test('The independent cashbook catches missing transactions even when they net to zero',()=>{
+ const rows=[...core(),move('06','operating','in','8500'),move('07','operating','out','8500')];
+ const x=inputs(rows);x.register=independent(rows);
+ a.equal(reconcile(x).registerVerified,true);
+ x.rows=core();
+ const q=reconcile(x);
+ a.equal(q.difference,0n);a.equal(q.registerVerified,false);a.equal(q.ok,false);
+ a.deepEqual(q.errors.map(e=>e.code),['CASH_REGISTER_MISSING','CASH_REGISTER_MISSING']);
+});
+test('A dropped cash payment cannot be hidden by editing the printed ending amount',()=>{
+ const rows=[...core(),move('06','operating','out','37500')];
+ const x=inputs(core());x.b01.closing='1062500';x.register=independent(rows);
+ const q=reconcile(x);a.equal(q.ok,false);
+ a.deepEqual(q.errors.map(e=>e.code),['CASH_REGISTER_MISSING','UNBALANCED_B01']);
+});
+test('Cashbook scope and transaction fields must match independently',()=>{
+ const x=inputs(core());x.register=independent(core());
+ x.register.rows[0].cashAccount='111';
+ a.equal(reconcile(x).errors[0].code,'CASH_REGISTER_MISMATCH');
+ x.register.sourceRef=x.sourceRef;
+ a.equal(reconcile(x).errors[0].code,'CASH_REGISTER_SCOPE');
+ a.equal(reconcile(inputs(core())).registerVerified,false);
+});

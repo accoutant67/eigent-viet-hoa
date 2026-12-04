@@ -29,7 +29,7 @@ function reconcile(input){
  if(errors.length)return {ok:false,errors};
 
  const totals=Object.fromEntries(classes.map(k=>[k,{in:0n,out:0n,net:0n}]));
- const excluded={noncash:0,internal:0},internal=new Map(),seen=new Set(),audit=[];
+ const excluded={noncash:0,internal:0},internal=new Map(),seen=new Set(),audit=[],actual=new Map();
  for(const [i,r] of rows.entries()){
   const line=i+1;
   if(!r||!validId(r.id)){add(line,'BAD_ID','Thiếu mã dòng nguồn duy nhất.');continue;}
@@ -52,6 +52,7 @@ function reconcile(input){
   if(n===null||(r.direction!=='in'&&r.direction!=='out')||!validId(r.cashAccount)){
    add(line,'BAD_CASH_MOVE','Dòng tiền cần chiều vào/ra, tài khoản tiền và số VND nguyên dương.');continue;
   }
+  actual.set(key,{line,date:r.date,account:id(r.cashAccount),direction:r.direction,n});
   if(r.category==='internal'){
    if(!validId(r.transferId)){add(line,'MISSING_TRANSFER','Cần mã ghép chuyển tiền nội bộ.');continue;}
    const transfer=id(r.transferId);
@@ -74,10 +75,35 @@ function reconcile(input){
   for(const leg of legs)audit.push({line:leg.line,id:leg.id,category:'internal',date:leg.date,evidenceRef:leg.evidenceRef,transferId:transfer,included:false});
  }
  if(errors.length)return {ok:false,errors};
+ // An independently reviewed register catches offsetting omissions even when ending cash matches.
+ const register=input.register;
+ if(register!==undefined){
+  if(!register||register.approved!==true||!validId(register.sourceRef)||
+     [id(input.sourceRef),id(b01.sourceRef)].includes(id(register.sourceRef))||
+     register.start!==scope.start||register.end!==scope.end||register.currency!=='VND'||
+     register.cashScopeRef!==input.cashScopeRef||!Array.isArray(register.rows)||register.rows.length>10000){
+   add(0,'CASH_REGISTER_SCOPE','Sổ tiền phải được duyệt, dùng nguồn riêng và khớp kỳ, đơn vị tiền, phạm vi.');
+  }else{
+   const expected=new Set();
+   for(const [i,r] of register.rows.entries()){
+    const key=id(r?.id), n=amount(r?.amount);
+    if(!validId(r?.id)||!validId(r?.cashAccount)||!date(r?.date)||r.date<scope.start||r.date>scope.end||
+       !['in','out'].includes(r.direction)||n===null||expected.has(key)){
+     add(i+1,'CASH_REGISTER_ROW','Dòng sổ tiền thiếu thông tin, ngoài kỳ hoặc trùng mã.');continue;
+    }
+    expected.add(key);
+    const row=actual.get(key);
+    if(!row)add(i+1,'CASH_REGISTER_MISSING','Thiếu dòng sổ tiền: '+r.id+'.');
+    else if(row.date!==r.date||row.account!==id(r.cashAccount)||row.direction!==r.direction||row.n!==n)
+     add(row.line,'CASH_REGISTER_MISMATCH','Dòng không khớp ngày, tài khoản, chiều hoặc số tiền với sổ.');
+   }
+   for(const [key,r] of actual)if(!expected.has(key))add(r.line,'CASH_REGISTER_EXTRA','Dòng tiền không có trong sổ đối chiếu.');
+  }
+ }
  const movement=classes.reduce((n,k)=>n+totals[k].net,0n);
  const calculatedClosing=opening+movement,difference=closing-calculatedClosing;
  if(difference!==0n)add(0,'UNBALANCED_B01','Số dư tính lại không khớp B01. Không tự tạo dòng cân đối.');
- return {ok:errors.length===0,errors,opening,closing,calculatedClosing,difference,movement,totals,excluded,
+ return {ok:errors.length===0,registerVerified:register!==undefined&&errors.length===0,errors,opening,closing,calculatedClosing,difference,movement,totals,excluded,
   evidence:{movement:input.sourceRef,b01:b01.sourceRef,cashScopeRef:input.cashScopeRef},audit:audit.sort((a,b)=>a.line-b.line)};
 }
 return {classes,reconcile};
