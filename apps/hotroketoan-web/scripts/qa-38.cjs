@@ -48,7 +48,7 @@ const cases={
 const active=records.filter(r=>r.route&&r.release!=='candidate');
 async function checkLive(base){
  const baseUrl=new URL(base);if(baseUrl.origin!=='https://skillketoan.pages.dev')throw Error('Only the project production origin is supported.');
- const routes=[...new Set([...active.map(r=>r.route.split('#')[0]||'/'),'/tndn','/tra-luat'])];
+ const routes=[...new Set([...active.map(r=>r.route.split('#')[0]||'/'),'/tndn','/tra-luat','/excel-xml'])];
  const result=await Promise.allSettled(routes.map(async route=>{
   const response=await fetch(new URL(route,baseUrl),{signal:AbortSignal.timeout(12000)});
   assert.equal(response.status,200,route);

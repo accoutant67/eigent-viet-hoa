@@ -4,3 +4,9 @@
 - **18 Phân ca**: lõi và kiểm thử ca qua đêm, trùng và ngày nghỉ nhập tay. Chưa nối giao diện.
 - **7 Lịch nghĩa vụ thuế**: lõi mốc chưa điều chỉnh cho khai định kỳ tháng 7–12 và quý III–IV năm 2026, theo [Nghị định 252/2026/NĐ-CP, Điều 10](https://vanban.chinhphu.vn/?classid=1&docid=218690&orggroupid=2&pageid=27160) và [tóm tắt của Báo Chính phủ](https://xaydungchinhsach.chinhphu.vn/quy-dinh-thoi-han-nop-ho-so-khai-thue-119260703120801722.htm). Không suy lịch nghỉ/làm bù, gia hạn, hạn nộp tiền hay hạn cuối áp dụng. Chưa nối giao diện.
 - Tiếp theo: các nhóm không bị chặn trong bảng 38 mục, chẳng hạn rà tồn theo nhiều kho, đối chiếu công nợ, tài sản; không lấy trạng thái sơ bộ làm nghiệm thu.
+
+## Nghiệm thu định kỳ 04/12
+- Mục 18 đã có giao diện thử trên nhánh PR: CSV giả → tách ca qua đêm, phát hiện trùng → mở lại Excel ba sheet. Dữ liệu mẫu phân bổ 240 phút thành 120 phút trên mỗi ngày; người có ca trùng không có tổng. Chưa phát hành, không tự xếp ca hoặc tính lương.
+- BHXH 600: 5 bài XLSX với workbook dựng từ đầu, không dùng dữ liệu thật. Xác minh ô ngày nhuận, ngày để trống, số 0 đầu, công thức và giá trị lưu; chặn ngày sai, thiếu ngày sinh khi đăng ký lần đầu, trùng STT và phụ lục không khớp. Bản production từ chối đúng dấu hiệu workbook giả; bài kiểm thử mô phỏng dấu hiệu mẫu bằng môi trường cô lập. Không phải kiểm nhập VNPT.
+- HTKK 01/GTGT: 7 kỳ vọng XSD bằng dữ liệu tổng hợp dùng tham chiếu chính thức 5.8.6 được ghim; XSD vẫn chấp nhận tổng sai về số học. Không tạo tờ khai nộp và chưa chạy HTKK Windows.
+- Chạy lại: `NODE_PATH=/path/to/node_modules node --test scripts/qa-bhxh600-synthetic.cjs`; `python3 -B scripts/qa-htkk-vat-controls.py /path/to/pinned-htkk-schemas`. Các tham chiếu của nhà phát hành không có trong Git.
