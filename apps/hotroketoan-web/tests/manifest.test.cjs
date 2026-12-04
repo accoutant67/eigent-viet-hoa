@@ -21,7 +21,7 @@ t('Published app navigation and static assets resolve locally',()=>{
 });
 t('Data-handling pages only allow pinned requests, deny forms and external scripts',()=>{
  for(const n of fs.readdirSync(d).filter(x=>x.endsWith('.html'))){
-  const s=read(n);a.ok(s.includes(n==='document.html'?"connect-src 'self' https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf" : ['aging.html','excel-xml.html','shifts.html','mau-htkk.html'].includes(n) ? "connect-src 'none'" : n==='progress.html' ? "connect-src 'self'" : 'connect-src https://skillketoan.pages.dev/api/skill-help;'),n);a.ok(s.includes("form-action 'none'"),n);a.doesNotMatch(s,/<script[^>]*src=["']https?:/);
+  const s=read(n);a.ok(s.includes(n==='document.html'?"connect-src 'self' https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf" : ['aging.html','excel-xml.html','shifts.html','mau-htkk.html','bctc.html','payroll.html','master-data.html'].includes(n) ? "connect-src 'none'" : n==='progress.html' ? "connect-src 'self'" : 'connect-src https://skillketoan.pages.dev/api/skill-help;'),n);a.ok(s.includes("form-action 'none'"),n);a.doesNotMatch(s,/<script[^>]*src=["']https?:/);
  }
  a.deepEqual(fs.readdirSync(d).filter(n=>!['template-reading-vendor','mst-vendor','_routes.json'].includes(n)&&!/[.](html|js|css)$/.test(n)),[]);
  a.deepEqual(JSON.parse(read('_routes.json')),{version:1,include:['/api/skill-help'],exclude:[]});

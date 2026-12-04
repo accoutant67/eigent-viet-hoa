@@ -38,7 +38,7 @@ $('bank-run').onclick=async()=>{
  if(!confirm.checked){$('bank-status').textContent='Xác nhận cùng kỳ và phạm vi nguồn trước khi đối soát.';return;}
  try{
   const data=sample?[csv([L.headers,...L.samples.bank]),csv([L.headers,...L.samples.invoices])]:await Promise.all(periodIds.map(id=>csvContents(files[id])));
-  if(token!==rev)return;result=L.reconcile(L.parse(data[0],SkillEngine.csv,'Sao kê'), L.parse(data[1],SkillEngine.csv,'Hóa đơn'));draw(result);
+  if(token!==rev)return;result=L.reconcile(L.parse(data[0],SkillEngine.csv,'Sao kê','bank'), L.parse(data[1],SkillEngine.csv,'Hóa đơn','invoice'));draw(result);
  }catch(e){if(token===rev)$('bank-status').textContent=e.message;}
 };
 function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}

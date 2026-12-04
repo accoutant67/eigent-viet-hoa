@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu bảng lương · Skill Kế Toán</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css">
+<script defer src="/engine.js"></script><script defer src="/payroll-reconcile.js"></script><script defer src="/payroll-ui.js"></script>
+</head>
+<body>
+<header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">TIỀN LƯƠNG</p><h1>Đối chiếu bảng lương</h1><p>Kiểm tra số thực nhận từ các khoản đã xác nhận. Công cụ không xác định mức đóng, thuế phải nộp hay quyền hưởng phụ cấp.</p></div></section>
+<div class="htkk-layout">
+<section class="workspace htkk-card">
+<h2>Bảng lương cùng kỳ</h2>
+<p><label>Kỳ lương <input id="payroll-period" type="month" required></label></p>
+<label id="payroll-drop" class="drop"><strong>Chọn hoặc thả một CSV UTF-8</strong><input id="payroll-file" type="file" accept=".csv,text/csv"></label>
+<p id="payroll-file-status" aria-live="polite">Chưa chọn tệp.</p>
+<details><summary>Cột dữ liệu và cách ghi</summary>
+<p><code>ma_nv,ky_luong,luong_co_ban,phu_cap,bao_hiem,thue_khau_tru,khau_tru_khac,thuc_nhan_khai_bao</code></p>
+<p>Mỗi mã nội bộ có một dòng tổng hợp trong kỳ. Không thêm họ tên, CCCD, tài khoản ngân hàng hoặc cột khác. Kỳ trong CSV phải là YYYY-MM. Số tiền là nguyên đồng, không dấu phân cách nghìn, ghi 0 nếu đã xác nhận không phát sinh. Không tự điền số còn thiếu.</p>
+</details>
+<p><label><input id="payroll-confirm" type="checkbox"> Tôi xác nhận kỳ và các khoản thu nhập, khấu trừ đã chốt để đối chiếu.</label></p>
+<div class="row"><button class="action" id="payroll-run" type="button">Đối chiếu lương</button><button class="action alt" id="payroll-demo" type="button">Thử dữ liệu giả</button></div>
+<div class="row"><button class="action alt" id="payroll-sample" type="button">Tải CSV mẫu</button></div>
+</section>
+<section class="workspace htkk-card"><h2>Kết quả đối chiếu</h2><p id="payroll-status" role="status">Chưa đối chiếu.</p><div id="payroll-result"></div>
+<div class="row"><button class="action" id="payroll-save" type="button" disabled>Tải báo cáo CSV</button></div>
+<p>Không gửi hoặc lưu tệp trên web. Tải báo cáo nếu cần giữ kết quả; không dùng để chốt lương khi còn ngoại lệ.</p>
+</section>
+</div>
+<footer><a href="/">Về Skill Kế Toán</a> · <a href="/shifts.html">Đối chiếu ca làm</a></footer>
+</main>
+</body>
+</html>

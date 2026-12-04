@@ -5,14 +5,44 @@ const statuses={exact:'Khớp 1–1',ambiguous:'Trùng hoặc nhiều dòng',par
 const validId=s=>/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(s);
 const validRef=s=>/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/.test(s);
 const normalize=s=>s.trim().replace(/ +/g,' ').toUpperCase();
-function parse(text,csv,source){
- const rows=csv(text);
+const headerKey=v=>String(v??'').trim().toLowerCase().normalize('NFD')
+ .replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[ _]+/g,' ');
+const aliases={
+ id:['id','ma dong','id dong'],
+ tham_chieu:['tham chieu','ma tham chieu','so tham chieu'],
+ so_tien:['so tien','so tien vnd']
+};
+const localAliases={
+ bank:{id:['ma giao dich','id giao dich','so giao dich','ma gd'],so_tien:['tien vao','so tien ghi co','ghi co','so tien vao']},
+ invoice:{id:['ma dong hoa don','id dong hoa don','ma cong no'],so_tien:['so tien phai thu','so con phai thu','con phai thu']}
+};
+function parse(text,csv,source,side){
+ const choices=Object.fromEntries(Object.entries(aliases).map(([k,n])=>[k,[...n,...(localAliases[side]?.[k]??[])]]));
+ const raw=text.replace(/^\ufeff/,''), lines=raw.split(/\r\n|[\r\n]/);
+ let header=-1,names;
+ // A localized header is still an explicit 3-column schema, never a guess from values.
+ for(let i=0;i<Math.min(lines.length,15);i++){
+  let cells;
+  try{cells=csv(lines[i])[0]??[];}catch{continue;}
+  const got=cells.map(v=>headers.find(k=>choices[k].includes(headerKey(v))));
+  if(got.length!==3||headers.some(k=>got.filter(n=>n===k).length!==1))continue;
+  header=i;names=got;break;
+ }
+ if(header<0)throw Error(source+': cần đúng 3 cột định danh dòng, tham chiếu và số tiền; xem CSV mẫu.');
+ for(const line of lines.slice(0,header)){
+  if(!line.trim())continue;
+  const prefix=csv(line)[0]??[];
+  const title=headerKey(prefix[0]);
+  if(prefix.length!==1||!/^(sao ke|bang sao ke|bang cong no|bang doi soat|bao cao cong no|ky|tu ngay|den ngay)(?: |:|$)/.test(title))
+   throw Error(source+': có dòng không nhận diện trước hàng tiêu đề. Không bỏ qua giao dịch.');
+ }
+ const delimiter=lines[header].match(/[,;\t]/)?.[0]??',';
+ for(let i=header;i<lines.length;i++)assertCsvQuotes(lines[i],delimiter,source+' · dòng '+(i+1));
+ const rows=csv(lines.slice(header).join('\n'));
  if(!rows.length||rows.length>10001)throw Error(source+': tối đa 10.000 bản ghi.');
- const names=rows[0].map(v=>String(v).trim().toLowerCase());
- if(names.length!==3||headers.some(k=>names.filter(n=>n===k).length!==1))throw Error(source+': cần đúng 3 cột '+headers.join(', ')+'.');
  const result=[],ids=new Set(),errors=[];
  for(let i=1;i<rows.length;i++){
-  const r=rows[i],at=k=>String(r[names.indexOf(k)]??'').trim(), line=i+1;
+  const r=rows[i],at=k=>String(r[names.indexOf(k)]??'').trim(), line=header+i+1;
   if(r.every(v=>!String(v).trim()))continue;
   if(r.length!==3){errors.push({source,line,reason:'Sai số cột.'});continue;}
   const id=at('id'),rawRef=at('tham_chieu'),ref=normalize(rawRef),amt=at('so_tien');
@@ -67,16 +97,9 @@ const samples={
 };
 const balanceHeaders=['id','loai','so_tien'];
 const balanceSample=[['GD01','VAO','700000'],['GD02','RA','192000'],['GD03','PHI','8000']];
-function checkBalance(text,csv,opening,closing){
- const balance=v=>{
-  const s=String(v??'').trim();
-  if(!/^-?\d{1,15}$/.test(s))throw Error('Điền cả hai số dư VND nguyên theo sao kê, không thêm dấu phân cách.');
-  return BigInt(s);
- };
- const start=balance(opening),end=balance(closing);
+function assertCsvQuotes(raw,delimiter,source){
  // Reject malformed quoted fields before the shared tolerant CSV decoder can concatenate them
  // (for example `"10"0` must not become 100).
- const raw=text.replace(/^\ufeff/,''),delimiter=raw.split(/[\r\n]/,1)[0].match(/[,;\t]/)?.[0]??',';
  let state='start';
  for(let i=0;i<raw.length;i++){
   const ch=raw[i];
@@ -85,10 +108,20 @@ function checkBalance(text,csv,opening,closing){
     if(raw[i+1]==='"')i++;else state='closed';
    }
   }else if(ch===delimiter||ch==='\r'||ch==='\n')state='start';
-  else if(state==='closed'||ch==='"'&&state!=='start')throw Error('Sao kê: dấu ngoặc kép sai vị trí trong CSV.');
+  else if(state==='closed'||ch==='"'&&state!=='start')throw Error(source+': dấu ngoặc kép sai vị trí trong CSV.');
   else state=ch==='"'?'quoted':'plain';
  }
- if(state==='quoted')throw Error('Sao kê: dấu ngoặc kép chưa đóng trong CSV.');
+ if(state==='quoted')throw Error(source+': dấu ngoặc kép chưa đóng trong CSV.');
+}
+function checkBalance(text,csv,opening,closing){
+ const balance=v=>{
+  const s=String(v??'').trim();
+  if(!/^-?\d{1,15}$/.test(s))throw Error('Điền cả hai số dư VND nguyên theo sao kê, không thêm dấu phân cách.');
+  return BigInt(s);
+ };
+ const start=balance(opening),end=balance(closing);
+ const raw=text.replace(/^\ufeff/,''),delimiter=raw.split(/[\r\n]/,1)[0].match(/[,;\t]/)?.[0]??',';
+ assertCsvQuotes(raw,delimiter,'Sao kê');
  const rows=csv(raw);
  if(!rows.length||rows.length>10001)throw Error('Sao kê: tối đa 10.000 bản ghi.');
  const names=rows[0].map(v=>String(v).trim().toLowerCase());
