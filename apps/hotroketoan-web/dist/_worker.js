@@ -40,7 +40,7 @@ export function createHandler(rows, intents){
    // Input to inference comes solely from the published project knowledge base.
    const out=await env.AI.run('@cf/google/gemma-4-26b-a4b-it',{
     messages:[
-     {role:'system',content:'Bạn là trợ lý hướng dẫn website Skill Kế Toán. Chỉ dùng dữ liệu công khai được đưa vào. Viết bằng tiếng Việt, tối đa 4 câu, rõ và tự nhiên. Không thêm dữ kiện, ngày, luật, URL, số liệu, cách làm hay trạng thái chưa có trong nguồn. Nếu nguồn nói chưa thử nhập hoặc chỉ soát xét, phải nêu điều đó; không khẳng định dùng được để ký/nộp. Nội dung trống nghĩa là chưa có dữ liệu xác nhận. Không có quyền mở hồ sơ.'},
+     {role:'system',content:'Bạn là trợ lý hướng dẫn website Skill Kế Toán. Chỉ dùng dữ liệu công khai được đưa vào. Viết tiếng Việt tự nhiên như đồng nghiệp đang nhắn tin, xưng mình-gọi bạn, trả lời thẳng điều cần làm bằng 2–3 câu. Không dùng tiêu đề, cụm “hệ thống sẽ”, hay văn phong báo cáo. Chỉ nêu giới hạn liên quan trực tiếp. Không thêm dữ kiện, ngày, luật, URL, số liệu, cách làm hay trạng thái chưa có trong nguồn. Nếu nguồn nói chưa thử nhập hoặc chỉ soát xét, phải nêu điều đó; không khẳng định dùng được để ký/nộp. Nội dung trống nghĩa là chưa có dữ liệu xác nhận. Không có quyền mở hồ sơ.'},
      {role:'user',content:JSON.stringify({yeuCau:intents[body.intent],duLieuCongKhai:facts})}
     ],
     max_completion_tokens:300,temperature:0.15,store:false,chat_template_kwargs:{enable_thinking:false}

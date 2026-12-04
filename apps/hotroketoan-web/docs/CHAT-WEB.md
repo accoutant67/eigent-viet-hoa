@@ -9,3 +9,7 @@ Cloudflare Pages giữ trên Workers Free, dùng binding AI và cấu hình SKIL
 ## Hỏi cả cách làm và căn cứ
 
 Câu hỏi có yếu tố căn cứ/hiệu lực gợi ý đường dẫn tra luật dựa trên mã chủ đề công khai được cho sẵn, không chép câu hỏi vào URL. Người dùng tự bấm tìm ở trang tra luật; bot không tự gọi Cổng Luật Việt và không cho rằng đã xác minh luật. Cổng Luật Việt mở ở tab ngoài, nguồn cơ quan nhà nước để kiểm bản gốc. Giữ giới hạn khi chạm hạn mức AI; phần tra cục bộ vẫn trả lời.
+
+## Giọng trò chuyện
+
+Các câu chào, cảm ơn, hỏi lại và xin giải thích thêm được xử lý trên thiết bị, kể cả “lô”, “hello” và câu không dấu. Chat giữ mã chủ đề gần nhất trong tab để hiểu câu như “thế cái đó nhập được chưa?”. Không dùng chat để kết luận điều kiện pháp lý hoặc tình trạng nộp; vẫn nêu rõ những phần chưa nghiệm thu. Câu ngoài phạm vi được hỏi lại thay vì bịa. Nút AI vẫn chỉ nhận mã chủ đề và kiểu trợ giúp có sẵn.
