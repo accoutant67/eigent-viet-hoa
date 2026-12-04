@@ -23,7 +23,10 @@ t('Data-handling pages deny network requests, forms and external scripts',()=>{
  for(const n of fs.readdirSync(d).filter(x=>x.endsWith('.html'))){
   const s=read(n);a.ok(s.includes(n==='document.html'?"connect-src 'self' https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf":"connect-src 'none'"),n);a.ok(s.includes("form-action 'none'"),n);a.doesNotMatch(s,/<script[^>]*src=["']https?:/);
  }
- a.deepEqual(fs.readdirSync(d).filter(n=>n!=='template-reading-vendor'&&!/[.](html|js|css)$/.test(n)),[]);
+ a.deepEqual(fs.readdirSync(d).filter(n=>!['template-reading-vendor','mst-vendor'].includes(n)&&!/[.](html|js|css)$/.test(n)),[]);
+ const m=path.join(d,'mst-vendor');a.deepEqual(fs.readdirSync(m).sort(),['LICENSE','xlsx.full.min.js']);
+ const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(m,'xlsx.full.min.js'))).digest('hex');
+ a.equal(hash,'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41');
  const v=path.join(d,'template-reading-vendor');if(fs.existsSync(v))for(const entry of fs.readdirSync(v,{recursive:true,withFileTypes:true})){
   if(entry.isDirectory())continue;
   a.match(entry.name,/^(?:[A-Z][A-Z_.-]*|[a-z0-9_.-]+\.(?:js|mjs|wasm|gz|md|bcmap|pfb|ttf|otf|LICENSE|txt))$/i);
