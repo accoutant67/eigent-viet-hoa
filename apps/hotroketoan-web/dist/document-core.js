@@ -200,6 +200,63 @@ const DocumentDraft=(()=>{
    pages.map((p,i)=>(i===0?'':'<w:p><w:r><w:br w:type="page"/></w:r></w:p>')+p.split(/\r?\n/).map(s=>line(s||' ',{after:40})).join('')).join('');
   return packageWord(content,zip);
  }
- return {routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
+ const invoice04Url=invoiceEvidence.url+'#page=50';
+ function prepareInvoice04(x){
+  const v=x.invoice??{};
+  const stop=message=>{throw Error(message);};
+  if(!v.flow)stop('Chọn tình trạng hóa đơn ở mục “Thông tin để xuất mẫu hóa đơn”, rồi bấm Tạo văn bản.');
+  if(v.flow!=='notice')stop('Chưa tạo tệp: hóa đơn đã thay thế/điều chỉnh hoặc cần khai bổ sung không thuộc luồng 04/SS-HĐĐT này.');
+  const form=fold(x.notice).replace(/\s/g,'');
+  if(form&&form!=='04/ss-hddt')stop('Mã bạn nhập không phải mẫu 04/SS-HĐĐT. Web không tự đổi mã.');
+  const description=fold([x.dossier,x.body].join(' '));
+  if(/\b(?:thay the|dieu chinh|khai bo sung|to khai|huy hoa don|giai trinh|may tinh tien|sai (?:mst|ma so thue|thue suat|tien thue|so tien bang so|hang hoa))\b/.test(description))
+   stop('Nội dung có dấu hiệu thuộc thủ tục khác. Web chưa tạo 04/SS-HĐĐT để tránh dùng sai mẫu.');
+  if(x.format!=='docx')stop('Mẫu này xuất bản Word để rà trước khi nộp điện tử. Chọn Word (.docx).');
+  if(!Object.hasOwn({coded:1,uncoded:1},v.kind))stop('Chọn loại hóa đơn điện tử thông thường.');
+  const taxId=short(x.taxId,'mã số thuế',14);
+  if(!/^\d{10}(?:-\d{3})?$/.test(taxId))stop('Kiểm tra định dạng mã số thuế.');
+  const signed=short(x.date,'ngày lập văn bản',10), issued=short(v.date,'ngày lập hóa đơn',10);
+  date(signed);date(issued);
+  if(issued<'2026-07-01'||signed<issued)stop('Chưa hỗ trợ hóa đơn trước 01/07/2026. Ngày lập văn bản không được trước ngày hóa đơn.');
+  const model=short(v.model,'ký hiệu mẫu hóa đơn',1), series=short(v.series,'ký hiệu hóa đơn',6).toUpperCase(),
+   number=short(v.number,'số hóa đơn',8), code=clean(v.code);
+  const special=/^[CK]\d{2}[DT][A-Z]{2}$/;
+  if(!/^[1-8]$/.test(model)||!special.test(series)||series.slice(1,3)!==issued.slice(2,4))
+   stop('Kiểm tra ký hiệu mẫu và ký hiệu hóa đơn. Phiên bản này chỉ nhận ký hiệu thông thường loại T hoặc D.');
+  if(series[0]!== (v.kind==='coded'?'C':'K'))stop('Ký hiệu C/K không khớp loại hóa đơn đã chọn.');
+  if(!/^\d{1,8}$/.test(number)||!/[1-9]/.test(number))stop('Số hóa đơn phải có từ 1 đến 8 chữ số và khác 0.');
+  if(v.kind==='coded'&&!/^[A-Z\d]{34}$/i.test(code))stop('Nhập đúng mã 34 ký tự của cơ quan thuế trên hóa đơn có mã.');
+  if(v.kind==='uncoded'&&code)stop('Hóa đơn không mã thì để trống mã cơ quan thuế.');
+  const mistakes={name:'Tên người mua',address:'Địa chỉ người mua',letters:'Số tiền bằng chữ'};
+  if(!Object.hasOwn(mistakes,v.mistake))stop('Chọn nội dung sai.');
+  const wrong=short(v.wrong,'thông tin ghi sai',180), right=short(v.right,'thông tin đúng',180);
+  if(wrong===right)stop('Thông tin đúng phải khác thông tin ghi sai.');
+  if(v.confirmed!==true)stop('Xác nhận các nội dung còn lại đã được đối chiếu trước khi tạo.');
+  return {kind:'invoice04-word',company:short(x.company,'tên người nộp thuế',180),taxId,to:short(x.recipient,'cơ quan thuế nhận hồ sơ',250),
+   place:short(x.place,'địa danh',80),signed:date(signed),representative:short(x.representative,'người đại diện',180),
+   code,model,series,number,issued:issued.slice(8)+'/'+issued.slice(5,7)+'/'+issued.slice(0,4),
+   type:v.kind==='coded'?'Có mã của CQT':'Không có mã của CQT',
+   reason:mistakes[v.mistake]+' ghi trên hóa đơn: “'+wrong+'”; thông tin đúng: “'+right+'”.',source:invoice04Url};
+ }
+ function invoice04Word(x,zip){
+  if(x?.kind!=='invoice04-word')throw Error('Chưa có dữ liệu thông báo đã kiểm tra.');
+  const widths=[445,1330,780,890,760,950,870,980,2350], heads=['STT','Mã CQT cấp','Ký hiệu mẫu hóa đơn','Ký hiệu hóa đơn','Số hóa đơn điện tử','Ngày lập hóa đơn','Loại hóa đơn điện tử','Thông báo/ Giải trình','Lý do/Thông báo của CQT'];
+  const middle={align:'center',after:80}, meta={size:21,after:75};
+  const row=(cells,header=false)=>'<w:tr>'+(header?'<w:trPr><w:tblHeader/></w:trPr>':'')+cells.map((s,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+widths[i]+'" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'+line(s,{...meta,align:i===8&&!header?'left':'center',bold:header})+'</w:tc>').join('')+'</w:tr>';
+  const table='<w:tbl><w:tblPr><w:tblW w:w="9355" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="5"/>').join('')+'</w:tblBorders></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+row(heads,true)+row(heads.map((_,i)=>'('+(i+1)+')'))+row(['1',x.code,x.model,x.series,x.number,x.issued,x.type,'Thông báo',x.reason])+'</w:tbl>';
+  return packageWord(
+   line('Mẫu số: 04/SS-HĐĐT',{align:'right',bold:true,...meta})+
+   line('Phụ lục III kèm theo Thông tư 91/2026/TT-BTC',{align:'right',italic:true,...meta})+
+   line('BẢN WORD ĐỂ RÀ · CHƯA KÝ · KHÔNG THAY TỆP NỘP ĐIỆN TỬ',{...middle,size:20,bold:true})+
+   line('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',{...middle,bold:true})+
+   line('Độc lập - Tự do - Hạnh phúc',{...middle,bold:true})+
+   line('THÔNG BÁO HÓA ĐƠN ĐIỆN TỬ ĐÃ LẬP SAI',{...middle,bold:true,before:180})+
+   line('Kính gửi: '+x.to,middle)+line('Tên người nộp thuế: '+x.company)+line('Mã số thuế: '+x.taxId)+
+   line('Người nộp thuế thông báo về việc hóa đơn điện tử đã lập sai như sau:')+table+
+   line('Ghi chú: (2) Để trống nếu hóa đơn không có mã. (8) Ghi “Thông báo” khi người bán chủ động thông báo.',{...meta,before:100})+
+   block(line('NGƯỜI MUA',{...middle,bold:true,size:22})+line('(Chữ ký số của người mua nếu có)',{...middle,italic:true,size:20}),
+    line(x.place+', '+x.signed,{...middle,size:22})+line('NGƯỜI NỘP THUẾ hoặc ĐẠI DIỆN HỢP PHÁP',{...middle,bold:true,size:23})+line('(Chữ ký số, chữ ký điện tử)',{...middle,italic:true,size:20})+line(x.representative,{...middle,bold:true,before:250}),3600,5750),zip);
+ }
+ return {prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

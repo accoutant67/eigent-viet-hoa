@@ -3,16 +3,20 @@
 const f=x=>document.getElementById('dc-'+x),e=(tag,t)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;return el;};
 const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','notice','enclosures','signRole'];
 const hrIds={employee:'hrEmployee',position:'hrPosition',effective:'hrEffective',number:'hrNumber',oldSalary:'hrOldSalary',newSalary:'hrNewSalary',payBasis:'hrPayBasis',newPosition:'hrNewPosition',term:'hrTerm',termEnd:'hrTermEnd',basis:'hrBasis'};
-const values=()=>({...Object.fromEntries(ids.map(k=>[k,f(k).value])),hr:{...Object.fromEntries(Object.entries(hrIds).map(([k,id])=>[k,f(id).value])),authorityConfirmed:f('hrAuthority').checked,reason:f('body').value}});
-let latest=null, latestPlan=null, latestHR=null, latestTemplate=null, gen=0;
-const clear=()=>{latest=null;latestPlan=null;latestHR=null;latestTemplate=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
+const invIds={flow:'invFlow',kind:'invKind',code:'invCode',model:'invModel',series:'invSeries',number:'invNumber',date:'invDate',mistake:'invMistake',wrong:'invWrong',right:'invRight'};
+const invoiceValues=()=>({...Object.fromEntries(Object.entries(invIds).map(([k,id])=>[k,f(id).value])),confirmed:f('invConfirmed').checked});
+const values=()=>({invoice:invoiceValues(),...Object.fromEntries(ids.map(k=>[k,f(k).value])),hr:{...Object.fromEntries(Object.entries(hrIds).map(([k,id])=>[k,f(id).value])),authorityConfirmed:f('hrAuthority').checked,reason:f('body').value}});
+let latestInvoice=null,latest=null, latestPlan=null, latestHR=null, latestTemplate=null, gen=0;
+const clear=()=>{latestInvoice=null;latest=null;latestPlan=null;latestHR=null;latestTemplate=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
 const busy=on=>{f('spinner').hidden=!on;f('run').disabled=on;f('run-label').textContent=on?'Đang kiểm tra nguồn và tạo…':'Tạo văn bản';f('result').setAttribute('aria-busy',String(on));};
 function fields(){
  const kind=HrDecisions.identify(f('dossier').value), open=!!kind;
+ f('invoice-box').hidden=DocumentDraft.routing(values())!=='invoice';
+ f('inv-details').hidden=f('invFlow').value!=='notice';
  f('hr-box').hidden=!open;f('hr-box').open=open;
  f('hrSalary').hidden=kind!=='salary-decision';f('hrAppointment').hidden=kind!=='appointment-decision';
 }
-for(const id of [...ids,...Object.values(hrIds),'hrAuthority','template']) f(id).addEventListener(id==='template'||id==='hrAuthority'?'change':'input',()=>{gen++;clear();busy(false);if(id==='dossier'||id==='template')fields();});
+for(const id of [...ids,...Object.values(hrIds),...Object.values(invIds),'hrAuthority','invConfirmed','template']) f(id).addEventListener(['template','hrAuthority','invConfirmed','invFlow','invKind','invMistake'].includes(id)?'change':'input',()=>{gen++;clear();busy(false);if(['dossier','notice','body','invFlow'].includes(id))fields();});
 fields();
 const dateVal=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'';
 function templateValues(x){return {
@@ -106,16 +110,19 @@ f('form').addEventListener('submit',async event=>{
   sourcesFor(data);f('export').textContent='Tải bảng rà soát Word';f('export').hidden=false;return;
  }
  if(assessment.kind==='invoice'){
-  busy(true);f('run-label').textContent='Đang đối chiếu mã mẫu…';
-  f('status').textContent='Đang kiểm tra nguồn chính thức về hóa đơn. Chưa tạo văn bản.';
+  fields();busy(true);
   try{
-   await DocumentDraft.verifySource({kind:'invoice'});if(my!==gen)return;
-   const found=DocumentDraft.invoiceResult(data);
-   f('status').textContent=found.issue;
-   if(found.filing)f('result').append(e('p','Xử lý hóa đơn và khai bổ sung tờ khai là hai việc khác nhau. Cần xác định kỳ khai và năm/ngày lập hóa đơn thay thế trước khi chọn hồ sơ.'));
-   addLink('Đối chiếu Thông tư 91/2026/TT-BTC trên Cổng Chính phủ',found.source);
-  }catch(err){if(my===gen){f('status').textContent='Chưa kết nối hoặc chưa xác nhận được bản nguồn về hóa đơn. Chưa xuất văn bản; bạn có thể thử lại.';addLink('Mở nguồn chính thức',DocumentDraft.invoiceRules);}}
-  finally{if(my===gen){busy(false);sourcesFor(data);}}
+   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));if(my!==gen)return;
+   const draft=DocumentDraft.prepareInvoice04(data);
+   latestInvoice=DocumentDraft.invoice04Word(draft,VatDraft.zip);
+   f('status').textContent='Đã điền mẫu 04/SS-HĐĐT. Đây là bản Word chưa ký, không thay tệp nộp điện tử.';
+   f('result').append(e('h2','Thông báo hóa đơn điện tử đã lập sai'),e('p',draft.company+' · Hóa đơn số '+draft.number+' ngày '+draft.issued),e('p',draft.reason));
+   f('export').textContent='Tải Word 04/SS-HĐĐT đã điền';f('export').hidden=false;
+   const info=e('details'),anchor=e('a','Thông tư 91/2026/TT-BTC · Phụ lục III');anchor.href=draft.source;anchor.target='_blank';anchor.rel='noopener noreferrer';info.append(e('summary','Nguồn biểu mẫu'),anchor);f('result').append(info);
+  }catch(err){if(my===gen){
+   f('status').textContent=err.message;
+   if(data.invoice.flow==='other'&&DocumentDraft.invoiceResult(data).filing)f('result').append(e('p','Khai bổ sung là hồ sơ riêng. Cần loại tờ khai, kỳ kê khai và dữ liệu trước/sau điều chỉnh; Word 04/SS-HĐĐT không thay được hồ sơ này.'));
+  }}finally{if(my===gen)busy(false);}
   return;
  }
  if(assessment.kind==='blocked'){f('status').textContent=assessment.issue;sourcesFor(data);return;}
@@ -134,6 +141,7 @@ function downloadWord(bytes,name){
  a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 f('export').onclick=()=>{
+ if(latestInvoice){downloadWord(latestInvoice,'04-SS-HDDT-BAN-RA.docx');return;}
  if(latestTemplate){
   try{
    if(latestTemplate.bytes)downloadWord(latestTemplate.bytes,'MAU_WORD_DA_DIEN.docx');

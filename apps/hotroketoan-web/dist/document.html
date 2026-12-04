@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/91-btc.signed.pdf; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Soạn văn bản · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><link rel="stylesheet" href="/document-print.css"><script src="/vat-engine.js" defer></script><script src="/document-core.js" defer></script><script src="/dossier-plan.js" defer></script><script src="/hr-decisions.js" defer></script><script src="/document-source-index.js" defer></script><script src="/template-docx.js" defer></script><script src="/template-reading.js" defer></script><script src="/document-ui.js" defer></script></head>
 <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>HỒ SƠ &amp; VĂN BẢN</small></div></a><span class="private">Chạy trên thiết bị</span></header><main>
-<section class="hero htkk-hero"><div><p class="eyebrow">SOẠN VĂN BẢN</p><h1>Tạo văn bản</h1><p>Soạn công văn hoặc rà thành phần hồ sơ chuyên ngành. Hồ sơ mới chưa có mã số thuế thì để trống.</p></div></section>
+<section class="hero htkk-hero"><div><p class="eyebrow">SOẠN VĂN BẢN</p><h1>Tạo văn bản</h1><p>Nhập yêu cầu và thông tin, rồi bấm Tạo văn bản để tải kết quả. Nếu còn thiếu dữ liệu để điền đúng mẫu, web sẽ chỉ rõ.</p></div></section>
 <section class="workspace vat-panel doc-single" id="dc-panel">
 <form id="dc-form">
 <div class="vat-fields">
@@ -14,6 +14,22 @@
 <label>Ngày lập văn bản<input id="dc-date" type="date" min="1900-01-01" max="2099-12-31"></label>
 <label class="doc-wide">Lý do hoặc nội dung bạn muốn trình bày<textarea id="dc-body" maxlength="8000" rows="5" placeholder="Bạn có thể viết bằng lời bình thường. Nêu sự việc, lý do và đề nghị cụ thể."></textarea></label>
 <label class="doc-wide">Mã mẫu hoặc số thông báo của cơ quan nhận <small>(nếu có)</small><input id="dc-notice" maxlength="160" placeholder="Ví dụ: 04/SS-HĐĐT"></label>
+<fieldset class="doc-wide" id="dc-invoice-box" hidden><legend>Thông tin để xuất mẫu hóa đơn</legend>
+<p class="hint">Mẫu 04/SS-HĐĐT chỉ tự xuất cho trường hợp hóa đơn điện tử thông thường sai tên, địa chỉ hoặc số tiền bằng chữ, còn mã số thuế, số tiền, thuế suất, tiền thuế và hàng hóa đều đúng. Không dùng lựa chọn này nếu hóa đơn đã được thay thế hoặc điều chỉnh.</p>
+<div class="vat-fields">
+<label class="doc-wide">Tình trạng hóa đơn<select id="dc-invFlow"><option value="">Chọn tình trạng</option><option value="notice">Chỉ sai tên, địa chỉ hoặc số tiền bằng chữ; chưa điều chỉnh/thay thế</option><option value="other">Đã thay thế/điều chỉnh, cần khai bổ sung hoặc trường hợp khác</option></select></label>
+<div id="dc-inv-details" class="doc-wide vat-fields" hidden>
+<label>Loại hóa đơn<select id="dc-invKind"><option value="">Chọn loại</option><option value="coded">Hóa đơn điện tử thông thường có mã</option><option value="uncoded">Hóa đơn điện tử thông thường không mã</option></select></label>
+<label>Mã cơ quan thuế cấp (nếu có)<input id="dc-invCode" maxlength="80"></label>
+<label>Ký hiệu mẫu hóa đơn<input id="dc-invModel" maxlength="1" inputmode="numeric" placeholder="VD: 1"></label>
+<label>Ký hiệu hóa đơn<input id="dc-invSeries" maxlength="6" placeholder="VD: C26TAA"></label>
+<label>Số hóa đơn<input id="dc-invNumber" maxlength="8" inputmode="numeric"></label>
+<label>Ngày lập hóa đơn gốc<input id="dc-invDate" type="date"></label>
+<label>Nội dung sai<select id="dc-invMistake"><option value="">Chọn nội dung sai</option><option value="name">Tên người mua</option><option value="address">Địa chỉ người mua</option><option value="letters">Số tiền bằng chữ</option></select></label>
+<label>Thông tin ghi sai<input id="dc-invWrong" maxlength="180"></label>
+<label>Thông tin đúng<input id="dc-invRight" maxlength="180"></label>
+<label class="doc-wide doc-check"><input type="checkbox" id="dc-invConfirmed"> Tôi là bên bán và đã đối chiếu: mã số thuế, số tiền, thuế suất, tiền thuế, hàng hóa và các nội dung khác đều đúng. Không phải hóa đơn máy tính tiền, tài sản phải đăng ký hoặc giải trình theo thông báo của cơ quan thuế.</label>
+</div></div></fieldset>
 <details class="doc-wide"><summary>Thông tin bổ sung (nếu có)</summary><div class="vat-fields"><label>Hồ sơ đính kèm<textarea id="dc-enclosures" maxlength="700" rows="3" placeholder="Mỗi tài liệu một dòng"></textarea></label><label>Chức danh người ký<input id="dc-signRole" maxlength="120"></label></div></details>
 <details class="doc-wide" id="dc-template-box"><summary>Dùng tệp mẫu có sẵn (không bắt buộc)</summary>
 <p class="hint">Word (.docx), PDF hoặc ảnh rõ chữ (PNG, JPG). Tệp chỉ đọc trên thiết bị, không gửi đi.</p>
