@@ -12,8 +12,8 @@ for(const id of periodIds){
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');$(id).value='';const a=e.dataTransfer?.files;if(a?.length===1)choose(id,a[0]);else{choose(id,null);$('bank-status').textContent='Mỗi ô nhận một tệp CSV.';}};
 }
 confirm.onchange=reset;
-async function contents(id){
- const f=files[id];if(!f)throw Error('Cần hai tệp CSV trước khi chạy.');
+async function csvContents(f){
+ if(!f)throw Error('Chưa chọn tệp CSV.');
  if(!/\.csv$/i.test(f.name)||f.size>5*1024*1024)throw Error('Chỉ nhận CSV UTF-8, tối đa 5 MB mỗi tệp.');
  const text=await f.text();if(text.includes('\uFFFD'))throw Error('Không đọc được mã hóa. Hãy xuất CSV UTF-8.');return text;
 }
@@ -37,7 +37,7 @@ $('bank-run').onclick=async()=>{
  reset();const token=rev;
  if(!confirm.checked){$('bank-status').textContent='Xác nhận cùng kỳ và phạm vi nguồn trước khi đối soát.';return;}
  try{
-  const data=sample?[csv([L.headers,...L.samples.bank]),csv([L.headers,...L.samples.invoices])]:await Promise.all(periodIds.map(contents));
+  const data=sample?[csv([L.headers,...L.samples.bank]),csv([L.headers,...L.samples.invoices])]:await Promise.all(periodIds.map(id=>csvContents(files[id])));
   if(token!==rev)return;result=L.reconcile(L.parse(data[0],SkillEngine.csv,'Sao kê'), L.parse(data[1],SkillEngine.csv,'Hóa đơn'));draw(result);
  }catch(e){if(token===rev)$('bank-status').textContent=e.message;}
 };
@@ -46,4 +46,46 @@ $('bank-example').onclick=()=>{sample=true;files={};confirm.checked=true;for(con
 $('bank-csv-source').onclick=()=>download('sao_ke_gia_lap.csv',csv([L.headers,...L.samples.bank]));
 $('bank-csv-invoices').onclick=()=>download('hoa_don_cong_no_gia_lap.csv',csv([L.headers,...L.samples.invoices]));
 out.onclick=()=>{if(result?.ok&&confirm.checked)download('doi_soat_thu_tien_soat_xet.csv',L.report(result,csv));};
+// Independent balance control: no reuse of the filtered collections-only feed.
+let balanceRevision=0, balanceDemo=false;
+const balanceFields=['bank-balance-start','bank-balance-end','bank-balance-file','bank-balance-confirm'];
+const balanceStatus=$('bank-balance-status'),balanceTarget=$('bank-balance-result');
+function resetBalance(){balanceRevision++;balanceTarget.replaceChildren();balanceStatus.textContent='Chưa kiểm.';}
+for(const key of balanceFields)$(key).addEventListener('input',()=>{balanceDemo=false;resetBalance();});
+$('bank-balance-file').addEventListener('change',()=>{balanceDemo=false;resetBalance();});
+$('bank-balance-run').onclick=async()=>{
+ resetBalance();
+ const token=balanceRevision;
+ if(!$('bank-balance-confirm').checked){balanceStatus.textContent='Xác nhận đúng phạm vi sao kê trước khi kiểm.';return;}
+ try{
+  const data=balanceDemo?csv([L.balanceHeaders,...L.balanceSample]):await csvContents($('bank-balance-file').files?.[0]);
+  if(token!==balanceRevision)return;
+  const r=L.checkBalance(data,SkillEngine.csv,$('bank-balance-start').value,$('bank-balance-end').value);
+  if(r.errors.length){
+   const ul=node('ul',null);
+   for(const e of r.errors.slice(0,50))ul.append(node('li',(e.line?'Dòng '+e.line+': ':'')+e.reason));
+   if(r.errors.length>50)ul.append(node('li','Chỉ hiện 50 lỗi đầu.'));
+   balanceTarget.append(ul);balanceStatus.textContent='Không tính số dư khi còn lỗi dòng nguồn.';return;
+  }
+  balanceStatus.textContent=(balanceDemo?'Giả lập: ':'')+(r.ok?'Khớp số học; không xác nhận tính đầy đủ của sao kê.':'Lệch số dư. Kiểm tra khoản thiếu, ghi trùng hoặc số dư đã nhập.');
+  const ul=node('ul',null);
+  for(const [label,value] of [['Đầu kỳ',r.start],['Tiền vào',r.totals.VAO],['Tiền ra chưa tính phí riêng',r.totals.RA],['Phí riêng',r.totals.PHI],['Cuối kỳ tính lại',r.calculated],['Cuối kỳ theo sao kê',r.end],['Chênh lệch (theo sao kê trừ tính lại)',r.difference]])ul.append(node('li',label+': '+format.format(value)+' VND'));
+  balanceTarget.append(node('p',r.count+' giao dịch'),ul);
+ }catch(e){if(token===balanceRevision)balanceStatus.textContent=e.message;}
+};
+$('bank-balance-demo').onclick=()=>{
+ balanceDemo=true;$('bank-balance-file').value='';globalThis.WorkDraftFiles?.note('bank-balance-file',[]);$('bank-balance-start').value='1000000';$('bank-balance-end').value='1500000';$('bank-balance-confirm').checked=true;$('bank-balance-run').click();
+};
+document.addEventListener('workbench:draft-export',event=>{
+ if(balanceDemo)return;
+ const opening=$('bank-balance-start').value,closing=$('bank-balance-end').value;
+ if(opening||closing)event.detail?.provide({bankBalanceV1:{opening,closing}});
+});
+document.addEventListener('workbench:draft-import',event=>{
+ const saved=event.detail?.extra?.bankBalanceV1;
+ const read=value=>typeof value==='string'?value.slice(0,16):'';
+ balanceDemo=false;$('bank-balance-start').value=read(saved?.opening);$('bank-balance-end').value=read(saved?.closing);
+ $('bank-balance-confirm').checked=false;resetBalance();
+});
+$('bank-balance-download').onclick=()=>download('sao_ke_kiem_so_du_gia_lap.csv',csv([L.balanceHeaders,...L.balanceSample]));
 })();
