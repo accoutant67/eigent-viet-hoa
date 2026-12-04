@@ -61,9 +61,8 @@ function render(){
   if(id==='mst'){
     function check(label){const item=mk('label',undefined,'drop'), input=mk('input');input.type='checkbox';input.style.width='auto';item.append(input,document.createTextNode(' '+label));work.append(item);input.onchange=()=>{run++;area.replaceChildren();status.textContent='';};return input;}
     const complete=check('NIBOT là danh sách đầy đủ các công nhân đã có MST trong đúng kỳ này.');
-    const vn=check('Nếu danh sách không có cột quốc tịch, tôi xác nhận người cần điền có quốc tịch Việt Nam.');
-    work.append(mk('p','Dùng địa chỉ mới có dạng: Số nhà/đường/ấp, Xã hoặc Phường, Tỉnh hoặc Thành phố. Web dò mã từ chính mẫu và điền giống nhau cho thường trú và hiện tại. Địa chỉ cũ hoặc không khớp để riêng, không đoán.','hint'));
-    work.append(action('Đối chiếu và điền bảng kê 05',async()=>{
+    work.append(mk('p','Dành cho người có CCCD Việt Nam. Web đối chiếu địa chỉ cũ khi xác định được chính xác xã/phường mới, rồi lấy mã từ bảng kê HTKK.','hint'));
+    work.append(action('Xuất Excel theo mẫu 05ĐK-TH',async()=>{
       const token=++run;
       area.replaceChildren();
       if(!files[0]?.[0]||!files[1]?.[0]||!files[2]?.[0]){status.textContent='Chọn đủ danh sách công nhân, kết quả NIBOT và bảng kê 05ĐK-TH .xls trống.';return;}
@@ -72,13 +71,26 @@ function render(){
       try{
        const [w,n,blank]=await Promise.all([getSheets(files[0][0]),getSheets(files[1][0]),files[2][0].arrayBuffer()]);
        if(token!==run)return;
-       const matched=SkillEngine.processMst(w,n,true), fill=MstHtkk.fill(XLSX,new Uint8Array(blank),matched.candidates,vn.checked), count=fill.values.length;
+       const matched=SkillEngine.processMst(w,n,true), fill=MstHtkk.fill(XLSX,new Uint8Array(blank),matched.candidates,true), count=fill.values.length;
        const review=[...matched.exceptions,...fill.held], bar=mk('div',undefined,'row');
        area.append(mk('h3','Kết quả bảng kê 05ĐK-TH'),mk('p','Có MST theo NIBOT: '+matched.counts.known+' · Đã điền: '+count+' · Cần kiểm tra: '+review.length));
-       if(fill.bytes)bar.append(action('Tải bảng kê 05ĐK-TH (.xls)',()=>download('Bang_Ke_05DK_TH_'+count+'_nguoi.xls',fill.bytes,'application/vnd.ms-excel')));
-       if(review.length)bar.append(action('Tải danh sách dòng cần kiểm tra (CSV)',()=>download('05DK_TH_can_kiem_tra.csv',SkillEngine.safeCsv([['Họ tên','Dòng nguồn','Lý do'],...review.map(r=>[r.name,r.source,r.why])]),'text/csv;charset=utf-8'),true));
-       area.append(bar,mk('p','Tệp .xls giữ sheet và danh mục của mẫu. Chưa xác nhận nhập trên HTKK. Không dùng CSV rà lỗi để nhập.','hint'));
-       status.textContent=count?'Đã ghi và mở lại bản sao mẫu. Tệp gốc không thay đổi.':'Không tạo bảng kê trống: chưa có người đủ điều kiện để điền.';
+       if(fill.bytes){
+        const name='Bang_Ke_05DK_TH_'+count+'_nguoi.xls', get=()=>download(name,fill.bytes,'application/vnd.ms-excel');
+        bar.append(action('Tải lại Excel (.xls)',get,true));area.append(bar);get();
+       }
+       if(review.length){
+        const why=mk('details'), totals=new Map();
+        for(const row of review)totals.set(row.why,(totals.get(row.why)||0)+1);
+        why.append(mk('summary','Xem lý do '+review.length+' dòng chưa được điền'));
+        const list=mk('ul');for(const [reason,n] of [...totals].sort((a,b)=>b[1]-a[1]))list.append(mk('li',n+' · '+reason));why.append(list);
+        const refs=mk('details');refs.append(mk('summary','Xem dòng cần sửa trong file nguồn'));
+        const rows=mk('ul');for(const row of review.slice(0,200))rows.append(mk('li',row.source+' · '+row.why));refs.append(rows);
+        if(review.length>200)refs.append(mk('p','Hiển thị 200 dòng đầu. Sửa dữ liệu nguồn và chạy lại để rà các dòng còn lại.'));
+        why.append(refs);area.append(why);
+       }
+       if(fill.bytes)area.append(mk('p','File .xls giữ đúng mẫu đã chọn. Chưa xác nhận nhập trên HTKK.','hint'));
+       status.textContent=count?'Đã tạo Excel theo mẫu. Nếu trình duyệt chưa tải, bấm Tải lại Excel.':'Chưa có dòng đủ dữ liệu để xuất Excel. Xem lý do ngay bên dưới.';
+
       }catch(e){if(token===run)status.textContent=e?.message||'Không xử lý được ba tệp.';}
     }));
     work.append(status,area);

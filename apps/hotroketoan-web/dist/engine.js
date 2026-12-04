@@ -1,7 +1,7 @@
 'use strict';
 const SkillEngine = (() => {
 const clean = v => String(v ?? '').trim();
-const norm = v => clean(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[\s_.-]+/g,' ');
+const norm = v => clean(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[\s_,.;-]+/g,' ');
 const cc = v => /^\d{12}$/.test(clean(v));
 const tax = v => /^(?:\d{10}|\d{12}|\d{10}-\d{3}|\d{13})$/.test(clean(v));
 function csv(text) {

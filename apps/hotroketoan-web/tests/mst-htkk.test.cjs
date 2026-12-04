@@ -39,3 +39,14 @@ test('full pipeline against blank HTKK-layout workbook; 54 eligible + one regist
  if(process.env.MST_TEST_OUT)fs.writeFileSync(process.env.MST_TEST_OUT,x.bytes);
  a.throws(()=>H.fill(X,x.bytes,c.candidates,false),/đang có dữ liệu/);
 });
+test('Real-world punctuation in date header and legacy ward lookup, never use a split successor',()=>{
+ const n=E.processMst(
+  [{name:'Giả lập',rows:[headers.map(x=>x==='Ngày sinh'?'Ngày, tháng, năm sinh':x),mk(ad,1),mk(ad,2)]}],
+  [{name:'NIBOT thử',rows:lookup([mk(ad,2)[2]])}],true);
+ a.equal(n.candidates[0].dob,'19/07/1991');
+ const fake=H.oldIndex([['Tỉnh Cũ','Huyện Cũ','Xã Cũ','Tỉnh Mới','Xã Mới','Xã Chia'],[[0,1,2,3,4],[0,1,5,-1,-1]]]);
+ const dir={old:fake,provinces:new Map([['moi',{name:'Tỉnh Mới',code:'001'}]]),wards:new Map([['moi|xa moi',{name:'Xã Mới',code:'00101'}]])};
+ a.equal(H.address('Ấp Mẫu, Cũ, Cũ, Cũ',dir).ward.code,'00101');
+ a.throws(()=>H.address('Ấp Mẫu, Xã Chia, Huyện Cũ, Tỉnh Cũ',dir),/bị chia/);
+ a.throws(()=>H.address('Ấp Mẫu, Xã Cũ, Huyện Khác, Tỉnh Cũ',dir),/Chưa xác minh/);
+});

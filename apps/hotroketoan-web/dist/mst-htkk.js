@@ -2,19 +2,39 @@
 const MstHtkk=(()=>{
  const tidy=x=>String(x??'').trim();
  const norm=x=>tidy(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[.\s]+/g,' ');
- const region=x=>norm(x).replace(/^(?:tinh|thanh pho|tp) /,'');
+ const region=x=>norm(x).replace(/^(?:tinh|thanh pho|tp) /,'').replace(/^hcm$|^tphcm$|^tp hcm$/,'ho chi minh');
+ const commune=x=>norm(x).replace(/^(?:xa|phuong|thi tran|dac khu|x|p|tt) /,'');
+ const district=x=>region(x).replace(/^(?:huyen|quan|thi xa|h|q|tx) /,'');
+ const oldKey=(p,d,w)=>[region(p),district(d),commune(w)].join('|');
+ function oldIndex(data){
+  const index=new Map();
+  if(!data?.[0]||!data?.[1])return index;
+  const [dict,rows]=data;
+  for(const [p,d,w,tp,tw] of rows){
+   const key=oldKey(dict[p],dict[d],dict[w]),v=tp>=0&&tw>=0?{province:dict[tp],ward:dict[tw]}:null;
+   if(index.has(key)){
+    const prev=index.get(key);
+    if(!prev||!v||prev.province!==v.province||prev.ward!==v.ward)index.set(key,null);
+   }else index.set(key,v);
+  }
+  return index;
+ }
+ const defaultOld=typeof MstAdminMap==='undefined'?null:oldIndex(MstAdminMap);
  const START=42, TARGET='BK05_DK';
  const addresses=[17,18,19,22,23,24,25,26,27,28,31,32];
  const mapped=[1,2,4,5,6,7,8,12,...addresses,33];
  const at=(X,s,c,r)=>tidy(s?.[X.utils.encode_cell({c,r})]?.v);
  function catalog(X,s){
   if(!s||!/^ma xa/.test(norm(at(X,s,34,2)))||!/^gioi tinh/.test(norm(at(X,s,13,2))))throw Error('Thiếu danh mục địa bàn/giới tính đúng cấu trúc trong mẫu.');
-  const provinces=new Map(), wards=new Map(), sexes=new Map();
+  const provinces=new Map(), wards=new Map(), bareWards=new Map(), sexes=new Map();
   for(let r=3;r<15000;r++){
    const name=at(X,s,1,r),code=at(X,s,2,r), pair=at(X,s,33,r),wardCode=at(X,s,34,r);
    if(name&&code)provinces.set(region(name),{name,code});
    const [p,w,extra]=pair.split('###');
-   if(p&&w&&!extra&&wardCode){const k=region(p)+'|'+norm(w);if(wards.has(k)&&wards.get(k).code!==wardCode)wards.set(k,null);else if(!wards.has(k))wards.set(k,{name:w,code:wardCode});}
+   if(p&&w&&!extra&&wardCode){const k=region(p)+'|'+norm(w);if(wards.has(k)&&wards.get(k).code!==wardCode)wards.set(k,null);else if(!wards.has(k))wards.set(k,{name:w,code:wardCode});
+    const bare=region(p)+'|'+commune(w);
+    if(bareWards.has(bare)&&bareWards.get(bare)?.code!==wardCode)bareWards.set(bare,null);
+    else if(!bareWards.has(bare))bareWards.set(bare,{name:w,code:wardCode});}
    const sex=at(X,s,13,r),sexCode=at(X,s,14,r);
    if(sex&&sexCode)sexes.set(norm(sex),{name:sex,code:sexCode});
   }
@@ -25,17 +45,32 @@ const MstHtkk=(()=>{
    if(norm(co)==='viet nam'&&at(X,s,10,r))country={name:co,code:at(X,s,10,r)};
   }
   if(wards.size<100||provinces.size<20||!nationality||!country||!sexes.size)throw Error('Mẫu thiếu danh mục mã địa bàn, quốc tịch hoặc quốc gia.');
-  return {provinces,wards,sexes,nationality,country};
+  return {provinces,wards,bareWards,sexes,nationality,country,old:defaultOld};
  }
  function address(value,dir){
-  let parts=tidy(value).split(/[,;\n]+|\s+[-–]\s+/).map(tidy).filter(Boolean);
-  if(parts.length<3)throw Error('Địa chỉ mới phải có chi tiết, xã/phường và tỉnh/thành; các phần ngăn bằng dấu phẩy.');
-  const prov=dir.provinces.get(region(parts.at(-1)));
-  const ward=prov&&dir.wards.get(region(prov.name)+'|'+norm(parts.at(-2)));
-  if(!prov||!ward)throw Error('Không khớp xã/phường và tỉnh/thành mới với danh mục HTKK; không tự đổi địa chỉ cũ.');
-  const detail=parts.slice(0,-2).join(', ');
-  if(detail.length>60||parts.slice(0,-2).some(x=>/^(?:huyen|quan|thi xa|thanh pho|tinh|xa|phuong|thi tran)\b/.test(norm(x))))
-   throw Error('Chi tiết địa chỉ quá dài hoặc còn địa bàn cũ; cần soát lại địa chỉ mới.');
+  const parts=tidy(value).split(/[,;\n]+|\s+[-–]\s+/).map(tidy).filter(Boolean);
+  if(norm(parts.at(-1))==='viet nam')parts.pop();
+  if(parts.length<3)throw Error('Địa chỉ thiếu chi tiết, xã/phường hoặc tỉnh/thành.');
+  let prov=dir.provinces.get(region(parts.at(-1)));
+  const exact=(p,w)=>p&&dir.wards.get(region(p.name)+'|'+norm(w));
+  let ward=null, stop=2;
+  // Four or more segments may be a historic three-tier address. Resolve the exact old triple first.
+  if(parts.length>=4&&dir.old){
+   const key=oldKey(parts.at(-1),parts.at(-2),parts.at(-3));
+   if(dir.old.has(key)){
+    const next=dir.old.get(key);
+    if(!next)throw Error('Xã cũ bị chia hoặc có nhiều đích. Cần xác nhận xã/phường mới.');
+    prov=dir.provinces.get(region(next.province));
+    ward=exact(prov,next.ward);
+    if(!prov||!ward)throw Error('Xã/phường sau sắp xếp không khớp danh mục trong mẫu HTKK.');
+    stop=3;
+   }else if(/^(?:huyen|quan|thi xa|h|q|tx) /.test(norm(parts.at(-2))))throw Error('Chưa xác minh được xã/huyện/tỉnh cũ. Điền địa chỉ mới vào file công nhân.');
+  }
+  if(!ward)ward=exact(prov,parts.at(-2))||(prov&&dir.bareWards?.get(region(prov.name)+'|'+commune(parts.at(-2))));
+  if(!prov||!ward)throw Error('Không khớp xã/phường và tỉnh/thành với danh mục HTKK.');
+  const detail=parts.slice(0,-stop).join(', ');
+  if(detail.length>60||parts.slice(0,-stop).some(x=>/^(?:huyen|quan|thi xa|thanh pho|tinh|xa|phuong|thi tran)\b/.test(norm(x))))
+   throw Error('Chi tiết địa chỉ quá 60 ký tự hoặc còn địa bàn cũ; cần soát lại.');
   return {prov,ward,detail};
  }
  function dob(value){
@@ -199,6 +234,6 @@ const MstHtkk=(()=>{
   if(reopened.SheetNames.join('|')!==wb.SheetNames.join('|'))throw Error('Kiểm lại danh sách sheet thất bại.');
   return {...result,bytes:output};
  }
- return {address,dob,rows,catalog,fill,rewrite,tables};
+ return {address,dob,rows,catalog,fill,rewrite,tables,oldIndex};
 })();
 if(typeof module!=='undefined')module.exports=MstHtkk;
