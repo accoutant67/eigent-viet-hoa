@@ -43,3 +43,21 @@ test('Explicit invoice explanation letter stays a letter for a replaced invoice'
  a.equal(D.generalRequest({...data,notice:'04/SS-HĐĐT'}),null);
  a.equal(D.generalRequest({...data,invoice:{flow:'notice'}}),null);
 });
+
+test('Companion prose links verified cause, impact, handling and request, with no invented facts',()=>{
+ const bare={...base,dossier:'Công văn giải trình gửi kèm về việc xử lý hóa đơn', body:'Hóa đơn số 001 ngày 20/11/2026 ghi sai địa chỉ người mua.'};
+ const x=D.generalRequest({...bare,docCause:'Bộ phận lập hóa đơn dùng địa chỉ cũ.',docImpact:'Thông tin tại hồ sơ kỳ kê khai tháng 11/2026 cần được đối chiếu.',docHandling:'Đã lập hóa đơn thay thế số 002 ngày 21/11/2026.',docRequest:'Đối chiếu địa chỉ người mua trên hóa đơn thay thế.'});
+ const parts=['Hóa đơn số 001','Sự việc phát sinh do bộ phận','kỳ kê khai tháng 11/2026','hóa đơn thay thế số 002','kính đề nghị đối chiếu địa chỉ'];
+ let prev=-1;for(const str of parts){const at=x.body.indexOf(str);a.ok(at>prev,str);prev=at;}
+ a.doesNotMatch(x.body,/đã nộp|cam kết|không làm thay đổi số thuế|Tài liệu kèm theo/i);
+ a.equal(x.review.length,0);
+ const y=D.generalRequest(bare);a.ok(y.review.some(m=>/nguyên nhân/.test(m)));a.doesNotMatch(y.body,/Sự việc phát sinh do|hóa đơn thay thế số 002/i);
+ const z=D.generalRequest({...bare,body:'Hóa đơn số 001 ghi sai địa chỉ. Đã lập hóa đơn thay thế số 002.',docHandling:'Đã lập hóa đơn thay thế số 002.'});
+ a.equal([...z.body.matchAll(/thay thế số 002/g)].length,1);
+});
+
+test('Labeled rough notes in the main box are ordered without adding outcomes',()=>{
+ const x=D.generalRequest({...base,dossier:'Công văn giải trình gửi kèm về hóa đơn',body:'Xử lý: Đang đối chiếu chứng từ.\nHóa đơn số 321 ghi nhầm địa chỉ.\nNguyên nhân: Nhập nhầm địa chỉ cũ.\nĐề nghị: Hướng dẫn cách bổ sung thông tin.'});
+ a.match(x.body,/Hóa đơn số 321[^\n]*\nSự việc phát sinh do nhập nhầm địa chỉ cũ[^\n]*\nCông ty đang đối chiếu chứng từ[^\n]*\nCông ty kính đề nghị hướng dẫn/);
+ a.doesNotMatch(x.body,/đã đối chiếu|đã nộp/);
+});

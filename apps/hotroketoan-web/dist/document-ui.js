@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const f=x=>document.getElementById('dc-'+x),e=(tag,t)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;return el;};
-const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','number','notice','enclosures','signRole'];
+const ids=['dossier','format','company','taxId','address','recipient','representative','place','date','body','number','notice','enclosures','signRole','docCause','docImpact','docHandling','docRequest'];
 const hrIds={employee:'hrEmployee',position:'hrPosition',effective:'hrEffective',number:'hrNumber',oldSalary:'hrOldSalary',newSalary:'hrNewSalary',payBasis:'hrPayBasis',newPosition:'hrNewPosition',term:'hrTerm',termEnd:'hrTermEnd',basis:'hrBasis'};
 const invIds={flow:'invFlow',kind:'invKind',code:'invCode',model:'invModel',series:'invSeries',number:'invNumber',date:'invDate',mistake:'invMistake',wrong:'invWrong',right:'invRight'};
 const invoiceValues=()=>({...Object.fromEntries(Object.entries(invIds).map(([k,id])=>[k,f(id).value])),confirmed:f('invConfirmed').checked});
@@ -14,6 +14,7 @@ function fields(){
  const data=values(), g=DocumentDraft.generalKind(data,!!DossierPlan.review(data));
  f('invoice-box').hidden=!!g?.companion||DocumentDraft.routing(data)!=='invoice';
  f('number-box').hidden=!g||open;
+ f('explanation-fields').hidden=g?.kind!=='explanation'&&DocumentDraft.routing(data)!=='invoice';
  if(data.body.trim()){
   const target=open?f('hrNumber'):g?f('number'):null;
   if(target&&!target.value&&globalThis.crypto?.getRandomValues)target.value=DocumentDraft.suggestNumber(open?'decision':'letter');

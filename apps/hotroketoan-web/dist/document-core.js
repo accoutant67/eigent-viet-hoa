@@ -98,12 +98,36 @@ const DocumentDraft=(()=>{
   if(/hoa don/.test(fold(s))&&/to khai|khai bo sung/.test(fold(s))&&!/(?:ky\s+(?:ke\s+)?khai\s+(?:thang|quy|nam|\d)|quy\s+[iv1-4]+|thang\s+\d{1,2}\s*(?:\/|nam))/.test(fold(s)))notes.push('Chưa có kỳ kê khai cụ thể. Bổ sung kỳ nếu cần xác định hồ sơ khai bổ sung.');
   return [...new Set(notes)];
  }
- function administrativeBody(body,{kind='letter',companion=false,enclosures='',titled=false,company='Công ty'}={}){
+ function explanationDetails(x={}){
+  const fields={docCause:'nguyên nhân',docImpact:'ảnh hưởng',docHandling:'cách xử lý',docRequest:'đề nghị'};
+  return Object.fromEntries(Object.entries(fields).map(([key,label])=>{
+   const v=clean(x[key]);if(v.length>220)throw Error('Phần '+label+' dài quá 220 ký tự; chuyển phần chi tiết vào ô nội dung.');
+   return [key,v];
+  }));
+ }
+ function explanationReview(body,d,companion){
+  if(!companion)return [];
+  const raw=fold(body),notes=[];
+  if(!d.docCause&&!/\b(?:vi|do|nguyen nhan|phat sinh tu|nham lan)\b/.test(raw))notes.push('Nếu đã xác định nguyên nhân, nêu ngắn gọn vì sao sự việc phát sinh.');
+  if(!d.docImpact&&!/\b(?:anh huong|dan den|khong lam thay doi|chenh lech|nghia vu thue)\b/.test(raw))notes.push('Nêu việc này ảnh hưởng thế nào đến hồ sơ hoặc số liệu, nếu đã đối chiếu được.');
+  if(!d.docHandling&&!/\b(?:da|chua|se|dang) (?:duoc )?(?:thay the|dieu chinh|ra soat|sua|lap|nop|gui)\b/.test(raw))notes.push('Nêu bước đã làm hoặc dự kiến làm, kèm ngày và chứng từ nếu có.');
+  if(!d.docRequest&&!/\b(?:de nghi|kinh mong|xin duoc|muon duoc)\b/.test(raw))notes.push('Nêu rõ muốn nơi nhận tiếp nhận, đối chiếu hay hướng dẫn nội dung nào.');
+  return notes;
+ }
+ function administrativeBody(body,{kind='letter',companion=false,enclosures='',titled=false,company='Công ty',details={}}={}){
   const voice=/^công ty(?:\s|$)/iu.test(company)?'Công ty':company;
   const detail=String(body??'').split(/\r?\n/).map(s=>spoken(s,voice)).filter(Boolean);
   const out=[], requests=[];
   const explanation=kind==='explanation';
+  const labels={'nguyen nhan':'docCause','anh huong':'docImpact','cach xu ly':'docHandling','xu ly':'docHandling','de nghi':'docRequest','kien nghi':'docRequest'};
+  const labelled={}, facts=[];
   for(const item of detail){
+   const m=explanation&&!titled?item.match(/^([^:]{1,24}):\s*(\S.*)$/u):null;
+   const key=m?labels[fold(m[1])]:null;
+   if(key&&Object.hasOwn(details,key)) (labelled[key]??=[]).push(m[2]);
+   else facts.push(item);
+  }
+  for(const item of facts){
    // Notices and minutes are not correspondence; retain their submitted sequence.
    if(titled){out.push(sentence(item));continue;}
    const [raw,ask]=splitRequest(item);
@@ -123,11 +147,38 @@ const DocumentDraft=(()=>{
    // Preserve the cause next to the event, rather than moving it away from its referent.
    out.push(sentence(raw.replace(/^về việc\s*:\s*/iu,'').replace(/^nội dung sự việc\s*:\s*/iu,'')));
   }
+  if(explanation&&!titled){
+   const d=explanationDetails(details), original=fold(facts.join('\n'));
+   for(const [key,lines] of Object.entries(labelled)){
+    const extra=d[key];d[key]=lines.join(' ');
+    if(extra&&!fold(d[key]).includes(fold(extra)))d[key]+=' '+extra;
+   }
+   const more=(value)=>value&&!original.includes(fold(value).replace(/[.!?…]+$/u,''));
+   if(more(d.docCause)){
+    const cause=spoken(d.docCause,voice);
+    const reason=cause.replace(/^(?:do|vì)\s+/iu,'').replace(/^(?:Bộ phận|Nhập|Sử dụng|Chọn|Nhầm lẫn|Sơ suất|Chưa|Thiếu|Lỗi|Sai sót)(?=\s)/u,t=>t[0].toLocaleLowerCase('vi')+t.slice(1));
+    out.push(sentence(/^nguyên nhân\b/iu.test(cause)?cause:'Sự việc phát sinh do '+reason));
+   }
+   if(more(d.docImpact)){
+    const impact=spoken(d.docImpact,voice);
+    out.push(sentence(impact.replace(/^ảnh hưởng\s*:\s*/iu,'')));
+   }
+   if(more(d.docHandling)){
+    const handling=spoken(d.docHandling,voice);
+    const action=/^(?:đã|đang|chưa|sẽ|dự kiến)\s/iu.test(handling)?voice+' '+handling[0].toLocaleLowerCase('vi')+handling.slice(1):handling;
+    out.push(sentence(action));
+   }
+   if(more(d.docRequest)){
+    const ask=spoken(d.docRequest,voice);
+    const reply=formalRequest(requestVerb.test(ask)?ask:'Đề nghị '+ask,companion,voice);
+    requests.push(reply);
+   }
+  }
   if(enclosures){
    const names=enclosures.split(/\r?\n/).map(clean).filter(Boolean);
    if(names.length)out.push(endSentence('Tài liệu kèm theo: '+names.join('; ')));
   }
-  if(requests.length)out.push(...requests);
+  if(requests.length)out.push(...new Set(requests));
   else if(explanation)out.push(voice+' kính đề nghị xem xét nội dung giải trình trên.');
   if(!titled)out.push('Trân trọng.');
   return out.join('\n');
@@ -361,9 +412,10 @@ const DocumentDraft=(()=>{
   if(taxId&&!/^\d{10}(?:-\d{3})?$/.test(taxId))throw Error('Kiểm tra lại mã số thuế.');
   if(address.length>450||enclosures.length>700)throw Error('Địa chỉ hoặc danh sách tài liệu vượt giới hạn.');
   const place=short(x.place,'địa danh lập văn bản',80), issued=short(x.date,'ngày lập văn bản',10);date(issued);
-  const prose=administrativeBody(body,{...g,enclosures,company});
+  const details=g.kind==='explanation'?explanationDetails(x):{};
+  const prose=administrativeBody(body,{...g,enclosures,company,details});
   const draft=prepare({...x,dossier:'Công văn trao đổi',kind:g.kind,confirmed:true,company,body:prose,place,taxId,address});
-  return {...draft,dossier:title,companion:g.companion,titled:g.titled,review:chronologyNotes(body),
+  return {...draft,dossier:title,companion:g.companion,titled:g.titled,review:[...chronologyNotes([body,...Object.values(details)].join('\n')),...explanationReview(body,details,g.companion)],
    draftNumber:/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
  }
  return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
