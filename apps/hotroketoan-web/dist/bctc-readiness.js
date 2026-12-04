@@ -5,6 +5,44 @@ const BctcReadiness=(()=>{
  const exact=x=>typeof x==='bigint'?x:typeof x==='string'&&/^-?\d{1,24}$/.test(x)?BigInt(x):null;
  const nz=(a,b)=>a!==null&&b!==null&&a===b;
  const lines=['opening','journal','reconciliations','adjusting','closing'];
+ // Internal evidence checklist only: not a statutory B09 template.
+ const disclosureSections=Object.freeze([
+  'basis','policies','financial-position','profit-and-loss','related-parties','commitments','litigation','subsequent-events','going-concern','signoff'
+ ]);
+ const conditional=new Set(['related-parties','commitments','litigation','subsequent-events']);
+ const nonblank=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
+ function checkDisclosures(parts,matches,needsCash,issue){
+  const b09=parts.B09;
+  if(b09?.linksVerified!==true)issue('B09_REFERENCES','Chưa duyệt đối chiếu thuyết minh với các báo cáo liên quan.');
+  if(!Array.isArray(b09?.sections)||!b09.sections.length||b09.sections.length>30){
+   issue('B09_EVIDENCE','Thiếu các mục thuyết minh có bằng chứng; dấu xác nhận chung không thay thế từng mục.');
+   return;
+  }
+  const expected=[...disclosureSections,...(needsCash?['cash-flow']:[])],byId=new Map();
+  for(const s of b09.sections){
+   const id=s?.id;
+   if(!expected.includes(id)){issue('B09_SECTION','Có mục bằng chứng chưa rõ loại hoặc ngoài phạm vi bộ báo cáo nội bộ.');continue;}
+   if(byId.has(id)){issue('B09_DUPLICATE','Mục bằng chứng bị lặp: '+id+'.');continue;}
+   byId.set(id,s);
+   if((s.scope!==undefined&&!matches(s.scope))||s.reviewed!==true||!nonblank(s.ref,240)||!nonblank(s.detail,1000)){
+    issue('B09_SECTION_EVIDENCE','Thiếu nội dung, tham chiếu, xác nhận hoặc cùng phạm vi ở mục '+id+'.');continue;
+   }
+   if(s.status==='not-applicable'){
+    if(!conditional.has(id)||s.amounts!==undefined)issue('B09_NOT_APPLICABLE','Không được bỏ mục bắt buộc hoặc cung cấp số tiền cho mục không áp dụng: '+id+'.');
+   }else if(s.status!=='documented')issue('B09_SECTION_STATUS','Mục chưa xác nhận có bằng chứng hoặc không áp dụng: '+id+'.');
+  }
+  for(const id of expected)if(!byId.has(id))issue('B09_SECTION_MISSING','Thiếu mục bằng chứng: '+id+'.');
+  const cross=[
+   ['financial-position','B01',['assetsOpen','assetsClose','liabilitiesOpen','liabilitiesClose','equityOpen','equityClose']],
+   ['profit-and-loss','B02',['profitBeforeTax','tax','profitAfterTax']],
+   ...(needsCash?[['cash-flow','B03',['opening','movement','closing']]]:[])
+  ];
+  for(const [id,report,keys] of cross){
+   const row=byId.get(id);
+   if(row?.status==='documented'&&keys.some(k=>!nz(exact(row.amounts?.[k]),exact(parts[report]?.[k]))))
+    issue('B09_AMOUNT_MISMATCH','Số đối chiếu của mục '+id+' thiếu hoặc không khớp '+report+'.');
+  }
+ }
  function assess(profile={},book={},parts={}){
   const issues=[],issue=(code,detail)=>issues.push({code,detail});
   const {entity,regime,start,end,scope,goingConcern,submitToTax,confirmed}=profile;
@@ -44,10 +82,10 @@ const BctcReadiness=(()=>{
    if([startCash,change,endCash].includes(null)||startCash+change!==endCash||
       !nz(startCash,exact(parts.B01?.cashOpen))||!nz(endCash,exact(parts.B01?.cashClose)))issue('B03_CASH','Tiền B03 chưa khớp số dư và biến động tiền theo B01.');
   }
-  if(parts.B09?.linksVerified!==true&&expected.includes('B09'))issue('B09_REFERENCES','Chưa duyệt đối chiếu thuyết minh với các báo cáo liên quan.');
+  if(expected.includes('B09'))checkDisclosures(parts,matches,expected.includes('B03')||!!parts.B03,issue);
   if(expected.includes('F01')&&parts.F01?.balancesVerified!==true)issue('F01_BALANCE','Chưa xác nhận F01 cân đầu kỳ, phát sinh và cuối kỳ.');
   return {status:issues.length?'blocked':'ready-for-review',expected,issues,mayFile:false};
  }
- return {assess};
+ return {assess,disclosureSections};
 })();
 if(typeof module!=='undefined')module.exports=BctcReadiness;

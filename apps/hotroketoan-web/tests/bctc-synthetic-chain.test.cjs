@@ -19,11 +19,14 @@ function chain(taxUnknown=false){
   rows:[cash('A','in','100','financing'),cash('B','out','20','operating'),cash('C','in','10','operating'),cash('D','out','3','operating')]});
  a.equal(flow.ok,true);a.equal(flow.totals.operating.net,-13n);a.equal(flow.totals.financing.net,100n);
  const book=Object.fromEntries(['opening','journal','reconciliations','adjusting','closing'].map(k=>[k,proof(k,{locked:k==='closing'})]));
+ const b02=proof('B02',{profitBeforeTax:income.report.pretax,tax:income.report.tax,profitAfterTax:income.report.aftertax});
+ const b03=proof('B03',{opening:flow.opening,movement:flow.movement,closing:flow.closing});
+ const amounts={'financial-position':b01,'profit-and-loss':b02,'cash-flow':b03};
+ const notes=[...G.disclosureSections,'cash-flow'].map(id=>({id,status:'documented',reviewed:true,ref:'B09-synthetic-'+id,detail:'Synthetic reviewed '+id,...(amounts[id]?{amounts:amounts[id]}:{})}));
  const decisions=G.assess({...context,scope:'separate-annual',goingConcern:true,submitToTax:false,confirmed:true},book,{
- B01:b01,B02:proof('B02',{profitBeforeTax:income.report.pretax,tax:income.report.tax,profitAfterTax:income.report.aftertax}),
- B03:proof('B03',{opening:flow.opening,movement:flow.movement,closing:flow.closing}),
+ B01:b01,B02:b02,B03:b03,
  // Only an explicitly marked synthetic review fixture, no auto-generated disclosures.
- B09:proof('B09-training-checklist',{linksVerified:true})});
+ B09:proof('B09-training-checklist',{linksVerified:true,sections:notes})});
  return {balance,income,flow,decisions};
 }
 t('synthetic booked figures reconcile across B01, B02, B03; checklist does not authorize filing',()=>{
