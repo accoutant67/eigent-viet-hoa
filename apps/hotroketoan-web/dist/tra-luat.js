@@ -12,6 +12,15 @@ function legalSearchUrl(input){
 if(typeof module!=='undefined')module.exports={legalSearchUrl};
 if(typeof document!=='undefined'){
  const form=document.getElementById('law-form'),input=document.getElementById('law-q'),status=document.getElementById('law-status');
+ const publicTopics=Object.freeze({
+  'dang-ky-thue':'đăng ký thuế cá nhân','bhxh':'bảo hiểm xã hội bắt buộc','gtgt':'thuế giá trị gia tăng',
+  'tncn':'quyết toán thuế thu nhập cá nhân','tndn':'quyết toán thuế thu nhập doanh nghiệp',
+  'hoa-don':'hóa đơn điện tử','van-ban':'thể thức văn bản hành chính','khai-thue':'kê khai thuế',
+  'lao-dong':'hợp đồng lao động và tiền lương','ho-kinh-doanh':'đăng ký hộ kinh doanh','doanh-nghiep':'đăng ký doanh nghiệp'
+ });
+ const preset=window.location.hash.slice(1);
+ if(Object.hasOwn(publicTopics,preset))input.value=publicTopics[preset];
+
  input.addEventListener('input',()=>{status.textContent='';});
  for(const button of document.querySelectorAll('button[data-topic]'))button.addEventListener('click',()=>{
   input.value=button.dataset.topic;status.textContent='';input.focus();
