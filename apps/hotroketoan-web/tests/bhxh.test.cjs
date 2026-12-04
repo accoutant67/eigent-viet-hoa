@@ -23,3 +23,15 @@ t('Reject stripped leading zeroes, missing bank details and unsupported empty co
  const d={STT:'1',HoTen:'Công Nhân Mẫu',SoBHXH:'000000000',LoaiDeNghi:'2',LoaiCheDo:'1',MaNhomHuong:'O1',TuNgay:'09/11/2026',DenNgay:'11/11/2026',TongSoNgay:'3',HinhThucNhan:'ATM'};
  a.match(B.validate(d,'630a',true).join(';'),/10 chữ số.*Điều chỉnh.*tài khoản/);
 });
+
+t('600 validates birth dates when provided, including workers with a code',()=>{
+ const increase={...row,TenLoaiKhaiBao:'Tăng lao động',TenPhuongAn:'TM - Tăng mới',TuThang:'11/2026'};
+ a.deepEqual(B.validate(increase,'600',true),[]);
+ for(const NgaySinh of ['29/02/2001','31/11/2000','2000-02-29']){
+  a.match(B.validate({...increase,NgaySinh},'600',true).join(),/Ngày sinh không hợp lệ/);
+ }
+ a.deepEqual(B.validate({...increase,NgaySinh:'29/02/2000'},'600',true),[]);
+ const first={...increase,MasoBHXH:'',CMND:'000000000001'};
+ a.match(B.validate(first,'600',true).join(),/cần giấy tờ và ngày sinh/);
+ a.deepEqual(B.validate({...first,NgaySinh:'29/02/2000'},'600',true),[]);
+});

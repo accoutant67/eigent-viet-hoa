@@ -35,6 +35,7 @@ const Bhxh=(()=>{
    if(get('DenThang')&&get('TuThang').slice(3)+get('TuThang').slice(0,2)>get('DenThang').slice(3)+get('DenThang').slice(0,2))msg.push('Đến tháng trước từ tháng');
    if(!get('MasoBHXH')&&get('TenLoaiKhaiBao')!=='Tăng lao động')msg.push('Thiếu mã số BHXH');
    if(!get('MasoBHXH')&&(!get('CMND')||!parseDate(get('NgaySinh'))))msg.push('Tăng mới chưa có mã: cần giấy tờ và ngày sinh đầy đủ');
+   else if(get('NgaySinh')&&!parseDate(get('NgaySinh')))msg.push('Ngày sinh không hợp lệ (DD/MM/YYYY)');
    if(/^(Tăng|Giảm) mức lương$/.test(get('TenLoaiKhaiBao'))&&!/^[1-9]\d{0,11}$/.test(get('TienLuong')))msg.push('Thiếu tiền lương đóng đã xác minh');
   }else if(code==='607'||code==='608'){
    if(!get('MasoBHXH'))msg.push('Thiếu mã số BHXH');
