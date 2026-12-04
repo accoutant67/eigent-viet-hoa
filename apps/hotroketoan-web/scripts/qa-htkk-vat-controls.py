@@ -46,7 +46,7 @@ def main():
     fields = dict(mst='0000000000', tenNNT='SYNTHETIC ONLY', tieuMucHachToan='0000',
                   loaiTKhai='C', kieuKy='M', kyKKhai='11/2026', kyKKhaiTuNgay='01/11/2026',
                   kyKKhaiDenNgay='30/11/2026', kyKKhaiTuThang='11/2026', kyKKhaiDenThang='11/2026',
-                  soLan='0', maTKhai='309', ngayLapTKhai='2026-12-04', ngayKy='2026-12-04', ct21='true')
+                  soLan='0', maTKhai='2032', pbanTKhaiXML='3.0.9', ngayLapTKhai='2026-12-04', ngayKy='2026-12-04', ct21='true')
 
     def q(tag):
         return '{' + NS + '}' + tag
