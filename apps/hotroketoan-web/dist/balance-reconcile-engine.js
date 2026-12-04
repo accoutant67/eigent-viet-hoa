@@ -4,6 +4,7 @@ const BalanceReconcile = (() => {
  const sourceCols=['tai_khoan','du_no_dau','du_co_dau','phat_sinh_no','phat_sinh_co','du_no_cuoi','du_co_cuoi'];
  const mappingCols=['tai_khoan','nhom','tinh_chat'];
  const groups=['TAI_SAN','NO_PHAI_TRA','VON_CHU_SO_HUU'];
+ const closedGroup='KQKD_DA_KET_CHUYEN';
  const isCode=s=>/^[A-Z0-9][A-Z0-9._/-]{0,39}$/.test(s);
  const sumKeys=[1,2,3,4,5,6];
  const uniqueRow=(a,r,line)=>Object.fromEntries([...a.map((k,j)=>[k,r[j].trim()]),['line',line]]);
@@ -23,7 +24,7 @@ const BalanceReconcile = (() => {
   return BigInt(s);
  }
  function reconcile(source,mapping,{mappingApproved=false}={}){
-  const issues=[], trace=[], cats=new Map(groups.map(g=>[g,{opening:0n,closing:0n}]));
+  const issues=[], trace=[], closedProfitLoss=[], cats=new Map(groups.map(g=>[g,{opening:0n,closing:0n}]));
   const issue=(code,tab,line,account,message)=>issues.push({code,tab,line,account,message});
   const maps=new Map(),accounts=new Set();
   if(mappingApproved!==true)issue('MAP_APPROVAL','mapping',0,null,'Phải xác nhận đã rà soát bảng phân loại đã nạp.');
@@ -34,7 +35,7 @@ const BalanceReconcile = (() => {
    if(!isCode(k)||k==='TONG'){issue('MAP_CODE','mapping',m.line,k,'Mã tài khoản phân loại không hợp lệ.');continue;}
    if(maps.has(k)){issue('MAP_DUPLICATE','mapping',m.line,k,'Mã tài khoản phân loại bị lặp.');continue;}
    maps.set(k,m);
-   if(!groups.includes(m.nhom)||!['THONG_THUONG','GIAM_TRU'].includes(m.tinh_chat))issue('MAP_TYPE','mapping',m.line,k,'Nhóm hoặc tính chất tài khoản không hợp lệ.');
+   if(m.nhom===closedGroup?m.tinh_chat!=='THONG_THUONG':!groups.includes(m.nhom)||!['THONG_THUONG','GIAM_TRU'].includes(m.tinh_chat))issue('MAP_TYPE','mapping',m.line,k,'Nhóm hoặc tính chất tài khoản không hợp lệ.');
   }
   const totals=Array(6).fill(0n);
   let expected=null, sawTotal=false;
@@ -55,6 +56,17 @@ const BalanceReconcile = (() => {
    if(od-oc+d-c!==ed-ec){flag('SOURCE_ROLL_FORWARD','Dư đầu kỳ cộng phát sinh ròng không khớp số dư cuối kỳ trên dòng này.');continue;}
    const m=maps.get(k),g=m?.nhom;
    if(!m){flag('MAP_MISSING','Tài khoản chưa được phân loại; không tự gán nhóm.');continue;}
+   if(g===closedGroup){
+    if(m.tinh_chat!=='THONG_THUONG')continue;
+    if(od!==0n||oc!==0n||ed!==0n||ec!==0n||d!==c){
+     flag('CLOSED_PL_RESIDUAL','Tài khoản kết quả kinh doanh đã kết chuyển phải có dư đầu/cuối bằng 0 và phát sinh Nợ bằng Có. Không loại khỏi tổng khi còn số dư.');
+     continue;
+    }
+    // No classification by account prefix. Preserve both gross turnovers and source/mapping lines;
+    // this role does not itself prove which movements are pre-close B02 expense or revenue.
+    closedProfitLoss.push({account:k,sourceLine:s.line,mappingLine:m.line,group:g,nature:m.tinh_chat,opening:0n,closing:0n,debit:d,credit:c});
+    continue;
+   }
    if(!groups.includes(g)||!['THONG_THUONG','GIAM_TRU'].includes(m.tinh_chat))continue;
    const sign=g==='TAI_SAN'?1n:-1n;
    const opening=sign*(od-oc),closing=sign*(ed-ec);
@@ -66,6 +78,7 @@ const BalanceReconcile = (() => {
    trace.push({account:k,sourceLine:s.line,mappingLine:m.line,group:g,nature:m.tinh_chat,opening,closing});
   }
   if(!accounts.size)issue('SOURCE_NO_ACCOUNTS','trial-balance',0,null,'Không có dòng tài khoản.');
+  if(!trace.length&&closedProfitLoss.length)issue('CLOSED_PL_ONLY','output',0,null,'Chỉ có tài khoản kết quả kinh doanh đã kết chuyển; còn thiếu tài khoản có nhóm B01 đã duyệt.');
   for(const [k,m] of maps)if(!accounts.has(k))issue('MAP_UNUSED','mapping',m.line,k,'Tài khoản phân loại không có trong bảng cân đối phát sinh.');
   if(expected&&expected.some((n,i)=>n!==totals[i]))issue('SOURCE_TOTAL_ROW','trial-balance',0,'TONG','Dòng TONG không khớp tổng tự tính từ các dòng.');
   const sourceControl={opening:totals[0]-totals[1],movement:totals[2]-totals[3],closing:totals[4]-totals[5]};
@@ -73,7 +86,7 @@ const BalanceReconcile = (() => {
   const assets=cats.get('TAI_SAN'),liab=cats.get('NO_PHAI_TRA'),equity=cats.get('VON_CHU_SO_HUU');
   const difference={opening:assets.opening-liab.opening-equity.opening,closing:assets.closing-liab.closing-equity.closing};
   if(difference.opening||difference.closing)issue('REPORT_UNBALANCED','output',0,null,'Tổng tài sản khác tổng nợ phải trả và vốn chủ sở hữu.');
-  return {out:issues.length===0&&trace.length>0,issues,trace,groups:Object.fromEntries(cats),difference,sourceControl};
+  return {out:issues.length===0&&trace.length>0,issues,trace,closedProfitLoss,groups:Object.fromEntries(cats),difference,sourceControl};
  }
  function output(result){
   if(!result.out)throw Error('Chưa đủ điều kiện xuất kết quả soát xét nội bộ.');
@@ -85,6 +98,8 @@ const BalanceReconcile = (() => {
    ['tai_khoan','dong_nguon','dong_phan_loai','nhom','tinh_chat','du_dau_VND','du_cuoi_VND'],
    ...result.trace.map(r=>[r.account,r.sourceLine,r.mappingLine,r.group,r.nature,r.opening,r.closing])
   ];
+  if(result.closedProfitLoss?.length)rows.push([],['tai_khoan_kqkd_da_ket_chuyen','dong_nguon','dong_phan_loai','phat_sinh_no_VND','phat_sinh_co_VND'],
+   ...result.closedProfitLoss.map(r=>[r.account,r.sourceLine,r.mappingLine,r.debit,r.credit]));
   // Only BigInt results may emit a negative sign unchanged. All text is escaped.
   return '\ufeff'+rows.map(r=>r.map(v=>{
    let s=String(v);
@@ -92,6 +107,6 @@ const BalanceReconcile = (() => {
    return '"'+s.replaceAll('"','""')+'"';
   }).join(',')).join('\r\n');
  }
- return {sourceCols,mappingCols,parse,reconcile,output};
+ return {sourceCols,mappingCols,closedGroup,parse,reconcile,output};
 })();
 if(typeof module!=='undefined')module.exports=BalanceReconcile;

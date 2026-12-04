@@ -4,17 +4,20 @@
  const groups={TAI_SAN:'Tài sản',NO_PHAI_TRA:'Nợ phải trả',VON_CHU_SO_HUU:'Vốn chủ sở hữu'};
  const sourceDemo=[
   ['112','600','0','0','100','500','0'],['211','1000','0','200','0','1200','0'],['214','0','200','0','100','0','300'],
-  ['331','0','400','100','200','0','500'],['411','0','1000','100','0','0','900'],['TONG','1600','1600','400','400','1700','1700']
+  ['331','0','400','100','200','0','500'],['411','0','1000','100','0','0','900'],
+  ['642','0','0','250','250','0','0'],['TONG','1600','1600','650','650','1700','1700']
  ];
  const mapDemo=[
   ['112','TAI_SAN','THONG_THUONG'],['211','TAI_SAN','THONG_THUONG'],['214','TAI_SAN','GIAM_TRU'],
-  ['331','NO_PHAI_TRA','THONG_THUONG'],['411','VON_CHU_SO_HUU','THONG_THUONG']
+  ['331','NO_PHAI_TRA','THONG_THUONG'],['411','VON_CHU_SO_HUU','THONG_THUONG'],['642','KQKD_DA_KET_CHUYEN','THONG_THUONG']
  ];
  const cellCols=['sheet','group','label_cell','label','opening','closing'];
  const files={}, defaults={}, money=new Intl.NumberFormat('vi-VN'),max=8*1024*1024;
  let revision=0, templateRun=0, result=null, demo=false, filling=false;
  const node=(tag,txt)=>{const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;return el;};
  const painter=(group,value)=>{group.textContent=value;};
+ const closedHeads=['Tài khoản','Dòng cân đối','Dòng phân loại','Phát sinh Nợ VND','Phát sinh Có VND'];
+ const closedRows=r=>r.closedProfitLoss.map(x=>[x.account,x.sourceLine,x.mappingLine,x.debit,x.credit]);
  function setButtons(){
   $('download').disabled=!result?.out;
   $('fill').disabled=!result?.out||demo||!files.template||!files.cells||filling;
@@ -61,6 +64,10 @@
   dst.append(table('Tổng hợp soát xét nội bộ (VND)',['Chỉ tiêu','Dư đầu','Dư cuối'],rows));
   dst.append(table('Truy vết tài khoản, tối đa 100 dòng',['Tài khoản','Dòng cân đối','Dòng phân loại','Nhóm','Dư đầu','Dư cuối'],
    r.trace.slice(0,100).map(x=>[x.account,x.sourceLine,x.mappingLine,groups[x.group],x.opening,x.closing])));
+  if(r.closedProfitLoss.length){
+   dst.append(table('Tài khoản KQKD đã kết chuyển, không cộng vào B01',closedHeads,closedRows(r).slice(0,100)));
+   if(r.closedProfitLoss.length>100)dst.append(node('p','Tải Excel để xem đủ các dòng truy vết kết chuyển.'));
+  }
   painter($('status'),'Đã đối chiếu khớp theo phân loại đã duyệt. Chưa phải báo cáo nộp.');
  }
  const makeRows=(cols,rows)=>rows.map((r,i)=>({line:i+2,...Object.fromEntries(cols.map((c,j)=>[c,r[j]]))}));
@@ -104,7 +111,8 @@
     'Truy vet':[
      ['Tài khoản','Dòng cân đối','Dòng phân loại','Nhóm','Tính chất','Dư đầu VND','Dư cuối VND'],
      ...result.trace.map(x=>[x.account,x.sourceLine,x.mappingLine,x.group,x.nature,x.opening,x.closing])
-    ]
+    ],
+    ...(result.closedProfitLoss.length?{'KQKD da ket chuyen':[closedHeads,...closedRows(result)]}:{})
    });
   }catch(e){painter($('status'),e.message);}
  };

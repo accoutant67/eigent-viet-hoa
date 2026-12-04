@@ -40,7 +40,13 @@ test('Actual page: demo, drop accepted XLSX, export trace, reject one-dong misma
  try{
   await g('demo').onclick();
   assert.match(g('result').textContent,/1\.400/);
+  assert.match(g('result').textContent,/KQKD đã kết chuyển/);
   assert.equal(g('download').disabled,false);
+  g('download').click();
+  const demoBook=XLSX.read(await saves.at(-1).blob.arrayBuffer(),{type:'array'});
+  assert.equal(demoBook.Sheets['KQKD da ket chuyen'].A2.v,'642');
+  assert.equal(demoBook.Sheets['KQKD da ket chuyen'].D2.v,250);
+  assert.equal(demoBook.Sheets['KQKD da ket chuyen'].E2.v,250);
   set('source',xlsx('can-doi.xlsx',tr),true);set('mapping',xlsx('map.xlsx',mp));
   assert.equal(g('download').disabled,true);
   identify(g);await g('run').onclick();
