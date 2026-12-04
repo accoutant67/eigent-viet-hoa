@@ -42,6 +42,7 @@ const Bhxh=(()=>{
    if(code==='608'&&!get('HosoKemtheo'))msg.push('Điền hồ sơ làm căn cứ thay đổi');
   }else{
    if(!get('SoBHXH'))msg.push('Thiếu mã số BHXH');
+   if(!get('SoCMND'))msg.push('Thiếu số giấy tờ theo mẫu VNPT của trường hợp này');
    if(!['1','2'].includes(get('LoaiDeNghi')))msg.push('Loại đề nghị phải là 1 hoặc 2');
    if(get('LoaiDeNghi')==='2'&&(!get('DotDaGiaiQuyet')||!parseDate(get('TuNgayDuyetTruoc'))||!get('LyDoDieuChinh')))msg.push('Điều chỉnh cần đợt, ngày đã giải quyết và lý do');
    if(code==='630a'&&(get('LoaiCheDo')!=='1'||!['O1','O2','O3'].includes(get('MaNhomHuong'))))msg.push('630a cần chọn mã chế độ 1 và nhóm ốm đau');
@@ -49,7 +50,8 @@ const Bhxh=(()=>{
    if(['O1','O2','O3','T1','T4','T12'].includes(get('MaNhomHuong'))){
     const a=parseDate(get('TuNgay')),b=parseDate(get('DenNgay'));
     if(!a||!b||a>b)msg.push('Kiểm tra từ ngày, đến ngày (DD/MM/YYYY)');
-    if(!/^\d+(?:\.5)?$/.test(get('TongSoNgay'))||Number(get('TongSoNgay'))<=0)msg.push('Điền số ngày đề nghị từ dữ liệu đã đối chiếu');
+    if(!/^\d+(?:\.5)?$/.test(get('TongSoNgay'))||Number(get('TongSoNgay'))<=0)msg.push('Điền số ngày theo đúng ô của mẫu đang dùng; không tự quy đổi thai sản từ tháng');
+    if(code==='630a'&&a&&b&&Number(get('TongSoNgay'))>(Date.parse(b)-Date.parse(a))/86400000+1)msg.push('Số ngày nghỉ vượt khoảng thời gian nhập');
    }
    if(get('MaNhomHuong')==='T4'&&!parseDate(get('NgaySinhCon')))msg.push('Sinh con: thiếu ngày sinh con hợp lệ');
    if(get('HinhThucNhan')==='ATM'&&(!get('SoTaiKhoan')||!get('TenChuTaiKhoan')))msg.push('Chi qua ATM cần thông tin tài khoản');
@@ -122,7 +124,20 @@ const Bhxh=(()=>{
   for(const sh of targets)for(const [n,row] of sh.byrow)if(n>=4)for(const [a,c] of row){
    if(!elem(c,'f')&&value(c)!=='' )throw Error('Mẫu '+sh.name+' còn dữ liệu tại '+a+n+'. Hãy tải mẫu trống trực tiếp từ VNPT.');
   }
-  return {code,version:v,targets,patched,read};
+  const look600=new Map(), kinds=new Map();
+  if(code==='600'){
+   const t=await openSheet('Tổng hợp ');delete patched[t.path];
+   for(let i=25;i<=29;i++){
+    const cells=t.byrow.get(i);const label=value(cells?.get('B')),id=value(cells?.get('C'));
+    if(Object.hasOwn(allowed600,label)&&/^[1-5]$/.test(id))kinds.set(label,id);
+   }
+   for(let i=43;i<=88;i++){
+    const cells=t.byrow.get(i);const label=value(cells?.get('B')),id=value(cells?.get('C')),kind=value(cells?.get('D'));
+    if(/^([A-Z]{2}) - /.test(label)&&/^[A-Z]{2}$/.test(id)&&label.startsWith(id+' - ')&&/^[1-5]$/.test(kind))look600.set(kind+'|'+label,id);
+   }
+   if(kinds.size!==5||look600.size<30)throw Error('Danh mục loại và phương án 600 trong mẫu không khớp bản đã kiểm.');
+  }
+  return {code,version:v,targets,patched,read,look600,kinds};
  }
  function source(book){
   const notes=[['Sheet','Khóa cột','Nội dung trong mẫu'],['Lưu ý','STT','Giữ chung ID giữa Dữ liệu, Phụ lục và Bảng kê.']];
@@ -161,6 +176,10 @@ const Bhxh=(()=>{
     if(raw.some((v,k)=>s(v)&&!heads[k]))throw Error(sh.name+' dòng '+at+': có giá trị dưới cột không có tên.');
     const values=Object.fromEntries(heads.map((k,n)=>[k,s(raw[n])]).filter(x=>x[0]));
     const issues=validate(values,book.code,i===0);
+    const type=i===0&&book.code==='600'?book.kinds.get(values.TenLoaiKhaiBao):null;
+    const plan=type?book.look600.get(type+'|'+values.TenPhuongAn):null;
+    if(type&&!plan)issues.push('Tên phương án không đúng mục trong danh mục của tệp mẫu');
+
     const id=values.STT;
     if(i===0&&idsMain.has(id))issues.push('trùng ID lao động');
     if(i!==0&&!idsMain.has(id))issues.push('ID không có trong sheet dữ liệu chính');
@@ -206,6 +225,15 @@ const Bhxh=(()=>{
     }
     // Discard old caches for dependencies in this row; recalculate in Excel before import.
     for(const c of row.children)if(elem(c,'f'))elem(c,'v')?.remove();
+    // VNPT can read formula caches before Excel opens. Write the two verified local
+    // catalogue hits in 600 without changing or executing the template expressions.
+    if(type&&plan){
+     for(const [a,v,t,inputCol] of [['E',type,'n','D'],['G',plan,'str','F']]){
+      const cell=cells.get(a);
+      if(!cell||!elem(cell,'f')?.textContent.includes('VLOOKUP('+inputCol+rowAt+','))throw Error('Mẫu 600 thiếu công thức tra mã ở '+a+rowAt+'.');
+      cell.setAttribute('t',t);const cv=doc.createElementNS(N,'v');cv.textContent=v;cell.appendChild(cv);
+     }
+    }
    }
    const dimension=VatInput.els(sh.xml,'dimension')[0];
    if(data.length+3>maxRow&&dimension){

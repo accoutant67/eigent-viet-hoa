@@ -13,7 +13,7 @@ t('607 and 608 are different workflows even with the same Excel layout',()=>{
  a.deepEqual(B.validate({...row,Noidung_Thaydoi:'Sửa ngày sinh',HosoKemtheo:'Giấy khai sinh'},'608',true),[]);
 });
 t('630a and 630b reject other groups and impossible or reversed dates',()=>{
- const d={...row,SoBHXH:'0000000000',LoaiDeNghi:'1',LoaiCheDo:'1',MaNhomHuong:'O1',TuNgay:'09/11/2026',DenNgay:'11/11/2026',TongSoNgay:'3'};
+ const d={...row,SoBHXH:'0000000000',SoCMND:'000000000001',LoaiDeNghi:'1',LoaiCheDo:'1',MaNhomHuong:'O1',TuNgay:'09/11/2026',DenNgay:'11/11/2026',TongSoNgay:'3'};
  a.deepEqual(B.validate(d,'630a',true),[]);
  a.match(B.validate({...d,TuNgay:'31/11/2026'},'630a',true).join(),/ngày/);
  a.match(B.validate(d,'630b',true).join(),/thai sản/);

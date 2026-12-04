@@ -51,7 +51,7 @@ const BhxhForm=(()=>{
   host.replaceChildren();
   const primary=model.targets[0], workers=n('div'), add=n('button','+ Thêm người lao động','action alt');
   add.type='button';
-  const groupRows=new Map();let serial=0;
+  const groupRows=new Map();let serial=0,addPrimary=null;
   for(const [j,sh] of model.targets.entries()){
    const entries=[];
    let slot,addButton;
@@ -92,13 +92,22 @@ const BhxhForm=(()=>{
     entries.forEach((r,k)=>{r.legend.textContent=j===0?'Người lao động '+(k+1)+' · ID '+r.id:sh.name+' · dòng '+(k+1);r.rm.disabled=j===0&&entries.length===1;});
     addButton.disabled=entries.length>=100;
    }
+   if(j===0)addPrimary=values=>{
+    const empty=entries.find(r=>[...r.controls.values()].every(x=>!x.value));
+    if(empty){
+     for(const [k,v] of Object.entries(values))if(v&&empty.controls.has(k))empty.controls.get(k).value=v;
+     return empty.id;
+    }
+    if(entries.length>=100)throw Error('Mỗi hồ sơ nhập tối đa 100 người.');
+    entry({values});return entries.at(-1).id;
+   };
    addButton.addEventListener('click',()=>entry());
    if(j===0)host.prepend(workers,add);
    const prior=Array.isArray(saved?.[sh.name])?saved[sh.name].slice(0,100):[];
    for(const p of prior)entry(p);
    if(j===0&&!prior.length)entry();
   }
-  return {snapshot(){
+  return {addValues(values){return addPrimary(values);},snapshot(){
    const result=Object.fromEntries([...groupRows].map(([key,list])=>[key,list.map(r=>({
     id:r.id,values:Object.fromEntries([...r.controls].map(([k,e])=>[k,e.value]).filter(([,v])=>v!==''))
    })).filter(r=>Object.keys(r.values).length)]));
