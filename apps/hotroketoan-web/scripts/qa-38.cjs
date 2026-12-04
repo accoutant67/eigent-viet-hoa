@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {records}=require('../dist/workflow-registry.js');
+const {ORIGIN,checkLiveRoute}=require('./qa-live-marker.cjs');
 const cases={
  mst:'Đối chiếu 3 Excel với một dòng chưa có MST và một dòng CCCD trùng; chỉ dòng hợp lệ vào 05ĐK-TH .xls, ngoại lệ tách riêng; thử đọc bằng HTKK.',
  'doi-mst':'Hai nhóm có/chưa có MST và một kết quả mâu thuẫn; tổng nhóm khớp tổng đầu vào, giữ ngoại lệ và số 0 đầu; không cho cùng CCCD vào hai nhóm.',
@@ -47,18 +48,12 @@ const cases={
 };
 const active=records.filter(r=>r.route&&r.release!=='candidate');
 async function checkLive(base){
- const baseUrl=new URL(base);if(baseUrl.origin!=='https://skillketoan.pages.dev')throw Error('Only the project production origin is supported.');
+ if(new URL(base).origin!==ORIGIN)throw Error('Only the project production origin is supported.');
  const routes=[...new Set([...active.map(r=>r.route.split('#')[0]||'/'),'/tndn','/tra-luat','/excel-xml'])];
- const result=await Promise.allSettled(routes.map(async route=>{
-  const response=await fetch(new URL(route,baseUrl),{signal:AbortSignal.timeout(12000)});
-  assert.equal(response.status,200,route);
-  const responseText=await response.text();
-  assert.match(responseText,/<title>[^<]*Skill Kế Toán|<title>Skill Kế Toán/i,route);
-  return route;
- }));
- for(const [i,x] of result.entries())console.log(x.status==='fulfilled'?'PASS live page':'HOLD live page',routes[i],x.reason?.message??'');
- if(result.some(x=>x.status==='rejected'))process.exitCode=1;
- return {checks:routes.length,readable:result.filter(x=>x.status==='fulfilled').length};
+ const result=await Promise.all(routes.map(route=>checkLiveRoute(route)));
+ for(const x of result)console.log(x.ok?'PASS live route':'HOLD live route',x.route,x.detail);
+ if(result.some(x=>!x.ok))process.exitCode=1;
+ return {checks:routes.length,verifiedRoutes:result.filter(x=>x.ok).length};
 }
 function matrix(){
  assert.equal(records.length,38);assert.deepEqual(Object.keys(cases).sort(),records.map(x=>x.id).sort());
