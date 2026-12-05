@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Soát xét BCTC · Skill Kế Toán</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/journal.css">
-<script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script><script src="/vat-engine.js" defer></script><script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/balance-reconcile-engine.js?v=account-levels-20261206" defer></script><script src="/bctc-template.js" defer></script><script src="/bctc-ui.js?v=journal-handoff-20261206" defer></script></head>
+<script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script><script src="/vat-engine.js" defer></script><script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/balance-reconcile-engine.js?v=account-levels-20261206" defer></script><script src="/bctc-template.js" defer></script><script src="/bctc-ui.js?v=journal-handoff-20261206" defer></script><script src="/annual-book.js?v=20261206-r1" defer></script><script src="/annual-book-sample.js?v=20261206-r1" defer></script><script src="/annual-book-ui.js?v=20261206-r1" defer></script></head>
 <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">Xử lý trên thiết bị</span></header>
 <main><section class="hero htkk-hero"><div><p class="eyebrow">BÁO CÁO TÀI CHÍNH</p><h1>Soát xét bảng cân đối</h1><p>Thả bảng cân đối phát sinh đã kiểm và bảng phân loại tài khoản. Sau khi khớp số, tải bảng soát xét hoặc điền ba chỉ tiêu tổng vào mẫu Excel bạn chọn.</p></div></section>
 <div class="htkk-entry"><div><b>Soát xét nội bộ, chưa phải bộ BCTC để nộp</b><p>Không tự chọn chế độ, tự kết chuyển hoặc lập báo cáo kết quả kinh doanh, lưu chuyển tiền tệ và thuyết minh. Tệp không tải lên máy chủ.</p></div></div>
@@ -27,4 +27,17 @@
 <p>Ghi tên sheet, mã nhóm, địa chỉ ô nhãn và nhãn đúng như trong mẫu, sau đó là địa chỉ hai ô dư đầu và cuối kỳ trong cùng dòng. Hai ô số phải thực sự trống, không có số 0 hoặc công thức. Chức năng chỉ điền tổng; không ghi đè mẫu gốc.</p>
 <p id="bctc-template-status" class="status" role="status" aria-live="polite"></p><button class="action alt" id="bctc-fill" type="button" disabled>Điền và tải XLSX</button>
 </details></section></div>
+<section class="workspace" id="bo-so-gia-lap" aria-labelledby="annual-demo-title">
+<h2 id="annual-demo-title">Thử từ nhật ký cả năm đến BCTC</h2>
+<p>Phần riêng dùng 22 chứng từ giả lập đã định khoản, không dùng tệp ở bảng phía trên. Bộ Excel có nhật ký, cân đối tài khoản, sổ tiền đối chứng, phần soát xét B01/B02/B03 và lịch số liệu cho B09. Chưa phải bộ biểu pháp định, không dùng để nộp.</p>
+<label for="annual-book-case">Tình huống thử</label>
+<select id="annual-book-case">
+<option value="balanced">Đủ chứng từ, sổ tiền khớp</option>
+<option value="mismatch">Sổ tiền lệch đúng 1 đồng</option>
+<option value="missing">Sổ tiền thiếu 1 dòng</option>
+</select>
+<div class="row"><button type="button" id="annual-book-run" class="action">Chạy bộ sổ giả lập</button><button type="button" id="annual-book-save" class="action alt" disabled>Chọn định dạng xuất thử</button></div>
+<dialog id="annual-book-choice" aria-labelledby="annual-book-title"><h3 id="annual-book-title">Bạn muốn xuất Excel hay XML?</h3><p>Chỉ xuất Excel 8 sheet đối chứng, chưa xác minh XML. Không dùng để nộp.</p><div class="row"><button id="annual-book-xlsx" type="button" class="action">Tạo tệp Excel giả lập</button><button type="button" class="action alt" disabled>XML (chưa xác minh)</button><button id="annual-book-cancel" type="button" class="action alt">Hủy</button></div></dialog>
+<div id="annual-book-downloads" class="row" aria-live="polite"></div><p role="status" class="status" id="annual-book-result">Chưa chạy.</p>
+</section>
 <footer><a href="/">Về Skill Kế Toán</a> · Không gửi báo cáo ra ngoài.</footer></main></body></html>
