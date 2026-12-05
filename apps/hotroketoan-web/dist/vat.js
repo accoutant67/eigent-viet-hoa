@@ -26,8 +26,24 @@
   catch(e){if(/CSV|TSV/i.test(e.message||''))throw Error('Không đọc được gói Excel. Hãy lưu lại dưới dạng Excel .xlsx rồi thử lại.');throw e;}
  }
  function setFile(x,side=''){
-  if(!side){clear('buy');clear('sell');}else clear('');
-  isSample=false;invalidate();const su=side?'-'+side:'';
+  const fromDemo=isSample, wasReviewed=Boolean(last), wasCombined=Boolean(file);
+  const replaced=Boolean(file||(side?split[side]:split.buy||split.sell));
+  if(fromDemo){
+   for(const source of ['', 'buy','sell'])clear(source);
+   for(const id of ['mst','opening','deduct'])f(id).value='';
+   f('scope').checked=false;
+  }else{
+   if(!side){clear('buy');clear('sell');}else clear('');
+   if(replaced||wasReviewed){
+    f('scope').checked=false;
+    // The confirmed deductible input tax depends on the reviewed invoice set.
+    if(side!=='sell'||wasCombined)f('deduct').value='';
+   }
+  }
+  isSample=false;invalidate(
+   fromDemo?'Đã bỏ số và mã số thuế giả lập. Nhập thông tin hồ sơ đang rà soát.':
+   (replaced||wasReviewed)?'Nguồn đã đổi. Kiểm lại phạm vi và các số cần xác nhận.':''
+  );const su=side?'-'+side:'';
   if(side)split[side]=null;else file=null;
   if(!x){f('filename'+su).textContent='Chưa chọn tệp.';return;}
   if(!validFile(x)){
@@ -87,7 +103,12 @@
    last=x.complete?x:null;draw(x);f('status').textContent=x.complete?'Đã điền bảng kê. Kiểm chỉ tiêu rồi xác nhận để tải.':'Đã rà dữ liệu; cần xử lý ngoại lệ trước.';
   }catch(e){if(tick===rev)f('status').textContent=e.message||'Không đọc được tệp.';}
  }
- for(const id of inputs)f(id).addEventListener(id==='scope'?'change':'input',()=>invalidate());
+ for(const id of inputs)f(id).addEventListener(id==='scope'?'change':'input',()=>{
+  if(!['period','ver','mst'].includes(id)){invalidate();return;}
+  const hadChecks=f('scope').checked||f('opening').value!==''||f('deduct').value!=='';
+  f('scope').checked=false;f('opening').value='';f('deduct').value='';
+  invalidate(hadChecks?'Đã đổi mẫu, kỳ hoặc MST. Nhập lại [22], [25] và xác nhận mới.':'');
+ });
  function bindDrop(suf,onFile,onInvalid){
   const drop=f('drop'+suf), input=f('file'+suf);
   input.addEventListener('change',e=>onFile(e.target.files?.[0]));

@@ -5,6 +5,12 @@ const VatDraft=(()=>{
  const labels={22:'Thuế GTGT còn được khấu trừ kỳ trước (người dùng cung cấp)',23:'Giá trị mua vào',24:'Thuế GTGT mua vào','23a':'Giá trị hàng nhập khẩu (trong [23])','24a':'Thuế GTGT hàng nhập khẩu (trong [24])',25:'Thuế GTGT đủ điều kiện khấu trừ (người dùng cung cấp)',26:'Doanh thu không chịu thuế',27:'Doanh thu chịu thuế trong phạm vi soát xét',28:'Thuế bán ra trong phạm vi soát xét',29:'Doanh thu bán ra chỉ tiêu 29',30:'Doanh thu bán ra chỉ tiêu 30',31:'Thuế bán ra chỉ tiêu 31',32:'Doanh thu bán ra chỉ tiêu 32','32a':'Doanh thu bán ra chỉ tiêu 32a',33:'Thuế bán ra chỉ tiêu 33',34:'Tổng doanh thu bán ra trong phạm vi soát xét',35:'Thuế GTGT bán ra trong phạm vi soát xét',36:'Chênh lệch phát sinh trong kỳ (trong phạm vi soát xét)'};
  const order=['22','23','24','23a','24a','25','26','27','28','29','30','31','32','32a','33','34','35','36'];
  const allowed=Object.keys(map);
+ const excelLimit=999999999999999;
+ const fitsExcel=v=>Number.isSafeInteger(v)&&Math.abs(v)<=excelLimit;
+ const precisionMessage='Số nguyên VND vượt 15 chữ số Excel lưu chính xác. Không xuất tệp để tránh đổi số.';
+ const assertExportPrecision=x=>{
+  if(Object.values(x.summary).some(v=>v!==null&&!fitsExcel(v))||x.rows.some(r=>![r.net,r.vat,r.gross].every(fitsExcel)))throw Error(precisionMessage);
+ };
  const norm=v=>String(v??'').trim();
  const idok=s=>/^\d{10}(?:-?\d{3})?$/.test(s);
  const idkey=s=>s.replace(/-/g,'');
@@ -94,7 +100,7 @@ const VatDraft=(()=>{
   summary['34']=summary['26']+summary['27'];
   summary['35']=summary['28'];
   summary['36']=deductible===null?null:summary['35']-deductible;
-  if(Object.values(summary).some(v=>v!==null&&!Number.isSafeInteger(v)))errors.push({ref:'Tổng',reason:'Tổng vượt giới hạn số nguyên chính xác'});
+  for(const k of order)if(summary[k]!==null&&!fitsExcel(summary[k]))errors.push({ref:'['+k+']',reason:precisionMessage});
   if(deductible!==null&&deductible>summary['24'])errors.push({ref:'[25]',reason:'[25] vượt [24] của bộ hóa đơn. Rà điều kiện và dữ liệu theo kỳ; không tự ghi số.'});
   return {version:ver,period:p.text,taxpayer:mst,rows:accepted,errors,summary,lineCount:lines.length,complete:errors.length===0&&accepted.length>0};
  }
@@ -107,6 +113,7 @@ const VatDraft=(()=>{
  const details=x=>['Mua','Bán'].flatMap(dir=>x.rows.filter(r=>r.dir===dir)).map(r=>[r.ref,r.day,r.dir,r.series,r.no,r.sell,r.buy,r.code,r.taxCode,r.net,r.vat,r.gross]);
  function xml(x){
   if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
+  assertExportPrecision(x);
   const totals=order.map(k=>'<ChiTieu ma="'+k+'"'+(x.summary[k]===null?' trangThai="CHUA_XAC_NHAN"/>':'> '+x.summary[k]+' </ChiTieu>')).join('');
   const invoices=details(x).map(r=>'<HoaDon>'+r.map((v,i)=>'<Truong cot="'+(i+1)+'">'+e(v)+'</Truong>').join('')+'</HoaDon>').join('');
   return xmlDecl+'\n<SoatXetGTGT xmlns="urn:skill-ke-toan:vat-review:v1" trangThai="DU_THAO_KHONG_NOP"><PhienBan>'+e(x.version)+'</PhienBan><Ky>'+e(x.period)+'</Ky><MST>'+e(x.taxpayer)+'</MST><GhiChu>'+e(note+' '+scope)+'</GhiChu><ChiTieuTongHop>'+totals+'</ChiTieuTongHop><HoaDonChiTiet>'+invoices+'</HoaDonChiTiet></SoatXetGTGT>';
@@ -146,6 +153,7 @@ const VatDraft=(()=>{
  }
  function xlsx(x){
   if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
+  assertExportPrecision(x);
   const ledger=(dir)=>[[...header,'Dòng nguồn'],...x.rows.filter(r=>r.dir===dir).map(r=>[r.day,r.no,r.series,r.sell,r.buy,'NORMAL',r.net,r.vat,r.gross,r.code,r.taxCode,r.ref])];
   return workbook({
    'ChiTieu':[['Mã chỉ tiêu','Diễn giải','VND (dự thảo)','Trạng thái'],...order.map(k=>[k,labels[k],x.summary[k],x.summary[k]===null?'Chưa xác nhận':'Soát xét'])],

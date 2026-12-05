@@ -90,6 +90,8 @@ const VatTemplate=(()=>{
     const ver=review?.version, plan=Object.hasOwn(plans,ver)?plans[ver]:null, summary=review?.summary;
     if(!plan||!review.complete||review.errors?.length||!summary)
       throw Error('Hãy hoàn thành bước soát dữ liệu và xử lý ngoại lệ trước.');
+    if(Object.values(summary).some(v=>v!==null&&(!Number.isSafeInteger(v)||Math.abs(v)>999999999999999)))
+      throw Error('Chỉ tiêu vượt 15 chữ số Excel lưu chính xác. Không điền mẫu khi số có thể bị đổi.');
     if(summary['22']==null||summary['25']==null)
       throw Error('Excel theo mẫu cần [22] và [25] đã xác nhận, kể cả khi là 0; không tự suy từ ô trống.');
     for(const code of Object.keys(plan.input))

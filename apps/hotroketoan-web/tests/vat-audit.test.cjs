@@ -21,3 +21,27 @@ t('Higher input deduction cannot silently alter the result of a synthetic contro
  a.equal(v.complete,false);a.ok(v.errors.some(x=>x.ref==='[25]'&&/vượt/.test(x.reason)));
  a.throws(()=>K.verify(v),/chưa có tập/);
 });
+t('Exact Excel limit: per-indicator inputs fit, but a 16-digit derived total blocks both exports',()=>{
+ const raw=Array.from({length:101},(_,i)=>['2026-07-02',String(i+1),'CAP','0000000001','0000000002','NORMAL',
+  i===100?'100':(i===99?'9999999999998':'9999999999999'),'0',
+  i===100?'100':(i===99?'9999999999998':'9999999999999'),i<50?'26':'29','']);
+ const wrap=records=>V.fromSheets([{name:'TEST',rows:[V.header,...records]}]);
+ const cap=V.review(wrap(raw),settings);
+ a.equal(cap.summary['34'],999999999999999);
+ a.equal(cap.complete,false,'deductible must not be fabricated when no VAT inputs');
+ const opt={...settings,deductible:'0'};
+ a.equal(V.review(wrap(raw),opt).complete,true);
+ raw[100][6]=raw[100][8]='101';
+ const d=V.review(wrap(raw),opt);
+ a.equal(d.summary['34'],1000000000000000);
+ a.ok(d.summary['26']<1000000000000000&&d.summary['27']<1000000000000000);
+ a.equal(d.complete,false);a.ok(d.errors.some(e=>e.ref==='[34]'&&e.reason.includes('15 chữ số')));
+ a.throws(()=>V.xlsx({...d,complete:true}),/15 chữ số/);
+ a.throws(()=>V.xml({...d,complete:true}),/15 chữ số/);
+});
+
+t('Filling a template rejects a derived 16-digit total before attempting to open the template',async()=>{
+ const T=require('../dist/vat-template.js');
+ await a.rejects(T.fill(null,{version:'TT80',complete:true,errors:[],summary:{'22':0,'25':0,'34':1000000000000000}}),/15 chữ số/);
+ await a.rejects(T.fill(null,{version:'TT80',complete:false,summary:{'34':1000000000000000}}),/hoàn thành bước soát/);
+});
