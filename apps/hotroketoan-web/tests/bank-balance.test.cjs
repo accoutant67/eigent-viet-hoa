@@ -53,7 +53,13 @@ test('Bank page entry: demo, Excel upload mismatch, and stale result cleared on 
   a.match(result.textContent,/1\.500\.000/);
   const finish=$('bank-balance-end');finish.value='1491000';finish.dispatchEvent(new w.Event('input'));
   a.equal(result.textContent,'');a.equal(status.textContent,'Chưa kiểm.');
-  Object.defineProperty($('bank-balance-file'),'files',{value:[file('sao-ke-gia-lap',[bank.balanceHeaders,['01','VAO',700000],['02','RA',192000],['03','PHI',8000]])]});
+  const open=$('bank-balance-start'),confirm=$('bank-balance-confirm'),input=$('bank-balance-file');
+  a.equal(open.value,'');a.equal(confirm.checked,false);
+  Object.defineProperty(input,'files',{value:[file('sao-ke-gia-lap',[bank.balanceHeaders,['01','VAO',700000],['02','RA',192000],['03','PHI',8000]])]});
+  input.dispatchEvent(new w.Event('change'));a.equal(confirm.checked,false);
+  await $('bank-balance-run').onclick();a.match(status.textContent,/Xác nhận/);
+  open.value='1000000';open.dispatchEvent(new w.Event('input'));confirm.checked=true;
+  confirm.dispatchEvent(new w.Event('change'));
   await $('bank-balance-run').onclick();
   a.match(status.textContent,/Lệch số dư/);
   a.match(result.textContent,/-9\.000/);
