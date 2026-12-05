@@ -2,6 +2,8 @@
 (()=>{
 const $=x=>document.getElementById(x), fmt=new Intl.NumberFormat('vi-VN');
 let r=null,rev=0, mode=false, posts=null, accounts=null;
+let scope=$('jour-period').value.trim();
+const sources=['jour-posts','jour-accounts'];
 const btn=$('jour-export'), check=$('jour-confirm');
 function elt(tag,text,cls){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(cls)e.className=cls;return e;}
 function reset(){
@@ -11,13 +13,27 @@ function set(id,file){
  mode=false;if(id==='jour-posts')posts=file;else accounts=file;reset();
  $(id+'-name').textContent=file?.name||'Chưa chọn tệp.';
 }
-for(const id of ['jour-posts','jour-accounts']){
+for(const id of sources){
  $(id).onchange=e=>set(id,e.target.files?.[0]||null);
  const drop=$(id+'-drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
  drop.ondragleave=()=>drop.classList.remove('over');
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');$(id).value='';if(e.dataTransfer?.files?.length!==1){reset();if(id==='jour-posts')posts=null;else accounts=null;mode=false;$(id+'-name').textContent='Chưa chọn tệp.';$('jour-status').textContent='Mỗi ô chỉ nhận một tệp Excel .xlsx.';return;}set(id,e.dataTransfer.files[0]);};
 }
-$('jour-period').oninput=reset;
+function clearSources(label){
+ posts=null;accounts=null;
+ for(const id of sources){$(id).value='';$(id+'-name').textContent=label;}
+}
+function updateScope(){
+ const period=$('jour-period').value.trim();
+ if(period===scope)return;
+ const changed=/^\d{4}-(0[1-9]|1[0-2])$/.test(scope)||mode;
+ scope=period;reset();
+ if(changed){
+  mode=false;clearSources('Chưa chọn tệp.');
+  $('jour-status').textContent='Đã đổi kỳ. Chọn lại nhật ký và danh mục có số dư đúng kỳ mới.';
+ }
+}
+$('jour-period').oninput=updateScope;$('jour-period').onchange=updateScope;
 const fromArrays=(headers,data)=>data.map((row,i)=>({line:i+2,...Object.fromEntries(headers.map((key,j)=>[key,String(row[j]??'').trim()]))}));
 const postingSource=async file=>{
  if(!file)throw Error('Thiếu nhật ký Excel.');
@@ -48,7 +64,7 @@ function lineTable(result){
 }
 function draw(result){
  const parent=$('jour-result');
- parent.append(elt('p','Dòng đạt: '+result.accepted+' · Lỗi: '+result.issues.length+' · Cảnh báo: '+result.warnings.length));
+ parent.append(elt('p',(result.isDemo?'Giả lập · ':'')+'Dòng đạt: '+result.accepted+' · Lỗi: '+result.issues.length+' · Cảnh báo: '+result.warnings.length));
  for(const [xs,label] of [[result.issues,'Lỗi chặn xuất'],[result.warnings,'Cảnh báo phải rà']])if(xs.length){
   parent.append(elt('h3',label));const ul=elt('ul',null);
   for(const v of xs.slice(0,50))ul.append(elt('li',v.source+(v.line?' · dòng dữ liệu '+v.line:'')+': '+v.reason));
@@ -61,21 +77,26 @@ function draw(result){
  $('jour-status').textContent=result.out?'Đã đối chiếu tổng với các dòng nguồn.':'Chưa xuất được; kiểm tra lại các lỗi bên dưới.';
 }
 $('jour-run').onclick=async()=>{
- reset();const run=rev;$('jour-status').textContent='Đang kiểm…';
+ updateScope();reset();const run=rev;$('jour-status').textContent='Đang kiểm…';
  try{
   if(!mode&&!accounts)throw Error('Thiếu danh mục tài khoản Excel.');
   const [input,defs]=mode?[{rows:fromArrays(Journal.cols,Journal.seedPosts),legs:false},fromArrays(Journal.accounts,Journal.seedAccounts)]:
    await Promise.all([postingSource(posts),XlsxWorkflow.read(accounts,{columns:Journal.accounts})]);
   if(run!==rev)return;
-  r=Journal.review(input.rows,defs,$('jour-period').value.trim(),input.legs);
+  r=Journal.review(input.rows,defs,scope,input.legs);r.isDemo=mode;
   draw(r);
  }catch(e){if(run===rev)$('jour-status').textContent=e.message;}
 };
 function save(name,rows,sheet){XlsxWorkflow.save(name,{[sheet]:rows});}
-$('jour-use-seed').onclick=()=>{mode=true;posts=null;accounts=null;for(const id of ['jour-posts','jour-accounts']){$(id).value='';$(id+'-name').textContent='Đang dùng dữ liệu giả lập.';}$('jour-period').value='2026-07';$('jour-run').click();};
+$('jour-use-seed').onclick=()=>{mode=true;clearSources('Đang dùng dữ liệu giả lập.');scope='2026-07';$('jour-period').value=scope;$('jour-run').click();};
 $('jour-sample-posts').onclick=()=>save('nhat_ky_mau_gia_lap.xlsx',[Journal.cols,...Journal.seedPosts],'Nhat ky');
 $('jour-sample-accounts').onclick=()=>save('tai_khoan_mau_gia_lap.xlsx',[Journal.accounts,...Journal.seedAccounts],'Danh muc');
 if($('jour-sample-legs'))$('jour-sample-legs').onclick=()=>save('nhat_ky_nhieu_dong_mau_gia_lap.xlsx',[Journal.legCols,['2026-07-03','CT01','1','156','Nợ','250000'],['2026-07-03','CT01','2','331','Có','200000'],['2026-07-03','CT01','3','112','Có','50000']],'Nhat ky');
 check.querySelector('input').onchange=e=>{btn.disabled=!r?.out||r.warnings.length>50||!e.target.checked;};
-btn.onclick=()=>{try{if(!r?.out||r.warnings.length>50)return;save('can_doi_phat_sinh_soat_xet_'+r.period+'.xlsx',Journal.resultRows(r,check.querySelector('input').checked),'Can doi');}catch(e){$('jour-status').textContent=e.message;}};
+btn.onclick=()=>{try{if(!r?.out||r.warnings.length>50)return;const approval=check.querySelector('input').checked;
+ XlsxWorkflow.save((r.isDemo?'gia_lap_':'')+'can_doi_phat_sinh_soat_xet_'+r.period+'.xlsx',{
+ 'Can doi':Journal.resultRows(r,approval),
+ 'Pham vi':[['Kỳ',r.period],['Nguồn',r.isDemo?'Dữ liệu giả lập, không ghi sổ':'Tệp nguồn đã cung cấp'],
+ ['Số dư đầu kỳ',r.opening?'Có, theo dữ liệu nhập':'Không có; dư đầu và cuối để trống'],
+ ['Phạm vi','Soát xét bảng cân đối phát sinh; không khóa sổ hoặc lập BCTC.']]});}catch(e){$('jour-status').textContent=e.message;}};
 })();
