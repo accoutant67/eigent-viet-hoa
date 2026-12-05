@@ -19,9 +19,42 @@
   clear();
  }
  $('file').onchange=()=>newFile($('file').files);
- $('period').oninput=clear;$('confirm').onchange=clear;
+ function scopeChanged(){
+  if(demo&&$('period').value!==demoPeriod){
+   demo=false;$('file-status').textContent='Chưa chọn tệp.';
+  }
+  $('confirm').checked=false;clear();
+ }
+ $('period').oninput=scopeChanged;$('period').onchange=scopeChanged;$('confirm').onchange=clear;
  $('drop').ondragover=e=>e.preventDefault();
  $('drop').ondrop=e=>{e.preventDefault();$('file').value='';newFile(e.dataTransfer.files);};
+ async function readSource(file){
+  // The common XLSX reader deliberately returns strings, so it otherwise
+  // loses the evidence that an Excel employee code was stored as a number.
+  // Reopen this already-validated in-memory file for native cell types only.
+  let raw,source;
+  const reader={
+   zipReader:VatInput.zipReader,
+   async getSheets(trustedFile){
+    raw=await trustedFile.arrayBuffer();
+    source=await VatInput.getSheets(trustedFile);
+    return source;
+   }
+  };
+  const entries=await X.read(file,{columns:heads,maxRows:10000,reader});
+  const model=source[0],header=model.rows.find(row=>row.some(value=>String(value??'').trim()));
+  const idCol=header.findIndex(value=>String(value??'').trim().toLowerCase()==='ma_nv');
+  const native=XLSX.read(raw,{type:'array',raw:true,cellFormula:false,cellHTML:false,cellText:false});
+  const nativeSheet=native.Sheets[model.name];
+  if(!nativeSheet||native.SheetNames.length!==1||idCol<0)throw Error('Không đối chiếu được kiểu ô của cột mã nhân viên.');
+  for(const row of entries){
+   if(!row.ma_nv)continue; // Blank remains an ordinary per-row reconciliation error.
+   const ref=XLSX.utils.encode_cell({r:row.line-1,c:idCol}), cell=nativeSheet[ref];
+   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==row.ma_nv)
+    throw Error('Mã nhân viên ở dòng Excel '+row.line+' không lưu dạng Văn bản. Đối chiếu mã gốc (kể cả số 0 đầu), rồi nhập lại dạng Văn bản; không chỉ đổi định dạng ô.');
+  }
+  return entries;
+ }
  function parse(entries,period){
   const rowMap=entries.map(x=>x.line);
   const rows=entries.map(x=>Object.fromEntries(keys.map((field,i)=>[field,x[heads[i]]])));
@@ -57,7 +90,7 @@
    if(isDemo)entries=demoRows.map((row,i)=>Object.fromEntries([['line',i+2],...heads.map((h,j)=>[h,row[j]])]));
    else{
     if(!file||!/\.xlsx$/i.test(file.name)||!file.size||file.size>5*1024*1024)throw Error('Chọn đúng một tệp Excel .xlsx, tối đa 5 MB.');
-    entries=await X.read(file,{columns:heads,maxRows:10000});
+    entries=await readSource(file);
    }
    const local=parse(entries,period);
    if(token!==revision)return;

@@ -71,3 +71,41 @@ test('formula source is refused; excessive numeric precision stays text in repor
   a.equal(sheets().DoiChieu.M2.v,'9007199254740993');a.equal(sheets().DoiChieu.M2.t,'s');
  }finally{dom.window.close();}
 });
+test('numeric employee identifiers with zero-padding cannot silently become another person',{skip:!enabled},async()=>{
+ const {dom,$,drop,sheets}=env();
+ try{
+  $('period').value='2026-11';
+  // 1 displays as 001, but its original employee ID is ambiguous. Refuse even if the totals balance.
+  const input=[base,['001','2026-11',1001,499,125,50,25,1300],[1,'2026-11',901,99,90,10,1,899]];
+  drop(fake(input,sh=>{sh.A3.z='000';}));
+  $('confirm').checked=true;await $('run').onclick();
+  a.match($('status').textContent,/Mã nhân viên.*dòng Excel 3.*Văn bản/);
+  a.equal($('save').disabled,true);
+  // If explicitly confirmed, text 001 and text 1 are separate identifiers.
+  input[2][0]='1';
+  drop(fake(input));$('confirm').checked=true;await $('run').onclick();$('save').click();
+  a.match($('status').textContent,/2 khớp.*0 lệch.*0 không tính/);
+  const sh=sheets().DoiChieu;
+  a.deepEqual([sh.B2.v,sh.B3.v,sh.B2.t,sh.B3.t],['001','1','s','s']);
+  a.deepEqual([sh.K2.v,sh.L2.v,sh.M2.v,sh.N2.v],[1500,200,1300,0]);
+  a.deepEqual([sh.K3.v,sh.L3.v,sh.M3.v,sh.N3.v],[1000,101,899,0]);
+  a.deepEqual([sh.K4.v,sh.L4.v,sh.M4.v,sh.N4.v],[2500,301,2199,0]);
+ }finally{dom.window.close();}
+});
+test('changing months clears confirmation and detaches the demo workbook',{skip:!enabled},async()=>{
+ const {dom,w,$,drop,captured,sheets}=env();
+ function period(value){
+  $('period').value=value;$('period').dispatchEvent(new w.Event('input'));
+ }
+ try{
+  await $('demo').onclick();a.equal($('save').disabled,false);
+  period('2026-12');a.equal($('confirm').checked,false);a.equal($('save').disabled,true);
+  $('confirm').checked=true;await $('run').onclick();a.match($('status').textContent,/Chọn đúng một tệp/);
+  a.equal($('save').disabled,true);
+  drop(fake([base,['0007','2026-12',1200,100,150,10,0,1141]]));
+  $('confirm').checked=true;await $('run').onclick();$('save').click();
+  a.equal(captured.name,'doi_chieu_luong_2026-12.xlsx');a.equal(sheets().DoiChieu.N2.v,1);
+  period('2026-11');a.equal($('confirm').checked,false);
+  await $('run').onclick();a.match($('status').textContent,/xác nhận/);a.equal($('save').disabled,true);
+ }finally{dom.window.close();}
+});
