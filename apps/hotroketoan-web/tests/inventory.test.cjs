@@ -38,8 +38,10 @@ test('Inventory page uploads two Excel workbooks, downloads workbook, and invali
   w.XLSX={...XLSX,writeFile:(book,name)=>{downloaded={name,bytes:XLSX.write(book,{type:'buffer',bookType:'xlsx'})};}};
   w.eval(['vat-input','xlsx-workflow','inventory-core','inventory-ui'].map(x=>fs.readFileSync(path.join(here,x+'.js'),'utf8')).join('\n'));
   $('inv-sample').click();a.match($('inv-status').textContent,/2\/2 dòng đã tính/);
-  function input(id,rows){
-   const b=XLSX.utils.book_new(),ctl=$(id);XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet(rows),'Nguon');
+  function input(id,rows,padded){
+   const b=XLSX.utils.book_new(),ctl=$(id), sheet=XLSX.utils.aoa_to_sheet(rows);
+   if(padded)sheet[padded].z='0000';
+   XLSX.utils.book_append_sheet(b,sheet,'Nguon');
    const data=XLSX.write(b,{type:'buffer',bookType:'xlsx'});
    Object.defineProperty(ctl,'files',{configurable:true,value:[{name:id+'.xlsx',size:data.length,arrayBuffer:async()=>Uint8Array.from(data).buffer}]});ctl.dispatchEvent(new w.Event('change'));
   }
@@ -50,6 +52,11 @@ test('Inventory page uploads two Excel workbooks, downloads workbook, and invali
   $('inv-save').click();a.equal(downloaded.name,'Doi-chieu-kho-2026-11.xlsx');
   const reopened=XLSX.read(downloaded.bytes,{type:'buffer'});
   a.equal(reopened.Sheets.NhapXuatTon.A2.v,'0009');a.equal(reopened.Sheets.NhapXuatTon.F2.v,'1.5');
+  input('inv-opening',[['ma_hang','don_vi','ton_dau','ton_cuoi_doi_chieu'],[9,'cái','1','1.5']],'A2');
+  await $('inv-run').onclick();a.match($('inv-status').textContent,/Tồn đầu.*ma_hang dòng Excel 2.*Văn bản/);a.equal($('inv-save').disabled,true);
+  input('inv-opening',[['ma_hang','don_vi','ton_dau','ton_cuoi_doi_chieu'],['0009','cái','1','1.5']]);
+  input('inv-moves',[['ngay','so_ct','dong','ma_hang','don_vi','loai','so_luong'],['2026-11-07',1,'1','0009','cái','NHAP','0.5']],'B2');
+  await $('inv-run').onclick();a.match($('inv-status').textContent,/Nhập xuất.*so_ct dòng Excel 2.*Văn bản/);a.equal($('inv-save').disabled,true);
   $('inv-period').value='2026-12';$('inv-period').dispatchEvent(new w.Event('input'));a.equal($('inv-save').disabled,true);
  }finally{dom.window.close();}
 });
