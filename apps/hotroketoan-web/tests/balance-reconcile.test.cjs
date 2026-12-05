@@ -145,3 +145,15 @@ test('Journal XLSX -> B01 XLSX: closed expense turnover 1m; assets 1.1m, liabili
   a.deepEqual(balance.closedProfitLoss.map(x=>[x.account,x.debit,x.credit]),[['642',1000000n,1000000n]]);
  }finally{dom.window.close();}
 });
+test('Balanced duplicated parent and child accounts must not inflate B01',()=>{
+ const source=[['112','100','0','0','0','100','0'],['1121','100','0','0','0','100','0'],['411','0','100','0','0','0','100'],['411-01','0','100','0','0','0','100']];
+ const mapping=[['112','TAI_SAN','THONG_THUONG'],['1121','TAI_SAN','THONG_THUONG'],['411','VON_CHU_SO_HUU','THONG_THUONG'],['411-01','VON_CHU_SO_HUU','THONG_THUONG']];
+ const x=run(source,mapping);
+ a.deepEqual(x.sourceControl,{opening:0n,movement:0n,closing:0n});
+ a.equal(x.difference.closing,0n);
+ a.deepEqual(x.issues.filter(i=>i.code==='SOURCE_ACCOUNT_LEVELS').map(i=>i.account),['1121','411-01']);
+ lacks(x,'SOURCE_ACCOUNT_LEVELS');
+ const detailOnly=source.map(r=>r[0]==='112'||r[0]==='411'?[r[0],...Array(6).fill('0')]:r);
+ const clean=run(detailOnly,mapping);
+ a.equal(clean.out,true);a.equal(clean.groups.TAI_SAN.closing,100n);
+});

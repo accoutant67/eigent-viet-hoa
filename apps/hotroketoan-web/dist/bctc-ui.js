@@ -30,7 +30,7 @@
   defaults[id]=$(id+'-name').textContent;
   const basic=id==='source'||id==='mapping', drop=$(id+'-drop');
   const set=(file,msg)=>{
-   if(basic&&demo){demo=false;$('confirm').checked=false;for(const k of ['source','mapping'])painter($(k+'-name'),files[k]?.name||defaults[k]);}
+   if(basic){leaveDemo();$('confirm').checked=false;}
    files[id]=file;(basic?reset:resetTemplate)();
    painter($(id+'-name'),file?.name||defaults[id]);
    if(msg)painter($(basic?'status':'template-status'),msg);
@@ -42,7 +42,18 @@
    set(found?.length===1?found[0]:null,found?.length===1?'':'Chỉ thả một tệp vào từng ô.');
   };
  }
- for(const id of ['business','period','confirm'])$(id).oninput=reset;
+ function leaveDemo(){
+  if(!demo)return false;
+  demo=false;$('confirm').checked=false;
+  for(const k of ['source','mapping'])painter($(k+'-name'),files[k]?.name||defaults[k]);
+  return true;
+ }
+ for(const id of ['business','period','confirm'])$(id).oninput=()=>{
+  const wasDemo=leaveDemo();
+  if(id!=='confirm')$('confirm').checked=false;
+  reset();
+  if(wasDemo)painter($('status'),'Đã thoát dữ liệu giả lập. Chọn Excel của đơn vị và bảng phân loại để đối chiếu lại.');
+ };
  const table=(caption,head,rows)=>{
   const t=node('table');t.className='jour-table';t.append(node('caption',caption));
   const h=node('thead'),r=node('tr');head.forEach(v=>{const n=node('th',v);n.scope='col';r.append(n);});h.append(r);t.append(h);
@@ -68,12 +79,36 @@
    dst.append(table('Tài khoản KQKD đã kết chuyển, không cộng vào B01',closedHeads,closedRows(r).slice(0,100)));
    if(r.closedProfitLoss.length>100)dst.append(node('p','Tải Excel để xem đủ các dòng truy vết kết chuyển.'));
   }
-  painter($('status'),'Đã đối chiếu khớp theo phân loại đã duyệt. Chưa phải báo cáo nộp.');
+  painter($('status'),demo?'Đã đối chiếu khớp trên dữ liệu giả lập. Không dùng số này làm báo cáo của đơn vị.':
+   'Đã đối chiếu khớp theo phân loại đã duyệt. Chưa phải báo cáo nộp.');
  }
  const makeRows=(cols,rows)=>rows.map((r,i)=>({line:i+2,...Object.fromEntries(cols.map((c,j)=>[c,r[j]]))}));
- async function get(file,cols,name,maxRows=10000){
+ async function get(file,cols,name,maxRows=10000,reader){
   if(!file)throw Error('Chọn tệp Excel cho '+name+'.');
-  return XlsxWorkflow.read(file,{columns:cols,maxRows});
+  return XlsxWorkflow.read(file,{columns:cols,maxRows,reader});
+ }
+ // A handwritten balance may be one sheet. Only the documented two-sheet journal export
+ // may auto-select a balance sheet; never pick a similarly named tab from an arbitrary workbook.
+ function balanceReader(period,meta){
+  return {zipReader:VatInput.zipReader,async getSheets(file){
+   const sheets=await VatInput.getSheets(file);
+   if(sheets.length!==2||!sheets.some(s=>s.name==='Can doi')||!sheets.some(s=>s.name==='Pham vi'))return sheets;
+   const rows=sheets.find(s=>s.name==='Pham vi').rows;
+   const text=v=>String(v??'').trim();
+   const meaningful=rows.map(row=>row.map(text)).filter(row=>row.some(Boolean));
+   const labels=['Kỳ','Nguồn','Số dư đầu kỳ','Phạm vi'];
+   if(meaningful.length!==labels.length||meaningful.some((row,i)=>row[0]!==labels[i]||!row[1]||row.slice(2).some(Boolean)))
+    throw Error('Sheet Pham vi không đúng cấu trúc xuất từ Kiểm nhật ký.');
+   const [,source]=meaningful[1], stated=meaningful[0][1];
+   if(source==='Dữ liệu giả lập, không ghi sổ')throw Error('Bảng cân đối giả lập từ Kiểm nhật ký không phải dữ liệu của đơn vị.');
+   if(source!=='Tệp nguồn đã cung cấp')throw Error('Sheet Pham vi không có nhãn nguồn hợp lệ.');
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(stated)||stated!==period)
+    throw Error('Kỳ trong sheet Pham vi là '+stated+'. Nhập kỳ đúng dạng YYYY-MM và khớp với bảng cân đối.');
+   if(meaningful[2][1]!=='Có, theo dữ liệu nhập')
+    throw Error('Bảng cân đối chưa có số dư đầu kỳ. Bổ sung trong Kiểm nhật ký; không tự giả định bằng 0.');
+   meta.journalPeriod=stated;
+   return sheets.filter(s=>s.name==='Can doi');
+  }};
  }
  async function run(event){
   if(event)event.preventDefault();
@@ -81,10 +116,12 @@
   painter($('status'),'Đang đối chiếu…');
   try{
    if(!business||!period)throw Error('Nhập đơn vị, phạm vi và kỳ làm việc.');
+   const meta={};
    const data=demo?[makeRows(B.sourceCols,sourceDemo),makeRows(B.mappingCols,mapDemo)]:
-    await Promise.all([get(files.source,B.sourceCols,'bảng cân đối phát sinh',10001),get(files.mapping,B.mappingCols,'bảng phân loại')]);
+    await Promise.all([get(files.source,B.sourceCols,'bảng cân đối phát sinh',10001,balanceReader(period,meta)),get(files.mapping,B.mappingCols,'bảng phân loại')]);
    if(seq!==revision)return;
    result=B.reconcile(data[0],data[1],{mappingApproved:demo||$('confirm').checked});
+   result.journalPeriod=meta.journalPeriod;
    draw(result,business,period);setButtons();
   }catch(e){if(seq===revision)painter($('status'),e.message);}
  }
@@ -103,10 +140,11 @@
   try{
    XlsxWorkflow.save('bang_can_doi_soat_xet_noi_bo.xlsx',{
     'Soat xet':[
-     ['Đơn vị / phạm vi',$('business').value.trim()],['Kỳ',$('period').value.trim()],['Mục đích','SOÁT XÉT NỘI BỘ, KHÔNG PHẢI BCTC NỘP'],
+     ['Đơn vị / phạm vi',$('business').value.trim()],['Kỳ',$('period').value.trim()],['Mục đích',demo?'DỮ LIỆU GIẢ LẬP, KHÔNG DÙNG ĐỂ NỘP':'SOÁT XÉT NỘI BỘ, KHÔNG PHẢI BCTC NỘP'],
      ['Chỉ tiêu','Dư đầu VND','Dư cuối VND'],
      ...Object.entries(groups).map(([g,label])=>[label,result.groups[g].opening,result.groups[g].closing]),
-     ['Tài sản trừ nguồn vốn',result.difference.opening,result.difference.closing]
+     ['Tài sản trừ nguồn vốn',result.difference.opening,result.difference.closing],
+     ...(result.journalPeriod?[['Kỳ ghi trong tệp Kiểm nhật ký',result.journalPeriod]]:[])
     ],
     'Truy vet':[
      ['Tài khoản','Dòng cân đối','Dòng phân loại','Nhóm','Tính chất','Dư đầu VND','Dư cuối VND'],

@@ -6,6 +6,17 @@ const BalanceReconcile = (() => {
  const groups=['TAI_SAN','NO_PHAI_TRA','VON_CHU_SO_HUU'];
  const closedGroup='KQKD_DA_KET_CHUYEN';
  const isCode=s=>/^[A-Z0-9][A-Z0-9._/-]{0,39}$/.test(s);
+ // A source must contain one posting level. Numeric account ancestors
+ // (112 / 1121) and explicit subaccount separators (112 / 112-01)
+ // are ambiguous if both have amounts. Never discard one automatically.
+ function activeAncestor(code, active){
+  for(let i=3;i<code.length;i++){
+   const prefix=code.slice(0,i), next=code[i];
+   if(!active.has(prefix))continue;
+   if((/^\d{3,}$/.test(prefix)&&/^\d+$/.test(code))||(/[._/-]/.test(next)&&/[A-Z0-9]/.test(code[i+1]||'')))return prefix;
+  }
+  return '';
+ }
  const sumKeys=[1,2,3,4,5,6];
  const uniqueRow=(a,r,line)=>Object.fromEntries([...a.map((k,j)=>[k,r[j].trim()]),['line',line]]);
  function parse(text,columns,csv){
@@ -39,6 +50,7 @@ const BalanceReconcile = (() => {
   }
   const totals=Array(6).fill(0n);
   let expected=null, sawTotal=false;
+  const active=new Map();
   for(const s of source){
    const k=String(s.tai_khoan??'').toUpperCase();
    const flag=(c,msg)=>issue(c,'trial-balance',s.line,k,msg);
@@ -52,6 +64,7 @@ const BalanceReconcile = (() => {
    if(k==='TONG'){expected=nums;continue;}
    const [od,oc,d,c,ed,ec]=nums;
    nums.forEach((n,i)=>{totals[i]+=n;});
+   if(nums.some(n=>n!==0n))active.set(k,s.line);
    if(od&&oc||ed&&ec){flag('SOURCE_BOTH_SIDES','Một tài khoản trong mẫu giản lược không được có đồng thời dư Nợ và dư Có; cần tách tài khoản chi tiết.');continue;}
    if(od-oc+d-c!==ed-ec){flag('SOURCE_ROLL_FORWARD','Dư đầu kỳ cộng phát sinh ròng không khớp số dư cuối kỳ trên dòng này.');continue;}
    const m=maps.get(k),g=m?.nhom;
@@ -76,6 +89,10 @@ const BalanceReconcile = (() => {
    }
    const cat=cats.get(g);cat.opening+=opening;cat.closing+=closing;
    trace.push({account:k,sourceLine:s.line,mappingLine:m.line,group:g,nature:m.tinh_chat,opening,closing});
+  }
+  for(const [k,line] of active){
+   const parent=activeAncestor(k,active);
+   if(parent)issue('SOURCE_ACCOUNT_LEVELS','trial-balance',line,k,'Cùng có số liệu ở tài khoản '+parent+' (dòng '+active.get(parent)+') và tài khoản chi tiết '+k+'. Dùng một cấp tài khoản hoặc đối chiếu nguồn trước khi xuất; web không tự bỏ dòng.');
   }
   if(!accounts.size)issue('SOURCE_NO_ACCOUNTS','trial-balance',0,null,'Không có dòng tài khoản.');
   if(!trace.length&&closedProfitLoss.length)issue('CLOSED_PL_ONLY','output',0,null,'Chỉ có tài khoản kết quả kinh doanh đã kết chuyển; còn thiếu tài khoản có nhóm B01 đã duyệt.');

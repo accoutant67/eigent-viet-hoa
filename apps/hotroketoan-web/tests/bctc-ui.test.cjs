@@ -59,6 +59,7 @@ test('Actual page: demo, drop accepted XLSX, export trace, reject one-dong misma
   assert.equal(reviewed.Sheets['Truy vet'].G2.v,125);
   const wrong=tr.map(v=>[...v]);wrong[1][5]='124';
   set('source',xlsx('lech.xlsx',wrong));
+  g('confirm').checked=true;
   await g('run').onclick();
   assert.equal(g('download').disabled,true);
   assert.match(g('result').textContent,/Dư đầu kỳ cộng phát sinh ròng không khớp/);
