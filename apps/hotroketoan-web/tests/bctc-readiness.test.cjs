@@ -55,3 +55,40 @@ t('Only an optional B09 item can be inapplicable with cited reason',()=>{
  expectB09(b09.map(r=>r.id==='policies'?{...r,status:'not-applicable'}:r),'B09_NOT_APPLICABLE');
  expectB09(b09.map(r=>r.id==='litigation'?{...r,status:'not-applicable',detail:' '}:r),'B09_SECTION_EVIDENCE');
 });
+
+function b01a(){
+ const id={...identity,regime:'TT133-2016'},book=Object.fromEntries(Object.entries(b).map(([k,v])=>[k,{...v,...id}]));
+ const x=Object.fromEntries(['B01','B02','B09'].map(k=>[k,{...parts[k],...id}]));
+ const p0={...profile,...id,b01:'B01a-DNN',submitToTax:false};
+ const financial={...b09.find(s=>s.id==='financial-position'),amounts:{...b01,assetsClose:'101',liabilitiesClose:'1',equityClose:'100',receivablesClose:'1',customerAdvancesClose:'1'}};
+ financial.customerBalancesClose={reviewed:true,scope:id,ref:'Chi tiết TK 131 giả',
+   rows:[{party:'ALPHA',ref:'Sổ alpha chứng từ A',debitClose:'1',creditClose:'0'},
+         {party:'BETA',ref:'Sổ beta chứng từ B',debitClose:'0',creditClose:'1'}]};
+ x.B09.sections=b09.filter(s=>s.id!=='cash-flow').map(s=>s.id===financial.id?financial:s);
+ Object.assign(x.B01,financial.amounts);
+ return {p0,book,x,financial};
+}
+t('B01a gross customer balances reject a balanced offset of two customers',()=>{
+ const {p0,book,x,financial}=b01a();
+ a.equal(assess(p0,book,x).status,'ready-for-review');
+ const offset={assetsClose:'100',liabilitiesClose:'0',equityClose:'100',receivablesClose:'0',customerAdvancesClose:'0'};
+ Object.assign(x.B01,offset);
+ Object.assign(financial.amounts,offset); // aggregate titles agree; party ledger stays independent.
+ const y=assess(p0,book,x);
+ a.equal(y.status,'blocked');a.equal(y.mayFile,false);
+ for(const c of ['131','312'])a.ok(y.issues.some(e=>e.code==='B09_CUSTOMER_GROSS'&&e.detail.includes('['+c+']')));
+ a.ok(!y.issues.some(e=>['B01_CLOSE','B09_AMOUNT_MISMATCH'].includes(e.code)));
+});
+t('B01a evidence is not implicit zero; reviewed zero and exact party keys are separate',()=>{
+ const {p0,book,x,financial}=b01a(), prior=financial.customerBalancesClose;
+ delete financial.customerBalancesClose;
+ a.ok(assess(p0,book,x).issues.some(e=>e.code==='B09_CUSTOMER_EVIDENCE'));
+ financial.customerBalancesClose={...prior,rows:[...prior.rows,{...prior.rows[1],party:' beta '}]};
+ a.ok(assess(p0,book,x).issues.some(e=>e.code==='B09_CUSTOMER_ROW'));
+ financial.customerBalancesClose={...prior,rows:[]};
+ a.ok(assess(p0,book,x).issues.some(e=>e.code==='B09_CUSTOMER_EVIDENCE'));
+ Object.assign(x.B01,{assetsClose:'100',liabilitiesClose:'0',receivablesClose:'0',customerAdvancesClose:'0'});
+ Object.assign(financial.amounts,{assetsClose:'100',liabilitiesClose:'0',receivablesClose:'0',customerAdvancesClose:'0'});
+ financial.customerBalancesClose.confirmedZero=true;
+ a.equal(assess(p0,book,x).status,'ready-for-review');
+});

@@ -11,7 +11,31 @@ const BctcReadiness=(()=>{
  ]);
  const conditional=new Set(['related-parties','commitments','litigation','subsequent-events']);
  const nonblank=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
- function checkDisclosures(parts,matches,needsCash,issue){
+ function checkCustomerBalanceClose(parts,financial,matches,issue){
+  const proof=financial?.customerBalancesClose;
+  if(proof?.reviewed!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+     [financial.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())||
+     !Array.isArray(proof.rows)||proof.rows.length>2000||
+     (!proof.rows.length&&proof.confirmedZero!==true)||(proof.rows.length&&proof.confirmedZero===true)){
+   issue('B09_CUSTOMER_EVIDENCE','Cần bảng riêng đã duyệt cùng đơn vị và kỳ cho số dư TK 131 theo khách hàng; không coi thiếu là 0.');return;
+  }
+  let receivable=0n,advance=0n;
+  const keys=new Set();
+  for(const row of proof.rows){
+   const key=nonblank(row?.party,120)?row.party.normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase():'';
+   const debit=exact(row?.debitClose),credit=exact(row?.creditClose);
+   if(!key||keys.has(key)||!nonblank(row.ref,240)||debit===null||credit===null||debit<0n||credit<0n||
+      (debit>0n&&credit>0n)||(debit===0n&&credit===0n)){
+    issue('B09_CUSTOMER_ROW','Số dư cuối kỳ theo đối tượng phải đủ số, không trùng mã và có bằng chứng; không tự bù hai vế.');return;
+   }
+   keys.add(key);receivable+=debit;advance+=credit;
+  }
+  for(const [field,total,indicator] of [['receivablesClose',receivable,'131'],['customerAdvancesClose',advance,'312']]){
+   if(!nz(exact(parts.B01?.[field]),total)||!nz(exact(financial.amounts?.[field]),total))
+    issue('B09_CUSTOMER_GROSS','B01a-DNN ['+indicator+'] và thuyết minh phải khớp tổng theo đối tượng; không bù phải thu với người mua trả trước.');
+  }
+ }
+ function checkDisclosures(parts,matches,needsCash,b01a,issue){
   const b09=parts.B09;
   if(b09?.linksVerified!==true)issue('B09_REFERENCES','Chưa duyệt đối chiếu thuyết minh với các báo cáo liên quan.');
   if(!Array.isArray(b09?.sections)||!b09.sections.length||b09.sections.length>30){
@@ -32,6 +56,7 @@ const BctcReadiness=(()=>{
    }else if(s.status!=='documented')issue('B09_SECTION_STATUS','Mục chưa xác nhận có bằng chứng hoặc không áp dụng: '+id+'.');
   }
   for(const id of expected)if(!byId.has(id))issue('B09_SECTION_MISSING','Thiếu mục bằng chứng: '+id+'.');
+  if(b01a)checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
   const cross=[
    ['financial-position','B01',['assetsOpen','assetsClose','liabilitiesOpen','liabilitiesClose','equityOpen','equityClose']],
    ['profit-and-loss','B02',['profitBeforeTax','tax','profitAfterTax']],
@@ -82,7 +107,7 @@ const BctcReadiness=(()=>{
    if([startCash,change,endCash].includes(null)||startCash+change!==endCash||
       !nz(startCash,exact(parts.B01?.cashOpen))||!nz(endCash,exact(parts.B01?.cashClose)))issue('B03_CASH','Tiền B03 chưa khớp số dư và biến động tiền theo B01.');
   }
-  if(expected.includes('B09'))checkDisclosures(parts,matches,expected.includes('B03')||!!parts.B03,issue);
+  if(expected.includes('B09'))checkDisclosures(parts,matches,expected.includes('B03')||!!parts.B03,regime==='TT133-2016'&&profile.b01==='B01a-DNN',issue);
   if(expected.includes('F01')&&parts.F01?.balancesVerified!==true)issue('F01_BALANCE','Chưa xác nhận F01 cân đầu kỳ, phát sinh và cuối kỳ.');
   return {status:issues.length?'blocked':'ready-for-review',expected,issues,mayFile:false};
  }
