@@ -46,6 +46,34 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
       try{FrameReports.render(frames,r);return 'Không chặn';}catch(e){return String(e.message);}
     }""")
     assert '1331 có số dư chưa có vị trí' in offset_result, offset_result
+    hidden_gross = page.evaluate("""async () => {
+      const s=AnnualBookSample.input(),base=AnnualBook.build(s);
+      s.accounts.push({id:'515',kind:'financeIncome',debit:'0',credit:'0'},
+        {id:'635',kind:'financeCost',debit:'0',credit:'0'});
+      function voucher(id,phase,accounts){
+        return {id,date:'2025-12-31',phase,flow:null,cashCode:null,
+          legs:accounts.map(([account,side])=>({account,side,amount:'1'}))};
+      }
+      // Synthetic remeasurements, two accruals (no cash posting), followed by closing.
+      s.journal.splice(-3,0,voucher('CT-FIN-01','regular',[['331','D'],['515','C']]),
+        voucher('CT-FIN-02','regular',[['635','D'],['331','C']]));
+      s.journal.push(voucher('KC-FIN-01','closing',[['515','D'],['911','C']]),
+        voucher('KC-FIN-02','closing',[['911','D'],['635','C']]));
+      const r=AnnualBook.build(s);
+      if(!r.ok||r.income.pat!==360000000n||r.income.operating!==450000000n||
+        r.totals.ending.assets!==base.totals.ending.assets||r.cash.move!==390000000n||
+        r.accounts.find(x=>x.id==='515').c!==1n||r.accounts.find(x=>x.id==='635').d!==1n)
+        return 'Nguồn đối chứng chưa đạt';
+      const frames=await Promise.all([0,1,2].map(i=>BctcFrameImport.read(document.querySelector('#frame-'+i).files[0],i)));
+      try{
+        const a=FrameReports.render(frames,base),b=FrameReports.render(frames,r);
+        const read=async x=>new Uint8Array(await new Blob([x.body]).arrayBuffer());
+        const x=await read(a[1]),y=await read(b[1]);
+        return x.length===y.length && x.every((v,i)=>v===y[i]) ?
+          'Không chặn; KQKD vẫn giống từng byte dù thiếu hai dòng gross' : 'Không chặn; KQKD khác';
+      }catch(e){return e.message;}
+    }""")
+    assert 'KQKD' in hidden_gross and '515' in hidden_gross, hidden_gross
     e('run').click()
     expect(e('status')).to_contain_text('Ba khung đúng')
     expect(e('proof')).to_contain_text('470.000.000')

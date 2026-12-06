@@ -4,18 +4,27 @@ const FrameReports=(()=>{
  const addr=/^[DE][1-9]\d{0,3}$/;
  const scope={approved:true,entityRef:'DEMO-COMPANY',policyRef:'TT133-SYNTHETIC',journalRef:'DEMO-JOURNAL',currency:'VND',start:'2025-01-01',end:'2025-12-31'};
  const mappedKinds={'111':'cash','112':'cash','131':'receivable','156':'inventory','2111':'ppe','2141':'accumDep','242':'prepaid','331':'payable','33311':'vatDue','3334':'taxDue','334':'wagesDue','3383':'insuranceDue','4111':'capital','4212':'retained'};
+ // KQKD in this exact frame only has reviewed inputs 01, 11, 25 and 51.
+ // Independent movement matters: equal finance income and cost leave PAT unchanged.
+ const mappedIncome={'511':'sales','632':'cost','6422':'admin','821':'incomeTax'};
+ const incomeKinds=new Set(['sales','deductions','cost','financeIncome','financeCost','selling','admin','otherIncome','otherCost','incomeTax']);
  function guard(r){
   if(!r?.ok||Object.entries(scope).some(([k,x])=>r.scope?.[k]!==x)||!Array.isArray(r.accounts))throw Error('Chỉ nhận bộ sổ giả đã duyệt cho ba khung.');
   const ids=new Set();
   for(const a of r.accounts){
    if(!a||ids.has(a.id)||typeof a.opening!=='bigint'||typeof a.ending!=='bigint')throw Error('Số dư nguồn thiếu hoặc lặp tài khoản.');
    ids.add(a.id);
+   if(Object.hasOwn(mappedIncome,a.id)&&a.kind!==mappedIncome[a.id])throw Error('Sai nhóm tài khoản '+a.id+' so với ánh xạ KQKD.');
+   if(incomeKinds.has(a.kind)){
+    if(typeof a.d!=='bigint'||typeof a.c!=='bigint'||a.d<0n||a.c<0n)throw Error('Thiếu phát sinh đối chứng KQKD của tài khoản '+a.id+'.');
+    if(!Object.hasOwn(mappedIncome,a.id)&&(a.d!==0n||a.c!==0n))throw Error('Tài khoản '+a.id+' có phát sinh chưa có vị trí KQKD đã đối chiếu; không bù trừ hoặc bỏ qua.');
+   }
    if(Object.hasOwn(mappedKinds,a.id)){
     if(a.kind!==mappedKinds[a.id])throw Error('Sai nhóm tài khoản '+a.id+' so với ánh xạ.');
     if((a.id==='131'&&(a.opening<0n||a.ending<0n))||(a.id==='331'&&(a.opening>0n||a.ending>0n)))throw Error('Cần chi tiết đối tượng trước khi đổi chiều công nợ '+a.id+'.');
    } else if(a.opening!==0n||a.ending!==0n)throw Error('Tài khoản '+a.id+' có số dư chưa có vị trí đã đối chiếu; không bù trừ hoặc bỏ qua.');
   }
-  if(Object.keys(mappedKinds).some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
+  if([...Object.keys(mappedKinds),...Object.keys(mappedIncome)].some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
  }
  function inputSlots(id,r){
   const a=Object.fromEntries(r.accounts.map(x=>[x.id,x]));
