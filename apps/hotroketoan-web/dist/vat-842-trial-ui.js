@@ -10,19 +10,33 @@
   const f=document.createElement('input');f.id='trial-'+k;f.inputMode='numeric';f.autocomplete='off';f.maxLength=12;
   f.oninput=()=>reset();l.append(f);g('inputs').append(l);
  }
- g('period').onchange=()=>reset();
+ function clearCarry(){
+  const supported=g('period').value==='2025-Q1';
+  g('carry').hidden=!supported;g('carry').disabled=!supported;
+  g('carry-use').checked=false;g('carry-43').value='';g('carry-43').disabled=true;
+ }
+ g('period').onchange=()=>{clearCarry();reset();};
+ g('carry-use').onchange=()=>{g('carry-43').value='';g('carry-43').disabled=!g('carry-use').checked;reset();};
+ g('carry-43').oninput=()=>reset();
+ clearCarry();
  g('confirm').onchange=()=>reset(false);
- g('demo').onclick=()=>{reset();keys.forEach((k,i)=>g(k).value=sample[i]);g('status').textContent='Đã nạp số giả. Chọn kỳ và xác nhận phạm vi.';};
+ g('demo').onclick=()=>{clearCarry();reset();keys.forEach((k,i)=>g(k).value=sample[i]);g('status').textContent='Đã nạp số giả. Chọn kỳ và xác nhận phạm vi.';};
  g('run').onclick=()=>{
   reset(false);
   try{
    if(!g('confirm').checked)throw Error('Xác nhận số giả và phạm vi trước khi tính.');
    const period=g('period').value,raw=Object.fromEntries(keys.map(k=>[k,g(k).value.trim()]));
    const {ct}=input(period,raw),table=document.createElement('table');table.className='vat-table';
-   for(const row of [['Mã chỉ tiêu','Nguồn','VND'],...[...keys,'27','28','34','35','36','40a','40','41','43'].map(k=>['['+k+']',keys.includes(k)?'Nhập số giả':'Tự tính',new Intl.NumberFormat('vi-VN').format(ct[k])])]){
+   const checkedCarry=period==='2025-Q1'&&g('carry-use').checked;
+   if(checkedCarry){
+    const prior=g('carry-43').value.trim();
+    if(!/^\d{1,12}$/.test(prior))throw Error('Cần nhập riêng [43] quý IV/2024 bằng số nguyên VND; chưa có số không được coi là 0.');
+    if(Number(prior)!==ct['22'])throw Error('[22] quý I/2025 không khớp [43] quý IV/2024. Kiểm tra nguồn hoặc điều chỉnh riêng; hệ thống không tự sửa.');
+   }
+   for(const row of [['Mã chỉ tiêu','Nguồn','VND'],...[...keys,'27','28','34','35','36','40a','40','41','43'].map(k=>['['+k+']',k==='22'&&checkedCarry?'Nhập · khớp [43] quý IV/2024':keys.includes(k)?'Nhập số giả':'Tự tính',new Intl.NumberFormat('vi-VN').format(ct[k])])]){
     const tr=table.insertRow();for(const v of row)tr.insertCell().textContent=v;
    }
-   g('out').append(table);g('status').textContent='Giả lập · [40] '+new Intl.NumberFormat('vi-VN').format(ct['40'])+' đồng · [43] '+new Intl.NumberFormat('vi-VN').format(ct['43'])+' đồng.';
+   g('out').append(table);g('status').textContent='Giả lập · [40] '+new Intl.NumberFormat('vi-VN').format(ct['40'])+' đồng · [43] '+new Intl.NumberFormat('vi-VN').format(ct['43'])+' đồng.'+(checkedCarry?' Đã so [22] với [43] do bạn nhập.':period==='2025-Q1'?' Chưa đối chiếu [43] kỳ trước.':'');
    ready={period,raw};g('export').disabled=false;
   }catch(e){g('status').textContent=e.message;}
  };

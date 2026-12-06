@@ -66,6 +66,10 @@ with sync_playwright() as pw:
         g('22').fill(opening)
         g('25').fill(deductible)
         g('confirm').check()
+        if period == '2025-Q1':
+            g('carry-use').check()
+            g('carry-43').fill(opening)
+            g('confirm').check()
         g('run').click()
         expect(g('out')).to_contain_text('Tự tính')
         g('export').click()
