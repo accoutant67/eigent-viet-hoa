@@ -14,7 +14,7 @@ test('13 weeks independent cash control, no-activity carry, delayed receipt and 
 });
 test('duplicate or invalid row freezes the whole forecast instead of showing partial numbers',()=>{
  const x=forecast('2026-12-07','0',[
- {id:'001',date:'2026-12-07',side:'THU',amount:'1'},{id:'001',date:'2026-12-32',side:'CHI',amount:'2.2'}
+ {id:'CN-001',date:'2026-12-07',side:'THU',amount:'1'},{id:'cn-001',date:'2026-12-32',side:'CHI',amount:'2.2'}
  ]);
  a.equal(x.blocked,true);a.equal(x.issues.length,2);a.equal(x.weeks.length,0);a.match(x.issues[1].reason,/Ngày.*VND/);
  a.throws(()=>forecast('2026-12-08','0',[]),/thứ Hai/);a.throws(()=>forecast('2026-12-07','',[]),/số dư/);
@@ -37,8 +37,10 @@ test('Excel input to 13 displayed rows and Excel scenario workbook',{skip:!proce
   const bytes=XLSX.write(data,{type:'buffer',bookType:'xlsx'});
   Object.defineProperty($('files'),'files',{value:[{name:'gia-lap.xlsx',size:bytes.length,arrayBuffer:async()=>Uint8Array.from(bytes).buffer}]});
   $('files').dispatchEvent(new w.Event('change'));a.equal($('save').disabled,true);
+  a.equal($('start').value,'');a.equal($('opening').value,'');a.equal($('confirm').checked,false);
+  $('start').value='2026-12-07';$('opening').value='1000';$('confirm').checked=true;
   await $('run').onclick();$('save').click();
   const book=XLSX.read(captured,{type:'buffer'});
-  a.equal(book.Sheets.Nguon.B2.v,'007');a.equal(book.Sheets.DuBao13Tuan.G2.v,'-400');a.equal(book.Sheets.DuBao13Tuan.K2.v,'1000');
+  a.equal(book.Sheets.Nguon.B2.v,'007');a.equal(book.Sheets.DuBao13Tuan.G2.v,-400);a.equal(book.Sheets.DuBao13Tuan.K2.v,1000);
  }finally{dom.window.close();}
 });

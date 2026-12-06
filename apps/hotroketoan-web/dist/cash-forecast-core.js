@@ -11,14 +11,14 @@ const CashForecast=(()=>{
   if(initial===null)throw Error('Ghi số dư đầu kỳ bằng VND nguyên, kể cả 0.');
   if(!Array.isArray(entries)||entries.length>10000)throw Error('Tối đa 10.000 giao dịch.');
   const end=first+91*day, keys=new Map(), input=entries.map((r,i)=>{
-   const id=str(r.id).normalize('NFC');if(id)keys.set(id,(keys.get(id)||0)+1);
+   const id=str(r.id).normalize('NFC'),key=id.toUpperCase();if(id)keys.set(key,(keys.get(key)||0)+1);
    return {line:r.line??i+2,id,date:str(r.date),side:str(r.side).toUpperCase(),amount:signed(str(r.amount)),scenario:str(r.scenarioDate)};
   });
   const issues=[],outside=[], audited=[];
   for(const r of input){
    const at=epoch(r.date), changed=r.scenario?epoch(r.scenario):at;
    const reasons=[];
-   if(!r.id||keys.get(r.id)!==1)reasons.push('Thiếu mã hoặc trùng mã giao dịch');
+   if(!r.id||keys.get(r.id.toUpperCase())!==1)reasons.push('Thiếu mã hoặc trùng mã giao dịch');
    if(!Number.isFinite(at)||!Number.isFinite(changed))reasons.push('Ngày không hợp lệ');
    if(r.side!=='THU'&&r.side!=='CHI')reasons.push('Chọn THU hoặc CHI');
    if(r.amount===null||r.amount<=0n)reasons.push('Số tiền phải là VND nguyên dương');
