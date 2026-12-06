@@ -101,6 +101,7 @@ with sync_playwright() as p, TemporaryDirectory() as tmp:
         print(term,heading,'[40]',ws['L59'].value,'[43]',ws['L62'].value,'exact slots only')
     # The old path allowed export even if an independent previous [43] differed by VND 1.
     loc('carry-use').check()
+    loc('carry-period').select_option('2024-Q4')
     run()
     expect(loc('status')).to_contain_text('Cần nhập riêng [43]')
     expect(loc('export')).to_be_disabled()
@@ -124,7 +125,8 @@ with sync_playwright() as p, TemporaryDirectory() as tmp:
     expect(loc('status')).to_contain_text('Đã so [22] với [43]')
     expect(loc('status')).to_contain_text('[40] 6.000.000 đồng')
     loc('period').select_option('2025-03')
-    expect(loc('carry')).to_be_hidden()
+    expect(loc('carry')).to_be_visible()
+    expect(loc('carry-period')).to_have_value('')
     loc('period').select_option('2025-Q1')
     expect(loc('carry-43')).to_have_value('')
     expect(loc('carry-use')).not_to_be_checked()
