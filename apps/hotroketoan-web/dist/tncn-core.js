@@ -1,6 +1,12 @@
 'use strict';
 const TncnCore=(()=>{
  const header=['thang','cccd','ho_ten','ma_bang_luong','thu_nhap_chiu_thue_da_xac_minh','thue_da_khau_tru','thuc_lanh'];
+ const moneyFields=[
+  ['thu_nhap_chiu_thue_da_xac_minh',{},'Thu nhập chịu thuế đã xác minh'],
+  ['thue_da_khau_tru',{},'Thuế đã khấu trừ'],
+  ['thuc_lanh',{optional:true,signed:true},'Thực lãnh']
+ ];
+ const amountColumns=Object.freeze(moneyFields.map(([k])=>k));
  const clean=x=>String(x??'').trim();
  const nameKey=x=>clean(x).normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('vi');
  function amount(v,{optional=false,signed=false}={}){
@@ -39,11 +45,12 @@ const TncnCore=(()=>{
    if(!id)flag('CCCD','CCCD phải đúng 12 chữ số; không tự bổ sung số 0.');
    if(!d.ho_ten)flag('TEN','Thiếu họ tên đã xác minh.');
    if(!d.ma_bang_luong||d.ma_bang_luong.length>100)flag('MA','Thiếu hoặc sai mã bảng lương.');
-   for(const [k,o,msg] of [
-    ['thu_nhap_chiu_thue_da_xac_minh',{},'Thu nhập chịu thuế đã xác minh'],
-    ['thue_da_khau_tru',{},'Thuế đã khấu trừ'],
-    ['thuc_lanh',{optional:true,signed:true},'Thực lãnh']
-   ]){
+   for(const [k,o,msg] of moneyFields){
+    const badCell=d.nativeAmountDateCells?.[k];
+    if(badCell){
+     flag('SO',msg+' · ô Excel '+badCell+' có định dạng ngày/giờ. Đối chiếu số VND gốc rồi nhập lại; chỉ đổi định dạng không xác minh được số.');
+     continue;
+    }
     try{d[k+'Value']=amount(d[k],o);}
     catch(e){flag('SO',msg+' '+e.message+'.');}
    }
@@ -90,6 +97,6 @@ const TncnCore=(()=>{
   ['2026-01','000000000004','Người mẫu D','TEST-01','7000000','0','7000000'],
   ['2026-02','000000000004','Tên khác','TEST-02','7000000','0','7000000']
  ];
- return {header,amount,fromRows,fromCsv:fromRows,review,exportSummary,exportTrace,sample};
+ return {header,amountColumns,amount,fromRows,fromCsv:fromRows,review,exportSummary,exportTrace,sample};
 })();
 if(typeof module!=='undefined')module.exports=TncnCore;

@@ -24,6 +24,33 @@
  function download(name,data){
   XlsxWorkflow.save(name,{KetQua:data});
  }
+ async function readNativeAmounts(file){
+  let raw,modelName;
+  const reader={zipReader:VatInput.zipReader,async getSheets(checked){
+   raw=await checked.arrayBuffer();
+   const models=await VatInput.getSheets(checked);modelName=models[0]?.name;return models;
+  }};
+  const cells=await XlsxWorkflow.readRows(file,{reader});
+  const rows=TncnCore.fromRows(cells,file.name);
+  const head=cells.map(r=>r.map(x=>String(x??'').trim().toLowerCase()))
+   .find(r=>TncnCore.header.every(k=>r.includes(k)));
+  const cols=TncnCore.amountColumns.map(k=>[k,head?.indexOf(k)??-1]);
+  if(cols.some(([,c])=>c<0))throw Error('Không đối chiếu được cột tiền trên Excel.');
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const sheet=book.Sheets[modelName];
+  if(!sheet||book.SheetNames.length!==1)throw Error('Không đối chiếu được kiểu ô của Excel.');
+  for(const row of rows){
+   if(row.fileError)continue;
+   for(const [k,c] of cols){
+    if(!row[k])continue;
+    const address=XLSX.utils.encode_cell({r:row.line-1,c}),cell=sheet[address];
+    if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&XLSX.SSF.is_date(cell.z))){
+     (row.nativeAmountDateCells??={})[k]=address;
+    }
+   }
+  }
+  return rows;
+ }
  async function run(){
   clear('Đang đọc dữ liệu trên thiết bị…');
   const gen=rev, year=get('year').value, list=files.slice();
@@ -34,8 +61,7 @@
    const rows=[];
    for(const f of list){
     try{
-     const sheet=await XlsxWorkflow.readRows(f);
-     rows.push(...TncnCore.fromRows(sheet,f.name));
+     rows.push(...await readNativeAmounts(f));
     }catch(e){rows.push({source:f.name,line:0,fileError:e.message||'Không đọc được tệp'});}
     if(gen!==rev)return;
     if(rows.length>20000)throw Error('Quá 20.000 dòng, hãy chia thành nhiều lần đối chiếu.');
