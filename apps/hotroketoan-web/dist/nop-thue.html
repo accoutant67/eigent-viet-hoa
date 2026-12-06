@@ -1,0 +1,18 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Hướng dẫn lập và nộp tờ khai · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><link rel="stylesheet" href="/nop-thue.css"><script src="/htkk-catalog-data.js" defer></script><script src="/tax-filing.js?v=05kk-q2-20261206-r1" defer></script><script src="/tax-filing-ui.js?v=quy-trinh-20261205-r2" defer></script></head>
+<body><header><a class="brand no-line" href="/">Skill Kế Toán</a><span class="private">◈ Chỉ đọc trên thiết bị</span></header><main>
+<section class="hero htkk-hero"><div><p class="eyebrow">THUẾ ĐIỆN TỬ</p><h1>Lập và nộp <em>tờ khai</em></h1><p>Chọn mẫu và kỳ để xem đường nộp, các bước đối chiếu và căn cứ. Nếu có XML HTKK, web có thể đọc trước thông tin tờ khai.</p></div><div class="hero-stats"><b id="tax-count">260</b><span>MỤC TRA CỨU HTKK</span><small>Gồm mẫu và phiên bản lịch sử. Không phải 260 quy trình đã kiểm.</small></div></section>
+<div class="vat-layout">
+<section class="workspace vat-panel"><h2>Chọn hồ sơ</h2>
+<label class="drop tax-file" for="tax-file"><strong>Đọc thông tin từ XML HTKK (không bắt buộc)</strong><input id="tax-file" type="file" accept=".xml,application/xml"><small>Chỉ nhận diện mẫu, phiên bản, kỳ và lần nộp. Không đọc số liệu để tính lại hoặc gửi lên máy chủ.</small></label>
+<p class="status" role="status" id="tax-read"></p>
+<div class="vat-fields"><label>Mẫu dùng thường xuyên<select id="tax-form"><option value="">Chọn mẫu…</option></select></label><label id="tax-date-label">Năm của kỳ kê khai<input id="tax-year" inputmode="numeric" maxlength="4" placeholder="Ví dụ: 2025"></label><label>Loại hồ sơ<select id="tax-type"><option value="">Chọn loại…</option></select></label><label id="tax-period-label">Kỳ<select id="tax-period"><option value="">Chọn kỳ…</option><option value="annual">Năm</option><option value="monthly">Tháng</option><option value="quarterly">Quý</option></select></label><label id="tax-slot-label" hidden>Tháng hoặc quý<select id="tax-slot"></select></label></div>
+<details class="tax-catalog" id="tax-details"><summary>Tra theo mã hoặc phiên bản trong danh mục HTKK</summary>
+<div class="vat-fields"><label>Tìm mã hoặc tên<input id="tax-query" type="search" maxlength="100" placeholder="Ví dụ: 842, 01/GTGT, 05/QTT" autocomplete="off"></label><label>Mục trong bộ cài<select id="tax-entry"><option value="">Chọn phiên bản…</option></select></label></div><p class="hint" id="tax-filter-status"></p></details>
+</section>
+<section class="workspace vat-panel" id="tax-output" aria-live="polite">
+<p class="subtag" id="tax-state">CHƯA CHỌN</p><h2 id="tax-head">Chọn một tờ khai</h2><p id="tax-meta"></p><ol id="tax-notes"></ol><div class="row" id="tax-buttons"></div>
+<details id="tax-sources"><summary>Nguồn và căn cứ đối chiếu</summary><ul id="tax-links"></ul></details>
+<p class="hint">Web chỉ hướng dẫn và kiểm thông tin ban đầu. Không sinh XML nộp thuế ở màn này, không ký, không nộp và không xác nhận tệp đã được cơ quan thuế chấp nhận.</p>
+</section></div>
+<footer><a href="/htkk.html">Về thư viện HTKK</a> · <a href="/mau-htkk.html">Toàn bộ danh mục và phiên bản</a> · Dữ liệu tờ khai luôn xử lý trên thiết bị.</footer>
+</main></body></html>
