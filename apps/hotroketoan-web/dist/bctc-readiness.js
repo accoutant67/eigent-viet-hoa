@@ -61,6 +61,55 @@ const BctcReadiness=(()=>{
   if(!nz(exact(parts.B01?.equityOpen),equity.open)||!nz(exact(parts.B01?.equityClose),equity.close))
    issue('B09_EQUITY_TOTAL','Hai thành phần vốn theo phạm vi đã xác nhận không khớp chỉ tiêu [400].');
  }
+ // Opt-in source for B01a [110] and B03 cash totals. Does not classify B03 line transactions.
+ function checkCashInstruments(parts,financial,matches,issue){
+  const proof=financial?.cashInstruments;
+  if(proof===undefined)return;
+  if(proof?.reviewed!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+     [financial?.ref,parts.B01?.ref,parts.B03?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())||
+     !iso(proof.scope.start)||!iso(proof.scope.end)){
+   issue('B09_CASH_EVIDENCE','Cần đối chứng tiền độc lập đã duyệt, cùng đơn vị, kỳ và chế độ.');return;
+  }
+  const from=new Date(Date.parse(proof.scope.start)-86400000).toISOString().slice(0,10);
+  function threeMonths(date){
+   const d=new Date(date),paidDay=d.getUTCDate();
+   d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+3);
+   const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+   d.setUTCDate(Math.min(last,paidDay));return d.toISOString().slice(0,10);
+  }
+  for(const [type,date,k,b03Indicator] of [['opening',from,'cashOpen','60'],['closing',proof.scope.end,'cashClose','70']]){
+   const at=proof[type],where=type==='opening'?'đầu kỳ':'cuối kỳ';
+   if(at?.asOf!==date||!nonblank(at.ref,240)||!Array.isArray(at.rows)||at.rows.length>2000||
+      (at.rows.length===0?at.confirmedZero!==true:at.confirmedZero===true)){
+    issue('B09_CASH_SNAPSHOT','Thiếu bảng tiền '+where+' đúng mốc '+date+' hoặc chưa xác nhận số dư 0.');continue;
+   }
+   const keys=new Set();let expected=0n,valid=true;
+   for(const row of at.rows){
+    const id=nonblank(row?.id,120)?row.id.normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase():'';
+    const amount=exact(row?.amount);
+    if(!id||keys.has(id)||!nonblank(row.ref,240)||amount===null||amount<=0n||
+       !['cash','term-deposit'].includes(row.kind)){
+     issue('B09_CASH_ROW','Mỗi khoản '+where+' cần mã riêng, số dư dương, loại và nguồn.');valid=false;break;
+    }
+    keys.add(id);
+    if(row.kind==='cash'){expected+=amount;continue;}
+    const {placed,maturity}=row;
+    if(!iso(placed)||!iso(maturity)||placed>date||maturity<=placed){
+     issue('B09_CASH_TERM','Không xác nhận được ngày gửi và ngày đến hạn gốc của khoản '+id+' tại '+where+'.');valid=false;break;
+    }
+    if(maturity<date||maturity>threeMonths(placed))continue;
+    const gates=[row.convertibleToKnownCash,row.insignificantValueRisk,row.unrestricted];
+    if(gates.some(v=>typeof v!=='boolean')){
+     issue('B09_CASH_QUALIFICATION','Cần xác nhận khả năng chuyển thành số tiền xác định, rủi ro và hạn chế của khoản '+id+'; không suy từ kỳ hạn.');valid=false;break;
+    }
+    if(gates.every(Boolean))expected+=amount;
+   }
+   if(!valid)continue;
+   if(!nz(exact(parts.B01?.[k]),expected)||!nz(exact(financial.amounts?.[k]),expected)||
+      (parts.B03&&!nz(exact(parts.B03[type]),expected)))
+    issue('B09_CASH_SCOPE','B01a [110]'+(parts.B03?'/B03 ['+b03Indicator+']':'')+' và thuyết minh '+where+' chưa khớp nguồn tiền độc lập: '+expected+'.');
+  }
+ }
  function checkDisclosures(parts,matches,needsCash,b01a,issue){
   const b09=parts.B09;
   if(b09?.linksVerified!==true)issue('B09_REFERENCES','Chưa duyệt đối chiếu thuyết minh với các báo cáo liên quan.');
@@ -85,6 +134,7 @@ const BctcReadiness=(()=>{
   if(b01a){
    checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
    checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
+   checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }
   const cross=[
    ['financial-position','B01',['assetsOpen','assetsClose','liabilitiesOpen','liabilitiesClose','equityOpen','equityClose']],

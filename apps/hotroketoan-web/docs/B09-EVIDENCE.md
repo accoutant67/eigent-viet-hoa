@@ -42,3 +42,9 @@ B01a-DNN [110] và B03-DNN [60]/[70] có thể cùng sai mà vẫn khớp. Ca ki
 Đã tái hiện ở cổng B09 nội bộ: số đúng và số sai đều trả `ready-for-review` khi B01, B03, B09 cùng dùng số đã phân loại; `mayFile` vẫn luôn là `false`. Chưa xác nhận ảnh hưởng bản công khai hay khả năng nhập HTKK. Lượt kế tiếp: yêu cầu nguồn độc lập đủ phạm vi đầu/cuối kỳ, đối chiếu ngày gửi/ngày đến hạn gốc, giá trị và điều kiện dễ chuyển đổi/rủi ro; thêm cả ca khoản ngắn hạn đáp ứng điều kiện. Không mặc định mọi khoản TK1281 đều là tiền hoặc đều không phải tiền.
 
 Nguồn: [TT133, hướng dẫn B01a-DNN](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=13), [TT133, B03-DNN](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=6).
+
+### Bản nháp đã bổ sung chốt kiểm tiền [110] riêng
+
+`cashInstruments` chỉ được kiểm khi đính kèm cho B01a-TT133. Yêu cầu bảng số dư độc lập đã duyệt, đúng phạm vi và đúng mốc cuối ngày trước kỳ/cuối kỳ. Bản này kiểm tiền trực tiếp và tiền gửi kỳ hạn; không suy từ TK1281 và không gộp theo thời gian còn lại. Kỳ hạn gốc kiểm trên ngày gửi/đáo hạn (ba tháng lịch, chặn tràn ngày cuối tháng), loại tiền gửi đã quá hạn khỏi nhóm tương đương tiền. Khoản gốc ngắn hạn cần cả thông tin về chuyển đổi thành số tiền xác định, rủi ro không đáng kể và không bị hạn chế; không rõ thì chặn. So B01a [110], số B09 và B03 [60]/[70] khi có B03. Không tự chuyển khoản sang [122] hoặc tự xác định dòng lưu chuyển, không chứng nhận B09 hoàn chỉnh.
+
+Ca thứ hai: 110 tiền đầu kỳ, gửi 10 trong hai tháng gốc, còn 100 tiền không kỳ hạn. Nếu đủ điều kiện, cuối kỳ là 110; nếu xác nhận không đủ, cuối kỳ 100; nếu câu hỏi về khả năng chuyển đổi chưa có đáp án, không cho số nào đi qua kiểm. `node --test tests/bctc-readiness.test.cjs`.

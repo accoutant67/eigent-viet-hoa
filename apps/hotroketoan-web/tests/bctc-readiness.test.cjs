@@ -117,3 +117,46 @@ t('Two-component B09 permits retained losses and does not infer retained movemen
  financial.equityRollforward.retained.decrease='9';
  a.ok(assess(p0,book,x).issues.some(e=>e.code==='B09_EQUITY_MOVEMENT'));
 });
+
+function cashFixture(open,close,proof){
+ const {p0,book,x,financial}=b01a();
+ const period={start:"2025-01-01",end:"2025-12-31"};
+ for(const x0 of [p0,...Object.values(book),...Object.values(x),financial.customerBalancesClose.scope])Object.assign(x0,period);
+ Object.assign(financial.amounts,{assetsOpen:'110',assetsClose:'110',liabilitiesClose:'0',equityOpen:'110',equityClose:'110',
+  receivablesClose:'0',customerAdvancesClose:'0',cashOpen:open,cashClose:close});
+ Object.assign(x.B01,financial.amounts);
+ Object.assign(financial.customerBalancesClose,{rows:[],confirmedZero:true});
+ const b03={opening:open,closing:close,movement:String(BigInt(close)-BigInt(open))};
+ x.B03={...p('B03',b03),...financial.customerBalancesClose.scope};
+ x.B09.sections.push({...b09.find(s=>s.id==='cash-flow'),amounts:b03});
+ financial.cashInstruments={reviewed:true,ref:'Sổ tiền và điều khoản ngân hàng giả đã rà',scope:financial.customerBalancesClose.scope,...proof};
+ return {p0,book,x,financial};
+}
+const paper=(n,kind,extra={})=>({id:kind,kind,ref:'Chứng từ độc lập giả '+kind,amount:n,...extra});
+const snapshots=(open,close)=>({
+ opening:{asOf:'2024-12-31',ref:'Bảng kiểm đầu kỳ',rows:open},
+ closing:{asOf:'2025-12-31',ref:'Bảng kiểm cuối kỳ',rows:close}
+});
+const qualifying={convertibleToKnownCash:true,insignificantValueRisk:true,unrestricted:true};
+t('TT133 B01a cannot put an 18-month deposit in both cash totals just because one month remains',()=>{
+ const rows=[paper('100','cash'),paper('10','term-deposit',{placed:'2024-07-31',maturity:'2026-01-31',...qualifying})];
+ const proof=snapshots(rows,rows);
+ const ok=cashFixture('100','100',proof);
+ a.equal(assess(ok.p0,ok.book,ok.x).status,'ready-for-review');
+ const bad=cashFixture('110','110',proof);
+ const result=assess(bad.p0,bad.book,bad.x);
+ a.equal(result.status,'blocked');a.equal(result.mayFile,false);
+ a.equal(result.issues.filter(e=>e.code==='B09_CASH_SCOPE').length,2);
+ a.ok(!result.issues.some(e=>['B01_CLOSE','B03_CASH','B09_AMOUNT_MISMATCH'].includes(e.code)));
+});
+t('Short original term requires evidence: qualifying, explicitly nonqualifying and unknown remain distinct',()=>{
+ const open=[paper('110','cash')], close=flags=>[paper('100','cash'),paper('10','term-deposit',{placed:'2025-11-15',maturity:'2026-01-15',...flags})];
+ for(const [ending,flags] of [['110',qualifying],['100',{...qualifying,convertibleToKnownCash:false}]]){
+  const e=cashFixture('110',ending,snapshots(open,close(flags)));
+  a.equal(assess(e.p0,e.book,e.x).status,'ready-for-review');
+ }
+ const e=cashFixture('110','100',snapshots(open,close({unrestricted:true})));
+ a.ok(assess(e.p0,e.book,e.x).issues.some(x=>x.code==='B09_CASH_QUALIFICATION'));
+ e.financial.cashInstruments.closing.asOf='2025-12-30';
+ a.ok(assess(e.p0,e.book,e.x).issues.some(x=>x.code==='B09_CASH_SNAPSHOT'));
+});

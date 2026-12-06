@@ -19,6 +19,14 @@ sheet('05',[('Người giả B',B,45000)])['D3'].number_format='yyyy-mm-dd'
 summary=w.create_sheet('TỔNG LƯƠNG 2024')
 summary.append(['STT','Họ tên']);summary.append(['','','SỐ CCCD','Thực lãnh']);summary.append([1,'Người giả A',A,999999999])
 buf=BytesIO();w.save(buf)
+def frame(amendment,year=2025):
+    b=Workbook();h=b.active;h.title='Header';h['V48']=year;h['V29']=amendment
+    b.create_sheet('Tờ khai điều chỉnh')
+    s=b.create_sheet('05-1__BK-TNCN')
+    for c,v in {'M22':'[12]','AA22':'[19]','AG22':'[22]'}.items():s[c]=v
+    b.create_sheet('05-2__BK-TNCN');b.create_sheet('05-3__BK-TNCN')
+    f=BytesIO();b.save(f)
+    return {'name':'KHUNG-GIA.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':f.getvalue()}
 origin=sys.argv[1]
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'],args=['--no-sandbox','--disable-gpu','--single-process'])
@@ -50,8 +58,22 @@ with sync_playwright() as p:
     assert any('Ô D3' in (r[-1] or '') and 'ngày/giờ' in (r[-1] or '') for r in trace)
     assert any('Ô C4' in (r[-1] or '') and 'Văn bản' in (r[-1] or '') for r in trace)
     assert all('TỔNG LƯƠNG' not in r[0] for r in trace)
+    for n,year in [(0,2025),(2,2025),(1,2024)]:
+        g('frame').set_input_files(frame(n,year))
+        expect(g('save')).to_be_disabled()
+        g('run').click()
+        expect(g('status')).to_contain_text('chỉ cho kỳ 2025, bổ sung lần 1')
+        expect(g('save')).to_be_disabled()
+    g('frame').set_input_files(frame(1));g('run').click()
+    expect(g('status')).to_contain_text('Đã nhận diện mẫu 2025, bổ sung lần 1')
+    expect(g('status')).to_contain_text('chưa ghi tờ khai hay xuất XML')
+    with page.expect_download() as d:g('save').click()
+    assert d.value.suggested_filename.endswith('KHONG-NOP.xlsx')
+    w1=load_workbook(BytesIO(Path(d.value.path()).read_bytes()),data_only=True)
+    assert w1.sheetnames==out.sheetnames and 'Header' not in w1.sheetnames
+    assert w1['Tong hop soat xet']['F2'].value is None and w1['Tong hop soat xet']['G2'].value is None
     g('year').uncheck()
     expect(g('save')).to_be_disabled()
     assert not errors,errors
     browser.close()
-print('PASS: scope gate, missing/empty/held month separation, text CCCD, date exclusion, synthetic totals, actual XLSX readback')
+print('PASS: scope gate, missing/empty/held month separation, text CCCD, date exclusion, synthetic totals, wrong amendment/year and stale output blocked, actual XLSX review readback')
