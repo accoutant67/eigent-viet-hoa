@@ -2,6 +2,21 @@
 // Preverified, synthetic private frame bundles only. Edit numeric slots, not styles/codes/formulas.
 const FrameReports=(()=>{
  const addr=/^[DE][1-9]\d{0,3}$/;
+ const scope={approved:true,entityRef:'DEMO-COMPANY',policyRef:'TT133-SYNTHETIC',journalRef:'DEMO-JOURNAL',currency:'VND',start:'2025-01-01',end:'2025-12-31'};
+ const mappedKinds={'111':'cash','112':'cash','131':'receivable','156':'inventory','2111':'ppe','2141':'accumDep','242':'prepaid','331':'payable','33311':'vatDue','3334':'taxDue','334':'wagesDue','3383':'insuranceDue','4111':'capital','4212':'retained'};
+ function guard(r){
+  if(!r?.ok||Object.entries(scope).some(([k,x])=>r.scope?.[k]!==x)||!Array.isArray(r.accounts))throw Error('Chỉ nhận bộ sổ giả đã duyệt cho ba khung.');
+  const ids=new Set();
+  for(const a of r.accounts){
+   if(!a||ids.has(a.id)||typeof a.opening!=='bigint'||typeof a.ending!=='bigint')throw Error('Số dư nguồn thiếu hoặc lặp tài khoản.');
+   ids.add(a.id);
+   if(Object.hasOwn(mappedKinds,a.id)){
+    if(a.kind!==mappedKinds[a.id])throw Error('Sai nhóm tài khoản '+a.id+' so với ánh xạ.');
+    if((a.id==='131'&&(a.opening<0n||a.ending<0n))||(a.id==='331'&&(a.opening>0n||a.ending>0n)))throw Error('Cần chi tiết đối tượng trước khi đổi chiều công nợ '+a.id+'.');
+   } else if(a.opening!==0n||a.ending!==0n)throw Error('Tài khoản '+a.id+' có số dư chưa có vị trí đã đối chiếu; không bù trừ hoặc bỏ qua.');
+  }
+  if(Object.keys(mappedKinds).some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
+ }
  function inputSlots(id,r){
   const a=Object.fromEntries(r.accounts.map(x=>[x.id,x]));
   if(id==='CDKT'){
@@ -18,7 +33,8 @@ const FrameReports=(()=>{
   throw Error('Khung chưa được xác minh.');
  }
  function render(bundle,r){
-  if(!r?.ok||bundle.length!==3)throw Error('Chưa khớp sổ hoặc thiếu khung.');
+  guard(r);
+  if(!Array.isArray(bundle)||bundle.map(f=>f.id).sort().join(',')!=='CDKT,KQKD,LCTT')throw Error('Cần đủ ba khung khác nhau.');
   return bundle.map(f=>{
    const src=inputSlots(f.id,r),slots=new Map(f.slots.map(s=>[s.cell,s]));
    if(slots.size!==f.slots.length)throw Error('Khung có mã vị trí lặp.');
@@ -39,8 +55,11 @@ const FrameReports=(()=>{
     stack.delete(c);memo.set(c,val);return val;
    };
    for(const s of f.slots)resolve(s.cell);
-   const must=f.id==='CDKT'?{'D64':r.totals.ending.assets,'D106':r.totals.ending.assets,'E64':r.totals.opening.assets,'D12':r.cash.ending}:
-    f.id==='KQKD'?{'D26':r.income.pretax,'D29':r.income.pat}:{'D20':r.cash.operating,'D29':r.cash.investing,'D37':r.cash.financing,'D41':r.cash.ending};
+   const must=f.id==='CDKT'?{
+    D64:r.totals.ending.assets,D71:r.totals.ending.liabilities,D89:r.totals.ending.equity,D106:r.totals.ending.assets,D12:r.cash.ending,
+    E64:r.totals.opening.assets,E71:r.totals.opening.liabilities,E89:r.totals.opening.equity,E106:r.totals.opening.assets,E12:r.cash.opening}:
+    f.id==='KQKD'?{D14:r.income.netSales,D16:r.income.gross,D22:r.income.operating,D26:r.income.pretax,D29:r.income.pat}:
+    {D20:r.cash.operating,D29:r.cash.investing,D37:r.cash.financing,D38:r.cash.move,D39:r.cash.opening,D41:r.cash.ending};
    for(const [c,v] of Object.entries(must))if(memo.get(c)!==v)throw Error('Khung '+f.id+' chưa khớp ở '+c+'.');
    let replacements=0;
    const files={...f.parts};
@@ -52,5 +71,6 @@ const FrameReports=(()=>{
    return {name:f.name,type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',body:VatDraft.zip(files)};
   });
  }
- return {render};
+ return {render,guard};
 })();
+if(typeof module!=='undefined')module.exports=FrameReports;
