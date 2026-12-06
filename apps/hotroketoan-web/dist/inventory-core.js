@@ -58,6 +58,22 @@ const tables=r=>[
  ['CanRa',[['Nguồn','Dòng','Mã hàng','Lý do'],...r.errors]],
  ['PhamVi',[['Kỳ',r.period],['Dòng nhập xuất',r.sourceMovements],['Dòng chưa tính',r.heldMovements],['Có ngoại lệ chưa gán mã',r.unassigned?'Có':'Không'],['Mã chênh kiểm kê',r.differences],['Phạm vi','Chỉ số lượng một kho, không tính giá vốn. Tồn tính không xác nhận việc khóa sổ.']]]
 ];
-return {definitions,report,tables};
+function exportTables(r){
+ const numeric=(value,location)=>{
+  if(value==='')return undefined; // Missing is a blank cell, never numeric zero.
+  const digits=value.replace(/[-.]/g,'').replace(/^0+|0+$/g,'');
+  const number=Number(value);
+  const normalized=number.toFixed(3).replace(/\.?(?:0+)$/,'');
+  if(digits.length>15||!Number.isFinite(number)||Math.abs(number)>Number.MAX_SAFE_INTEGER||normalized!==value)
+   throw Error('Không thể xuất Excel mà giữ chính xác số lượng tại '+location+'. Kết quả vẫn xem được trên trang.');
+  return number;
+ };
+ return tables(r).map(([name,table])=>[name,table.map((row,i)=>{
+  if(i===0||(name!=='NhapXuatTon'&&name!=='DongDaTinh'))return row;
+  const start=name==='NhapXuatTon'?2:7,end=name==='NhapXuatTon'?7:8;
+  return row.map((x,j)=>j>=start&&j<=end?numeric(x,`${name}!${String.fromCharCode(65+j)}${i+1}`):x);
+ })]);
+}
+return {definitions,report,tables,exportTables};
 })();
 if(typeof module!=='undefined')module.exports=Inventory;

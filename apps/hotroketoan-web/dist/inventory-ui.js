@@ -33,9 +33,11 @@
   return rows;
  }
 
- function show(inputs,period){const x=Inventory.report(...inputs,period);result=x;
+ function show(inputs,period){const x=Inventory.report(...inputs,period);result=null;
   status.textContent=x.summary.length+' mã · '+x.audit.length+'/'+x.sourceMovements+' dòng đã tính · '+x.errors.length+' lỗi dữ liệu · '+x.differences+' mã chênh kiểm kê.'+(x.unassigned?' Có lỗi chưa xác định được mã; không dùng để chốt kho.':'');
-  const t=document.createElement('table');for(const [i,line] of Inventory.tables(x)[0][1].slice(0,16).entries()){const tr=t.insertRow();for(const v of line){const c=document.createElement(i?'td':'th');c.textContent=v;tr.append(c);}}output.append(t);$('inv-save').disabled=false;
+  const t=document.createElement('table');for(const [i,line] of Inventory.tables(x)[0][1].slice(0,16).entries()){const tr=t.insertRow();for(const v of line){const c=document.createElement(i?'td':'th');c.textContent=v;tr.append(c);}}output.append(t);
+  try{result={period:x.period,tables:Inventory.exportTables(x)};$('inv-save').disabled=false;}
+  catch(e){status.textContent+=' '+e.message;}
  }
  $('inv-run').onclick=async()=>{
   reset();const job=seq, period=$('inv-period').value;status.textContent='Đang đối chiếu…';
@@ -44,5 +46,5 @@
  $('inv-sample').onclick=()=>{files={};for(const id of ids){$(id).value='';$(id+'-name').textContent='Chưa chọn tệp.';}reset();$('inv-period').value='2026-11';show(demo,'2026-11');};
  $('inv-opening-sample').onclick=()=>XlsxWorkflow.save('Mau-kho-ton-dau.xlsx',{TonDau:demo[0]});
  $('inv-moves-sample').onclick=()=>XlsxWorkflow.save('Mau-kho-nhap-xuat.xlsx',{NhapXuat:demo[1]});
- $('inv-save').onclick=()=>{if(!result)return;const book=XLSX.utils.book_new();for(const [name,table] of Inventory.tables(result)){const sheet=XLSX.utils.aoa_to_sheet(table);XLSX.utils.book_append_sheet(book,sheet,name);}XLSX.writeFile(book,'Doi-chieu-kho-'+result.period+'.xlsx');};
+ $('inv-save').onclick=()=>{if(!result)return;const book=XLSX.utils.book_new();for(const [name,table] of result.tables){const sheet=XLSX.utils.aoa_to_sheet(table);XLSX.utils.book_append_sheet(book,sheet,name);}XLSX.writeFile(book,'Doi-chieu-kho-'+result.period+'.xlsx');};
 })();
