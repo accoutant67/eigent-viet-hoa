@@ -13,6 +13,15 @@ const TndnCore=(()=>{
   const h=rows[hidx].map(v=>clean(v).toLowerCase());
   if(header.some(k=>h.filter(v=>v===k).length!==1))throw Error('Excel có cột bị lặp.');
   const out=[];
+  let seenPrefix=false;
+  for(let n=0;n<hidx;n++){
+   const values=rows[n].map(clean).filter(Boolean);
+   if(!values.length)continue;
+   const v=values[0], key=v.toLowerCase();
+   const title=!seenPrefix&&values.length===1&&/^\p{L}/u.test(v)&&!header.includes(key)&&!keys.includes(key);
+   seenPrefix=true;
+   if(!title)out.push({source,line:n+1,fileError:'Có dữ liệu trước dòng tiêu đề Excel; xác minh và chuyển bản ghi xuống dưới tiêu đề.'});
+  }
   for(let n=hidx+1;n<rows.length;n++){
    const r=rows[n];if(!r.some(v=>clean(v)))continue;
    if(r.length!==h.length){out.push({source,line:n+1,fileError:'Số cột không khớp tiêu đề'});continue;}
