@@ -5,6 +5,9 @@ const AnnualBook=(()=>{
  const income=new Set(['sales','deductions','cost','financeIncome','financeCost','selling','admin','otherIncome','otherCost','incomeTax']);
  const flow=new Set(['operating','investing','financing']);
  const direct={operating:{D:['01','06'],C:['02','03','04','05','07']},investing:{D:['22','24','26','27'],C:['21','23','25']},financing:{D:['31','33'],C:['32','34','35','36']}};
+ // TT133 B03 [22] can contain signed cash receipts and paid disposal costs.
+ // A reviewed, independently sourced disposal scope is required for this exception.
+ const disposalInScope=p=>p.policyRef==='TT133-SYNTHETIC'&&p.start==='2025-01-01'&&p.end==='2025-12-31';
  const cashCodes=Object.values(direct).flatMap(v=>[...v.D,...v.C]);
  const iso=s=>typeof s==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
  const code=s=>typeof s==='string'&&/^[A-Z0-9][A-Z0-9._/-]{0,59}$/.test(s);
@@ -13,12 +16,27 @@ const AnnualBook=(()=>{
  const year=(s,e)=>{if(!iso(s)||!iso(e))return false;const d=new Date(s);d.setUTCFullYear(d.getUTCFullYear()+1);return d.toISOString().slice(5,10)===s.slice(5,10)&&new Date(+d-86400000).toISOString().slice(0,10)===e;};
  const blocking=(code,ref,message)=>({ok:false,issues:[{code,ref,message}]});
  function build(spec){
-  const {profile,accounts,journal,cashRegister}=spec??{};
+  const {profile,accounts,journal,cashRegister,disposalCash}=spec??{};
   if(profile?.approved!==true||profile.currency!=='VND'||!code(profile.entityRef)||!code(profile.policyRef)||!year(profile.start,profile.end))return blocking('PERIOD','','Cần năm tài chính, đơn vị, chế độ đã duyệt và VND.');
   if(!Array.isArray(accounts)||!accounts.length||accounts.length>2000||!Array.isArray(journal)||!journal.length||journal.length>10000||
      cashRegister?.approved!==true||!code(cashRegister.ref)||cashRegister.ref===profile.journalRef||!code(profile.journalRef)||
      !Array.isArray(cashRegister.rows)||cashRegister.rows.length>10000||!['entityRef','start','end','currency'].every(k=>cashRegister[k]===profile[k]))
    return blocking('SOURCES','','Cần danh mục, nhật ký và sổ tiền đối chứng cùng đơn vị, cùng kỳ, có tham chiếu riêng.');
+  const useDisposal=disposalInScope(profile), disposal=new Map();
+  if(disposalCash!==undefined){
+   if(!useDisposal||disposalCash?.approved!==true||disposalCash.form!=='B03-DNN-TT133-DIRECT'||
+      !code(disposalCash.ref)||[profile.journalRef,cashRegister.ref].includes(disposalCash.ref)||
+      !['entityRef','start','end','currency'].every(k=>disposalCash[k]===profile[k])||
+      !Array.isArray(disposalCash.rows)||disposalCash.rows.length<1||disposalCash.rows.length>10000)
+    return blocking('DISPOSAL_SCOPE','','Cần chứng từ tiền thanh lý độc lập đã duyệt, cùng đơn vị và kỳ TT133 thử.');
+   for(const r of disposalCash.rows){
+    const n=money(r?.amount), side=r?.kind==='receipt'?'D':r?.kind==='paidCost'?'C':null;
+    if(!code(r?.id)||disposal.has(r.id)||!code(r.account)||!code(r.evidenceRef)||!side||n===null||n<=0n||
+       !iso(r.date)||r.date<profile.start||r.date>profile.end)
+     return blocking('DISPOSAL_PROOF',r?.id,'Dòng chứng từ thanh lý thiếu hoặc không hợp lệ.');
+    disposal.set(r.id,{...r,n,side});
+   }
+  }
   const a=new Map(), vouchers=new Set(), expected=new Map(), audit=[];
   const cashByGroup={operating:0n,investing:0n,financing:0n},cashByCode=Object.fromEntries(cashCodes.map(k=>[k,0n]));
   for(const r of accounts){
@@ -59,7 +77,12 @@ const AnnualBook=(()=>{
      if(v.cashCode||legs.length!==2||moneyLegs.length!==2||moneyLegs[0].account===moneyLegs[1].account)return blocking('INTERNAL',v.id,'Chuyển tiền nội bộ cần hai tài khoản tiền khác nhau.');
     }else if(flow.has(v.flow)&&moneyLegs.length===1){
      const l=moneyLegs[0];
-     if(!direct[v.flow][l.side].includes(v.cashCode))return blocking('CASH_CODE',v.id,'Mã lưu chuyển trực tiếp không khớp nhóm hoặc chiều tiền.');
+     if(useDisposal&&(v.cashCode==='22'||disposal.has(l.id))){
+      const x=disposal.get(l.id);
+      if(v.cashCode!=='22'||v.flow!=='investing'||!x||x.side!==l.side||x.n!==l.amount||x.date!==l.date||x.account!==l.account)
+       return blocking('DISPOSAL_CASH',l.id,'Chỉ tiêu [22] phải khớp tiền thu/chi thanh lý đã xác nhận độc lập.');
+      disposal.delete(l.id);
+     }else if(!direct[v.flow][l.side].includes(v.cashCode))return blocking('CASH_CODE',v.id,'Mã lưu chuyển trực tiếp không khớp nhóm hoặc chiều tiền.');
      const signed=l.side==='D'?l.amount:-l.amount;
      cashByGroup[v.flow]+=signed;cashByCode[v.cashCode]+=signed;
     }
@@ -72,6 +95,7 @@ const AnnualBook=(()=>{
     audit.push({...l,voucher:v.id,side,amount,phase:v.phase,flow:v.flow??'',cashCode:v.cashCode??null});
    }
   }
+  if(disposal.size)return blocking('DISPOSAL_CASH',disposal.keys().next().value,'Chứng từ thanh lý chưa có dòng tiền tương ứng.');
   const seen=new Set();
   for(const row of cashRegister.rows){
    const ref=expected.get(row?.id);
