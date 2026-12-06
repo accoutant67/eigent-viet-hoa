@@ -24,6 +24,10 @@ const AnnualBook=(()=>{
   for(const r of accounts){
    const d=money(r?.debit),c=money(r?.credit);
    if(!code(r?.id)||a.has(r.id)||d===null||c===null||(d>0n&&c>0n)||(!position.has(r.kind)&&!income.has(r.kind)&&r.kind!=='result')||(!position.has(r.kind)&&(d||c)))return blocking('ACCOUNT',r?.id,'Tài khoản chi tiết, nhóm hoặc số dư đầu kỳ không hợp lệ.');
+   // In the pinned TT133 synthetic ledger only, 821 is the sole income-tax expense source.
+   // A reviewed real chart must supply its own mapping; never treat this fixture as general rules.
+   if(profile.policyRef==='TT133-SYNTHETIC'&&((r.id==='821')!==(r.kind==='incomeTax')))
+    return blocking('B02_TAX_MAPPING',r.id,'Bộ đối chứng TT133 giả lập lấy chi phí thuế TNDN từ TK 821, không gộp vào chi phí quản lý hoặc lấy tài khoản khác thay.');
    a.set(r.id,{...r,opening:d-c,d:0n,c:0n,pre:0n});
   }
   for(const id of a.keys()){

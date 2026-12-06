@@ -58,3 +58,20 @@ test('Exact frame rejects jointly misclassified CT19, no change to generic prepa
  const noRow=B.build(S.input());noRow.audit=noRow.audit.filter(r=>r.id!=='CT19/2');a.throws(()=>F.guard(noRow),/Thiếu.*CT19\/2/);
  const invalidSum=B.build(S.input());invalidSum.cash.indicators['05']=0n;a.throws(()=>F.guard(invalidSum),/\[05\]/);
 });
+
+test('Synthetic TT133 cannot hide account 821 in admin even when closing and after-tax balance',()=>{
+ const good=S.input(), actual=B.build(good);
+ a.equal(actual.ok,true);
+ a.deepEqual([actual.income.admin,actual.income.pretax,actual.income.tax,actual.income.pat],[4000,4500,900,3600].map(u));
+ a.equal(actual.accounts.find(r=>r.id==='3334').ending,-u(400));
+ a.equal(actual.cash.indicators['05'],-u(500));
+ const a821=good.accounts.find(r=>r.id==='821');
+ a821.kind='admin';
+ const bad=B.build(good);
+ a.equal(bad.ok,false);a.equal(bad.issues[0].code,'B02_TAX_MAPPING');a.equal(bad.issues[0].ref,'821');
+ a.throws(()=>S.workbook(good,bad));
+ a821.kind='incomeTax';
+ const admin=good.accounts.find(r=>r.id==='6422');admin.kind='incomeTax';
+ const mixed=B.build(good);
+ a.equal(mixed.ok,false);a.equal(mixed.issues[0].ref,'6422');
+});
