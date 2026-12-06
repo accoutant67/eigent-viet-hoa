@@ -42,3 +42,17 @@ test('sums beyond floating-point precision without rounding or coerced values',(
  a.equal(r.ok,true); a.equal(r.totals.computedNet,'18014398509481986');
  a.doesNotThrow(()=>JSON.stringify(r));
 });
+
+require('node:test')('Canonical Unicode duplicates block both payroll rows, without changing IDs or equivalent-looking codes',()=>{
+ const assert=require('node:assert/strict'),{reconcile}=require('../dist/payroll-reconcile.js');
+ const nfC='NV-H\u00d2A-001',nfD='NV-HO\u0300A-001',period='2026-11';
+ const r=(employeeId,basePay='10000000',insurance='1000000',declaredNet='9000000')=>({employeeId,period,basePay,insurance,declaredNet,benefits:'0',withholdingTax:'0',otherWithholdings:'0'});
+ const good=r('NV-002','4000000','0','4000000');
+ const q=reconcile([r(nfC),r(nfD),good],{period});
+ assert.deepEqual(q.counts,{input:3,matched:1,mismatch:0,invalid:2});
+ assert.equal(q.totals.computedNet,'4000000');
+ assert.deepEqual(q.invalid.map(x=>[x.rowNumber,x.employeeId]),[[1,nfC],[2,nfD]]);
+ assert.equal(reconcile([r(nfC),good],{period}).totals.computedNet,'13000000');
+ const control=reconcile(['001','1','NV-A','NV-a','ＮＶ-A'].map(x=>r(x)),{period});
+ assert.equal(control.counts.matched,5);
+});

@@ -31,9 +31,11 @@ const PayrollReconcile = (() => {
   });
   const duplicateGroups=new Map();
   for(const row of input) if(row.employeeId&&row.period===period){
-   const group=duplicateGroups.get(row.employeeId)??[];
+   // NFC only for comparison: do not merge visually similar but distinct codes.
+   const comparisonKey=row.employeeId.normalize('NFC');
+   const group=duplicateGroups.get(comparisonKey)??[];
    group.push(row);
-   duplicateGroups.set(row.employeeId,group);
+   duplicateGroups.set(comparisonKey,group);
   }
   for(const group of duplicateGroups.values()) if(group.length>1)
    for(const row of group) row.issues.push('Trùng mã nhân viên trong kỳ; đối chiếu các dòng '+group.map(x=>x.rowNumber).join(', ')+'.');
