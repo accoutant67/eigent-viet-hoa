@@ -31,7 +31,7 @@
  async function readSource(file){
   // The common XLSX reader deliberately returns strings, so it otherwise
   // loses the evidence that an Excel employee code was stored as a number.
-  // Reopen this already-validated in-memory file for native cell types only.
+  // Reopen this already-validated in-memory file for native identifier types and amount formats.
   let raw,source;
   const reader={
    zipReader:VatInput.zipReader,
@@ -43,15 +43,24 @@
   };
   const entries=await X.read(file,{columns:heads,maxRows:10000,reader});
   const model=source[0],header=model.rows.find(row=>row.some(value=>String(value??'').trim()));
-  const idCol=header.findIndex(value=>String(value??'').trim().toLowerCase()==='ma_nv');
-  const native=XLSX.read(raw,{type:'array',raw:true,cellFormula:false,cellHTML:false,cellText:false});
+  const normalized=header.map(value=>String(value??'').trim().toLowerCase());
+  const idCol=normalized.indexOf('ma_nv');
+  const amountCols=heads.slice(2).map(name=>[name,normalized.indexOf(name)]);
+  const native=XLSX.read(raw,{type:'array',raw:true,cellFormula:false,cellHTML:false,cellText:false,cellNF:true});
   const nativeSheet=native.Sheets[model.name];
-  if(!nativeSheet||native.SheetNames.length!==1||idCol<0)throw Error('Không đối chiếu được kiểu ô của cột mã nhân viên.');
+  if(!nativeSheet||native.SheetNames.length!==1||idCol<0||amountCols.some(([,col])=>col<0))throw Error('Không đối chiếu được kiểu ô của cột mã nhân viên.');
   for(const row of entries){
-   if(!row.ma_nv)continue; // Blank remains an ordinary per-row reconciliation error.
-   const ref=XLSX.utils.encode_cell({r:row.line-1,c:idCol}), cell=nativeSheet[ref];
-   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==row.ma_nv)
+   const refAt=col=>XLSX.utils.encode_cell({r:row.line-1,c:col});
+   const idCell=nativeSheet[refAt(idCol)];
+   if(row.ma_nv&&(idCell?.t!=='s'||typeof idCell.v!=='string'||idCell.v.trim()!==row.ma_nv))
     throw Error('Mã nhân viên ở dòng Excel '+row.line+' không lưu dạng Văn bản. Đối chiếu mã gốc (kể cả số 0 đầu), rồi nhập lại dạng Văn bản; không chỉ đổi định dạng ô.');
+   for(const [name,col] of amountCols){
+    if(!row[name])continue;
+    const ref=refAt(col),cell=nativeSheet[ref];
+    // In Excel a date/time can be a numeric serial, not a currency value.
+    if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&XLSX.SSF.is_date(cell.z)))
+     throw Error('Ô '+ref+' ('+name+') đang là ngày/giờ. Đối chiếu bảng lương gốc và nhập lại số tiền VND; không chỉ đổi định dạng ô.');
+   }
   }
   return entries;
  }

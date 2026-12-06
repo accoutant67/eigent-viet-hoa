@@ -109,3 +109,26 @@ test('changing months clears confirmation and detaches the demo workbook',{skip:
   await $('run').onclick();a.match($('status').textContent,/xác nhận/);a.equal($('save').disabled,true);
  }finally{dom.window.close();}
 });
+
+test('a date-formatted Excel salary cell never silently becomes a VND amount',{skip:!enabled},async()=>{
+ const {dom,$,drop,sheets}=env();
+ const cols=[base[1],base[0],...base.slice(2)];
+ const rows=[[],cols,['2026-11','0007',45000,5000,2000,0,0,48000]];
+ try{
+  $('period').value='2026-11';
+  const attempt=async source=>{drop(source);$('confirm').checked=true;await $('run').onclick();};
+  await attempt(fake(rows,sh=>{sh.C3.z='yyyy-mm-dd';}));
+  a.match($('status').textContent,/C3.*ngày\/giờ/);
+  a.equal($('save').disabled,true);
+  await attempt(fake(rows,sh=>{sh.C3.z='#,##0';}));
+  a.match($('status').textContent,/1 khớp.*0 lệch.*0 không tính/);
+  $('save').click();
+  const sh=sheets().DoiChieu;
+  a.deepEqual([sh.A2.v,sh.B2.v,sh.B2.t,sh.E2.v,sh.M2.v,sh.N2.v],[3,'0007','s',45000,48000,0]);
+  for (const format of ['m/d/yy','hh:mm','[h]:mm:ss']){
+   await attempt(fake(rows,sh=>{sh.G3.z=format;}));
+   a.match($('status').textContent,/G3.*ngày\/giờ/);
+   a.equal($('save').disabled,true);
+  }
+ }finally{dom.window.close();}
+});
