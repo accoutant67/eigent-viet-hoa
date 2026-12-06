@@ -1,0 +1,4 @@
+#inv-output {max-width:100%;overflow-x:auto;}
+#inv-output table {border-collapse:collapse;min-width:50rem;width:100%;}
+#inv-output th,#inv-output td {padding:.55rem;border-bottom:1px solid #dbe5ee;text-align:left;white-space:nowrap;}
+.vat-panel {min-width:0;}

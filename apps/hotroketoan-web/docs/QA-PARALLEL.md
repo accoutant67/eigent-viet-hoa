@@ -1,0 +1,22 @@
+# Đợt phát triển song song – 04/12/2026
+
+Tất cả kiểm thử dùng dữ liệu giả. Đây là nhánh chờ duyệt, không phải xác nhận đã cập nhật website công khai.
+
+| Phạm vi | Đã kiểm tra | Chưa xác nhận |
+|---|---|---|
+| Hóa đơn đầu vào (8, 12, 13) | Nguồn: [Cục Thuế Quảng Ninh](https://quangninh.gdt.gov.vn/wps/portal/%21ut/p/z0/JcrRCoIwFIDhp_FynFPN6S6NIpQkKAjdTWxu6UrOkmb0-AnBf_PBDwoaUKQ_vtfRB9Lj4laJG3JZHvPr5VTtthmW-3NdZAe5xlpABaofg_mv_jFNqgDVBYruG6GZZk09eRoSfPvoEhyCtoGsdxTnBNEYvpSylRSOcaEtkxvXsdykmAknUnuX8Hqq9gfq_ZKu/). Cổng tra theo quyền; đối chiếu MST mua trên XML/CSV giả khi yêu cầu, phân biệt thiếu và không khớp. | Không đăng nhập thay, không xác minh trạng thái hay chữ ký với Cục Thuế, không hỗ trợ Excel nguyên bản của cổng. |
+| Nhập xuất tồn (9) | Hai CSV → tính theo mã, ngày và đơn vị → mở lại Excel; nhận diện mã trùng, tồn chạy âm, ngày sai và chênh kiểm kê. | Một kho và một tháng, chỉ số lượng, chưa tính giá vốn và chưa chốt sổ. |
+| BHXH (15) | Mẫu 600 kiểm ngày sinh thật theo lịch kể cả khi đã có mã BHXH. | Chưa nhập XLSX trên VNPT Windows. |
+| Hạch toán (19) | CSV dạng nhiều dòng Nợ/Có; giữ cả chứng từ khi không cân 1 VND; tương thích CSV cũ. | Không tự định khoản hay xuất báo cáo tài chính pháp định. |
+| Ngân hàng (20) | Kiểm đủ số dư đầu, thu, chi, phí, dư cuối; báo chênh nếu bỏ phí. | Không xác nhận dữ liệu là sao kê xác thực hoặc đủ chứng từ. |
+| Soạn văn bản (31) | Nhập mẫu DOCX, điền và tải; đọc lại bằng python-docx, đối chiếu định dạng và dữ liệu nguồn. | Không thay việc kiểm mẫu pháp định hoặc mở kiểm trên Word Windows. |
+| Thuế (3, 4) | Hai tài liệu XML tổng hợp giả hợp XSD HTKK 5.8.6; XSD từ chối trường trống/âm, nhưng vẫn chấp nhận phép cộng sai, cần rà số riêng. | Khác với XML xuất từ web; chưa thử nhập lại HTKK. TNCN và TNDN vẫn ở phạm vi soát xét, chưa phải tờ khai nộp. |
+
+Các mục khác giữ trạng thái trong [bảng 38 mục](QA-38.md). Không tính số trang mở hoặc số bài test thành tỷ lệ hoàn chỉnh.
+
+```sh
+# Cài jsdom@26.1.0 và python-docx riêng trong môi trường kiểm thử.
+SKILL_TEST_JSDOM=/path/to/node_modules/jsdom node --test tests/*.test.cjs
+NODE_PATH=/path/to/node_modules node scripts/qa-document-download.cjs
+node scripts/qa-38.cjs --verify
+```

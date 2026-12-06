@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://skillketoan.pages.dev/api/skill-help; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12392d"><title>Thư viện HTKK · Skill Kế Toán</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="htkk.css"><script src="htkk.js" defer></script><link rel="stylesheet" href="/work-drafts.css"><script src="/work-drafts-core.js" defer></script><script src="/work-drafts.js" defer></script><script src="/workflow-registry.js?v=excel-xml-20261204-r2" defer></script><link rel="stylesheet" href="/help-chat.css"></head>
+<body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">◈ Danh mục công khai</span></header>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">THƯ VIỆN BIỂU MẪU</p><h1>Tờ khai <em>HTKK</em></h1><p>Chọn đúng mẫu và kỳ. Giữ riêng Excel để soát xét và XML để kiểm tra nhập HTKK.</p></div><div class="hero-stats"><b id="base-count">8</b><span>TỆP MẪU ĐÃ KIỂM KÊ</span><small>7 .xlsx · 1 .xls · chưa có XML đối chứng</small></div></section>
+<section class="htkk-top" aria-label="Trạng thái"><article><b>Bộ mẫu ban đầu</b><p>Danh mục theo tên các tệp bạn gửi. Phiên bản HTKK xuất mẫu chưa xác nhận.</p></article><article><b>Folder trên máy</b><p>Chọn và cấp quyền đọc một lần mỗi phiên. Web rà lại khi bạn giữ trang mở.</p></article><article><b>Hai định dạng bàn giao</b><p>Yêu cầu dự thảo Excel và XML dùng chung số liệu. Chưa bật tự sinh XML.</p></article></section>
+<div class="htkk-layout">
+<section class="workspace htkk-list"><div class="heading-row"><div><p class="subtag">BIỂU MẪU NGUỒN</p><h2>Danh mục tờ khai</h2></div><a class="action" href="/mau-htkk.html">Tra 260 mục HTKK</a><a class="action alt" href="/vat.html">Soát xét 01/GTGT</a><a class="action alt" href="https://www.gdt.gov.vn/wps/portal/home/hotrokekhai" target="_blank" rel="noopener noreferrer">Nguồn Cục Thuế</a></div>
+<label for="form-search">Tìm mẫu hoặc tên tệp</label><input type="search" id="form-search" placeholder="Ví dụ: 01/GTGT, TT89, BCTC">
+<div id="forms" role="list"></div></section>
+<div class="htkk-side">
+<section class="workspace htkk-card"><p class="subtag">ĐỌC TRÊN THIẾT BỊ</p><h2>Folder HTKK</h2><p class="hint">Chỉ quét danh mục tệp .xlsx, .xls, .xml và .xsd. Tên tệp từ folder chỉ hiển thị trên thiết bị đang mở trang, không chia sẻ với khách truy cập. Đóng tab thì dừng tự rà.</p><div class="row">
+<button type="button" class="action" id="link-dir">Chọn folder tự rà</button><button type="button" class="action alt" id="rescan" disabled>Rà lại</button><button type="button" class="action alt" id="forget-dir" disabled>Ngắt folder</button></div>
+<label class="drop" for="folder-input"><strong>Hoặc chọn folder để quét một lần</strong><input type="file" id="folder-input" webkitdirectory multiple></label>
+<p class="hint" id="folder-status" role="status">Chưa kết nối folder trên thiết bị này.</p>
+<details><summary id="folder-summary">Tệp từ folder (0)</summary><ul id="folder-files"></ul></details>
+</section>
+<section class="workspace htkk-card"><p class="subtag">CHECKLIST BÀN GIAO</p><h2>Excel + XML</h2><p id="picked" aria-live="polite">Chưa chọn mẫu.</p>
+<ol><li>Lập Excel trên bản sao, đối chiếu chỉ tiêu và số tổng.</li><li>Lập XML theo mẫu kết xuất/XSD đúng phiên bản HTKK và kỳ.</li><li>So lại hai file, kiểm thử nhập HTKK trước khi gọi là dùng được.</li></ol>
+<div class="notice">Chưa có XML đối chứng cho bộ 8 tệp này. Không đổi đuôi Excel và không thay mẫu cũ chỉ vì có bản HTKK mới.</div>
+<div class="row"><button type="button" class="action" id="copy-request" disabled>Sao chép yêu cầu 2 file</button><a class="action alt" id="dot-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Mở ChatGPT để làm hồ sơ</a></div><p class="status" id="request-status" role="status"></p>
+</section></div></div><footer><a href="/">Về Bàn làm việc Skill Kế Toán</a> · Không tự nộp tờ khai, ký số hoặc công khai tệp.</footer>
+</main><script src="/help-chat-dialogue-core.js?v=excel-xml-20261204-r2" defer></script><script src="/help-chat-dialogue.js" defer></script></body></html>
