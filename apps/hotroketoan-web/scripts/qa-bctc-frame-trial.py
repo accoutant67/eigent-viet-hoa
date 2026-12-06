@@ -121,6 +121,55 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                     assert cell.value == after.value
         if i > 0:
             assert all(v[f'E{j}'].value is None for j in range(13, 30 if i == 1 else 41))
+    # Pair of reviewed sources can share the same classification mistake.
+    page.evaluate("""()=>{const revoke=URL.revokeObjectURL.bind(URL);window.qaRevoked=[];
+      URL.revokeObjectURL=u=>{window.qaRevoked.push(u);return revoke(u);};}""")
+    for code in ('34', '07'):
+        before_url = e('downloads').locator('a').first.get_attribute('href')
+        control = page.evaluate("""(newCode) => {
+          const original=AnnualBookSample.input;
+          AnnualBookSample.input=()=>{
+            const data=original(), v=data.journal.find(x=>x.id==='CT19');
+            v.cashCode=newCode;
+            if(newCode==='34')v.flow='financing';
+            data.cashRegister.rows.find(x=>x.id==='CT19/2').cashCode=newCode;
+            return data;
+          };
+          window.restoreQACashSource=()=>{AnnualBookSample.input=original;};
+          const r=AnnualBook.build(AnnualBookSample.input());
+          return [r.ok,r.cash.move,r.cash.ending,r.cash.operating,
+                  r.cash.financing,r.cash.indicators['21'],r.cash.indicators['05'],
+                  r.cash.indicators[newCode]].map(String);
+        }""", code)
+        assert control == (['true','390000000','1390000000','270000000','450000000','-330000000','0','-50000000'] if code=='34'
+            else ['true','390000000','1390000000','220000000','500000000','-330000000','0','-140000000']), control
+        e('run').click()
+        expect(e('downloads').locator('a')).to_have_count(0)
+        if os.getenv('BCTC_CASH_BASELINE'):
+            expect(e('status')).to_contain_text('sẵn sàng chọn định dạng')
+            expect(e('export')).to_be_enabled()
+            e('export').click()
+            e('xlsx').click()
+            with page.expect_download() as exported:
+                e('downloads').locator('a').nth(2).click()
+            wrong_path=root / f'wrong-{code}.xlsx'
+            exported.value.save_as(wrong_path)
+            cash=load_workbook(wrong_path,data_only=True)['IN']
+            assert cash['D17'].value==0 and cash['D41'].value==1390000000
+            assert cash['D34' if code=='34' else 'D19'].value==(-50000000 if code=='34' else -140000000)
+            print(f'A {code}: downloaded wrong cash-flow code while closing cash stayed correct.')
+        else:
+            expect(e('status')).to_contain_text('CT19/2')
+            expect(e('export')).to_be_disabled()
+            expect(e('proof').locator('li')).to_have_count(0)
+            assert page.evaluate("u=>window.qaRevoked.includes(u)", before_url)
+            print(f'B {code}: rejects invalid code and clears prior output.')
+        page.evaluate('window.restoreQACashSource()')
+        e('run').click()
+        expect(e('export')).to_be_enabled()
+        e('export').click()
+        e('xlsx').click()
+        expect(e('downloads').locator('a')).to_have_count(3)
     assert [hashlib.sha256(x.read_bytes()).digest() for x in before] == source_hashes
     altered = root / 'test-edited.xlsx'
     altered.write_bytes(before[0].read_bytes() + b'changed')

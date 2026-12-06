@@ -8,6 +8,41 @@ const FrameReports=(()=>{
  // Independent movement matters: equal finance income and cost leave PAT unchanged.
  const mappedIncome={'511':'sales','632':'cost','6422':'admin','821':'incomeTax'};
  const incomeKinds=new Set(['sales','deductions','cost','financeIncome','financeCost','selling','admin','otherIncome','otherCost','incomeTax']);
+ // Independent cash-leg control of the exact synthetic bundle, not a rule for other entities.
+ const cashProof={
+  'CT01/1':['financing','31','D',500000000n],
+  'CT03/2':['operating','02','C',330000000n],
+  'CT05/1':['operating','01','D',990000000n],
+  'CT10/2':['operating','03','C',180000000n],
+  'CT11/2':['operating','07','C',60000000n],
+  'CT12/3':['investing','21','C',330000000n],
+  'CT14/2':['operating','02','C',120000000n],
+  'CT17/2':['operating','07','C',30000000n],
+  'CT19/2':['operating','05','C',50000000n]
+ };
+ function guardCash(r){
+  const cashIds=new Set(r.accounts.filter(a=>a.kind==='cash').map(a=>a.id));
+  if(!Array.isArray(r.audit)||!cashIds.size)throw Error('Thiếu chứng từ đối chứng LCTT.');
+  const seen=new Set(), byCode=new Map(), byFlow=new Map();
+  for(const row of r.audit.filter(x=>x&&cashIds.has(x.account))){
+   if(!Object.hasOwn(cashProof,row.id)||seen.has(row.id))throw Error('Dòng tiền '+row.id+' ngoài đối chứng LCTT hoặc bị lặp.');
+   const [flow,code,side,amount]=cashProof[row.id];
+   if(row.flow!==flow||row.cashCode!==code||row.side!==side||row.amount!==amount)
+    throw Error('Đối chứng LCTT '+row.id+': dòng tiền lệch mã, nhóm, chiều hoặc số tiền; cần mã ['+code+'].');
+   seen.add(row.id);
+   const signed=side==='D'?amount:-amount;
+   byCode.set(code,(byCode.get(code)??0n)+signed);
+   byFlow.set(flow,(byFlow.get(flow)??0n)+signed);
+  }
+  const missing=Object.keys(cashProof).find(k=>!seen.has(k));
+  if(missing)throw Error('Thiếu dòng tiền đối chứng LCTT '+missing+'.');
+  const indicators=r.cash?.indicators;
+  if(!indicators)throw Error('Thiếu chỉ tiêu đối chứng LCTT.');
+  for(const code of new Set([...byCode.keys(),...Object.keys(indicators)]))
+   if(indicators[code]!==(byCode.get(code)??0n))throw Error('Không khớp giá trị LCTT tại chỉ tiêu ['+code+'].');
+  for(const [flow,val] of byFlow)
+   if(r.cash[flow]!==val)throw Error('Tổng nhóm LCTT chưa khớp đối chứng: '+flow+'.');
+ }
  function guard(r){
   if(!r?.ok||Object.entries(scope).some(([k,x])=>r.scope?.[k]!==x)||!Array.isArray(r.accounts))throw Error('Chỉ nhận bộ sổ giả đã duyệt cho ba khung.');
   const ids=new Set();
@@ -25,6 +60,7 @@ const FrameReports=(()=>{
    } else if(a.opening!==0n||a.ending!==0n)throw Error('Tài khoản '+a.id+' có số dư chưa có vị trí đã đối chiếu; không bù trừ hoặc bỏ qua.');
   }
   if([...Object.keys(mappedKinds),...Object.keys(mappedIncome)].some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
+  guardCash(r);
  }
  function inputSlots(id,r){
   const a=Object.fromEntries(r.accounts.map(x=>[x.id,x]));

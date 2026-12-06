@@ -45,3 +45,16 @@ test('Eight worksheet Excel opens again and keeps signs, line codes, and amounts
  a.ok(asRows('B03 soat xet').some(r=>r[0]==='21'&&r[1]===-330000000));
  a.ok(asRows('Lich so lieu cho B09').some(r=>r[0]==='Hao mòn lũy kế'&&r[4]===-300000000));
 });
+
+test('Exact frame rejects jointly misclassified CT19, no change to generic prepared-journal intake',()=>{
+ const F=require('../dist/bctc-private-frame-runtime');
+ a.doesNotThrow(()=>F.guard(B.build(S.input())));
+ for(const [flow,code] of [['financing','34'],['operating','07'],['investing','21']]){
+  const s=S.input(),v=s.journal.find(x=>x.id==='CT19');v.flow=flow;v.cashCode=code;
+  s.cashRegister.rows.find(r=>r.id==='CT19/2').cashCode=code;
+  const r=B.build(s);a.equal(r.ok,true);a.equal(r.cash.move,390000000n);
+  a.equal(r.cash.ending,1390000000n);a.throws(()=>F.guard(r),/CT19\/2.*\[05\]/);
+ }
+ const noRow=B.build(S.input());noRow.audit=noRow.audit.filter(r=>r.id!=='CT19/2');a.throws(()=>F.guard(noRow),/Thiếu.*CT19\/2/);
+ const invalidSum=B.build(S.input());invalidSum.cash.indicators['05']=0n;a.throws(()=>F.guard(invalidSum),/\[05\]/);
+});

@@ -65,7 +65,7 @@ const AnnualBook=(()=>{
    for(const {acc,side,amount,...l} of legs){
     acc[side.toLowerCase()]+=amount;
     if(v.phase==='regular')acc.pre+=side==='D'?amount:-amount;
-    audit.push({...l,voucher:v.id,side,amount,phase:v.phase,flow:v.flow??''});
+    audit.push({...l,voucher:v.id,side,amount,phase:v.phase,flow:v.flow??'',cashCode:v.cashCode??null});
    }
   }
   const seen=new Set();

@@ -16,7 +16,7 @@
    if(rev!==tick)return;
    const result=AnnualBook.build(AnnualBookSample.input());
    if(!result.ok||result.totals.ending.assets!==2830000000n||result.income.pat!==360000000n||
-      result.cash.ending!==1390000000n||result.cash.indicators['21']!==-330000000n)throw Error('Không khớp đáp án sổ giả lập.');
+      result.cash.ending!==1390000000n)throw Error('Không khớp đáp án sổ giả lập.');
    reports=FrameReports.render(frames,result);
    const {ending}=result.totals,fmt=x=>new Intl.NumberFormat('vi-VN').format(x);
    for(const line of [
