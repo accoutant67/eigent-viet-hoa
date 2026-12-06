@@ -43,6 +43,12 @@ async function excelRows(file,source,side){
   const address=XLSX.utils.encode_cell({r:i,c:amountCol}), cell=sheet[address];
   if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
    throw Error(source+' · ô Excel '+address+': so_tien đang có định dạng ngày/giờ. Đối chiếu số tiền từ nguồn và nhập lại vào bản sao; chỉ đổi định dạng không xác minh được số.');
+  const numberFormat=(cell?.t==='n'&&typeof cell.z==='string')?cell.z.normalize('NFKC'):'';
+  // Remove locale-only tags and explicit VND tags; preserve foreign unit tags for review.
+  const units=numberFormat.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu, '');
+  if(/%|‰|‱/.test(units)||[...units.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+     /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(units))
+   throw Error(source+' · ô Excel '+address+': so_tien có định dạng phần trăm hoặc ngoại tệ. Đối chiếu VND từ chứng từ; không tự đổi đơn vị hoặc quy đổi tỷ giá.');
  }
  return rows;
 }
