@@ -1,0 +1,53 @@
+'use strict';
+const QttMainReview=(()=>{
+ const ids={'23':60,'24':61,'25':62,'31':73,'32':74,'33':75},limit=999999999999999n;
+ function parseMain(book){
+  const s=book?.Sheets?.['05'],h=book?.Sheets?.Header;
+  if(s?.B1?.v!=='TỜ KHAI QUYẾT TOÁN THUẾ THU NHẬP CÁ NHÂN - MẪU 05/QTT-TNCN'||
+     h?.U48?.v!=='nam'||h?.U28?.v!=='loaiTKhai'||h?.U29?.v!=='soLan'||!book.Sheets['05-1']||!book.Sheets['05-2']||
+     !Object.entries(ids).every(([code,row])=>s['R'+row]?.v==='['+code+']'))
+   throw Error('Không khớp bố cục tờ chính 05/QTT-TNCN TT80 đã đối chiếu.');
+  if(h.V48?.f||![2025,'2025'].includes(h.V48?.v))throw Error('Năm trong Header phải đúng 2025.');
+  if(h.V28?.f||h.V29?.f||![undefined,'','C'].includes(h.V28?.v)||![undefined,'',0,'0'].includes(h.V29?.v))throw Error('Chỉ so sánh hồ sơ lần đầu, không nhận hồ sơ bổ sung.');
+  const transfer=['O26','AI26',...[23,24,25].flatMap(row=>['O','P','AI','AJ'].map(col=>col+row))];
+  if(transfer.some(k=>{
+   const c=book.Sheets['05-1'][k];
+   return (c?.f&&c.v===undefined)||![undefined,'',0,'0'].includes(c?.v);
+  }))throw Error('Tệp có giá trị điều chuyển; cần đối chiếu riêng, không dùng phép cộng đơn giản.');
+  const totals={};
+  for(const [code,row] of Object.entries(ids)){
+   const c=s['U'+row];
+   if(c?.t!=='n'||!Number.isSafeInteger(c.v)||c.v<0||BigInt(c.v)>limit)
+    throw Error('Chỉ tiêu ['+code+'] thiếu giá trị số nguyên đã lưu; không coi ô trống là 0.');
+   totals[code]=BigInt(c.v);
+  }
+  return totals;
+ }
+ function compare(book,bridge){
+  if(!bridge?.combined||bridge.shared!==0)throw Error('Cần hai nguồn 05-1/05-2 riêng; mã trùng phải đối chiếu từng khoản trước.');
+  const actual=parseMain(book);
+  const items=Object.keys(ids).map(id=>{
+   const expected=bridge.summary?.[id];
+   if(typeof expected!=='bigint'||expected<0n||expected>limit)throw Error('Thiếu số đối chứng của ['+id+'].');
+   return {id,expected,actual:actual[id],difference:actual[id]-expected};
+  });
+  return {items,matched:items.every(r=>r.difference===0n)};
+ }
+ function workbook(X,bytes,onlyXlsx=false){
+  const a=new Uint8Array(bytes);
+  const zip=a[0]===80&&a[1]===75&&a[2]===3&&a[3]===4;
+  const biff=[208,207,17,224,161,177,26,225].every((v,i)=>v===a[i]);
+  if(!zip&&(!biff||onlyXlsx))throw Error('Chỉ đọc định dạng Excel .xls/.xlsx thực, không nhận tệp đổi đuôi.');
+  return X.read(bytes,{type:'array',sheetRows:503});
+ }
+ function source(X,bytes,width){
+  const book=workbook(X,bytes,true);
+  if(book.SheetNames.length!==1)throw Error('Excel nguồn chỉ có một sheet.');
+  const s=book.Sheets[book.SheetNames[0]],r=X.utils.decode_range(s['!fullref']??s['!ref']??'A1');
+  if(r.s.r||r.s.c||r.e.r>500||r.e.c!==width-1)throw Error('Kiểm lại tiêu đề hoặc số dòng Excel nguồn.');
+  if(Object.entries(s).some(([k,c])=>!k.startsWith('!')&&(c?.f||c?.F)))throw Error('Chỉ nhận nguồn giá trị đã xác nhận, không dùng công thức.');
+  return X.utils.sheet_to_json(s,{header:1,range:0,raw:true,defval:'',blankrows:true});
+ }
+ return {parseMain,compare,workbook,source};
+})();
+if(typeof module!=='undefined')module.exports=QttMainReview;
