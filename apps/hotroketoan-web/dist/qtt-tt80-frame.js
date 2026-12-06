@@ -7,7 +7,11 @@ const QttTT80Frame=(()=>{
   if(!x||keys.some(k=>typeof x[k]!=='string'||!/^(0|[1-9][0-9]{0,11})$/.test(x[k])))throw Error('Điền đủ 4 số VND nguyên; số 0 phải ghi rõ.');
   const [a,b,c,d]=keys.map(k=>Number(x[k]));
   if(!a||!c||b>a||d>c)throw Error('Mỗi người thử phải có thu nhập dương; số giữ lại không được vượt thu nhập.');
-  return {'23':a+c,'24':a,'25':c,'31':b+d,'32':b,'33':d};
+  // Fixed fictional roster: one resident employee with contract and one nonresident worker.
+  const hasResident=Number(b>0),hasNonresident=Number(d>0);
+  return {'16':2,'17':1,'18':hasResident+hasNonresident,'19':hasResident,'20':hasNonresident,
+   '23':a+c,'24':a,'25':c,'28':a*hasResident+c*hasNonresident,'29':a*hasResident,'30':c*hasNonresident,
+   '31':b+d,'32':b,'33':d};
  }
  const err='Tệp không đúng vị trí hoặc công thức của khung đã kiểm.';
  function patches(source,ops){
@@ -45,15 +49,26 @@ const QttTT80Frame=(()=>{
   };
   patch(7,{C3:slot(bogus,'461'),V48:slot(2025,'458')});
   patch(2,{D24:slot('GIA LAP A','195'),E24:slot('0000000091','196'),M24:slot(s['24'],'201'),AG24:slot(s['32'],'77'),
+   AW24:cache(s['19'],'IF(AG24&gt;0,1,0)'),AW3:cache(s['19'],'SUM(AW23:AW25)'),
+   AY24:cache(s['29'],'IF(AG24&gt;0,M24,0)'),AY3:cache(s['29'],'SUM(AY23:AY25)'),
    M26:cache(s['24'],'SUM(M23:M25)'),AG26:cache(s['32'],'SUM(AG23:AH25)')});
   patch(3,{D24:slot('GIA LAP B','234'),E24:slot('0000000092','196'),I24:slot('X','237'),K24:slot(s['25'],'77'),T24:slot(s['33'],'242'),
    K26:cache(s['25'],'SUM(K23:L25)'),T26:cache(s['33'],'SUM(T23:U25)'),
    AK24:cache(0,'IF(OR(I24=FALSE,UPPER(I24)=""),K24,0)'),AL24:cache(s['25'],'IF(OR(I24=TRUE,UPPER(I24)="X"),K24,0)'),
    AO24:cache(0,'IF(OR(I24=FALSE,UPPER(I24)=""),T24,0)'),AP24:cache(s['33'],'IF(OR(I24=TRUE,UPPER(I24)="X"),T24,0)'),
+   AG24:cache(s['20'],'IF(AND(T24&gt;0,OR(I24=TRUE,UPPER(I24)="X")),1,0)'),
+   AH24:cache(0,'IF(AND(T24&gt;0,OR(I24=FALSE,UPPER(I24)="")),1,0)'),
+   AG5:cache(s['20'],'SUM(AG23:AG25)'),AH5:cache(0,'SUM(AH23:AH25)'),
+   AM24:cache(0,'IF(AND(OR(I24=FALSE,UPPER(I24)=""),T24&gt;0),K24,0)'),
+   AN24:cache(s['30'],'IF(AND(OR(I24=TRUE,UPPER(I24)="X"),T24&gt;0),K24,0)'),
+   AM5:cache(0,'SUM(AM23:AM25)'),AN5:cache(s['30'],'SUM(AN23:AN25)'),
    AK5:cache(0,'SUM(AK23:AK25)'),AL5:cache(s['25'],'SUM(AL23:AL25)'),AO5:cache(0,'SUM(AO23:AO25)'),AP5:cache(s['33'],'SUM(AP23:AP25)')});
-  patch(1,{I10:cache(bogus,'TRIM(Header!C3)'),U60:cache(s['23'],'U61+U62'),
+  patch(1,{U48:slot(s['16'],'77'),U49:slot(s['17'],'81'),
+   U50:cache(s['18'],'U51+U52'),U51:cache(s['19'],"'05-1__BK-TNCN'!AW3+'05-2__BK-TNCN'!AH5"),
+   U52:cache(s['20'],"'05-2__BK-TNCN'!AG5"),I10:cache(bogus,'TRIM(Header!C3)'),U60:cache(s['23'],'U61+U62'),
    U61:cache(s['24'],"'05-1__BK-TNCN'!M26-'05-1__BK-TNCN'!O26+'05-2__BK-TNCN'!AK5"),
-   U62:cache(s['25'],"'05-2__BK-TNCN'!AL5"),U73:cache(s['31'],'U74+U75'),
+   U62:cache(s['25'],"'05-2__BK-TNCN'!AL5"),U70:cache(s['28'],'U71+U72'),
+   U71:cache(s['29'],"'05-1__BK-TNCN'!AY3+'05-2__BK-TNCN'!AM5"),U72:cache(s['30'],"'05-2__BK-TNCN'!AN5"),U73:cache(s['31'],'U74+U75'),
    U74:cache(s['32'],"'05-1__BK-TNCN'!AG26-'05-1__BK-TNCN'!AI26+'05-2__BK-TNCN'!AO5"),
    U75:cache(s['33'],"'05-2__BK-TNCN'!AP5")});
   return VatDraft.zip(entries);

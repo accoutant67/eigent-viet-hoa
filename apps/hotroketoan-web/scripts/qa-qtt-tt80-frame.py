@@ -13,9 +13,9 @@ src=Path(blank).read_bytes()
 assert sha256(src).hexdigest()=='4387bed3977dfd8a1b2ee59e1c0ffabd64c498cbe261248b0824e09f5255c494'
 orig=load_workbook(BytesIO(src))
 exact={
- '1':{'I10','U60','U61','U62','U73','U74','U75'},
- '2':{'D24','E24','M24','AG24','M26','AG26'},
- '3':{'D24','E24','I24','K24','T24','K26','T26','AK24','AL24','AO24','AP24','AK5','AL5','AO5','AP5'},
+ '1':{'U48','U49','U50','U51','U52','U70','U71','U72','I10','U60','U61','U62','U73','U74','U75'},
+ '2':{'AW24','AW3','AY24','AY3','D24','E24','M24','AG24','M26','AG26'},
+ '3':{'AG24','AH24','AG5','AH5','AM24','AN24','AM5','AN5','D24','E24','I24','K24','T24','K26','T26','AK24','AL24','AO24','AP24','AK5','AL5','AO5','AP5'},
  '7':{'C3','V48'},
 }
 def content(data,allowed):
@@ -38,19 +38,34 @@ with sync_playwright() as p,TemporaryDirectory() as d:
     expect(g('error')).to_contain_text('Mẫu không trùng')
     g('cancel').click()
     g('template').set_input_files(blank)
-    for resident,tax,expected in [('30000000','1200000',(38000000,30000000,8000000,2800000,1200000,1600000)),
-                                  ('30000010','0',(38000010,30000010,8000000,1600000,0,1600000))]:
-        g('residentIncome').fill(resident);g('residentTax').fill(tax);g('run').click();g('choice').click()
+    cases=[
+        ('30000000','1200000','1600000',(2,1,2,1,1,38000000,30000000,8000000,38000000,30000000,8000000,2800000,1200000,1600000)),
+        ('30000010','0','1600000',(2,1,1,0,1,38000010,30000010,8000000,8000000,0,8000000,1600000,0,1600000)),
+        ('30000000','1200000','0',(2,1,1,1,0,38000000,30000000,8000000,30000000,30000000,0,1200000,1200000,0)),
+        ('30000000','0','0',(2,1,0,0,0,38000000,30000000,8000000,0,0,0,0,0,0)),
+    ]
+    for resident,tax,other,expected in cases:
+        g('residentIncome').fill(resident);g('residentTax').fill(tax);g('nonresidentTax').fill(other)
+        g('run').click()
+        expect(g('totals')).to_contain_text(f'{expected[2]} người')
+        g('choice').click()
         expect(g('dialog').get_by_role('button',name='XML (chưa xác minh)')).to_be_disabled()
-        with page.expect_download() as event:g('xlsx').click()
+        try:
+            with page.expect_download(timeout=5000) as event:g('xlsx').click()
+        except Exception as exc:
+            raise AssertionError(f"Không tải: {g('error').text_content(timeout=2000)}") from exc
         assert event.value.suggested_filename.endswith('KHONG-NOP.xlsx')
         blob=event.value.path().read_bytes()
         w=load_workbook(BytesIO(blob));v=load_workbook(BytesIO(blob),data_only=True)
         t=v['Tờ khai']
-        assert tuple(t[f'U{k}'].value for k in (60,61,62,73,74,75))==expected
+        assert tuple(t[f'U{k}'].value for k in (48,49,50,51,52,60,61,62,70,71,72,73,74,75))==expected
         a1=v['05-1__BK-TNCN'];a2=v['05-2__BK-TNCN']
         assert (a1['E24'].value,a1['M24'].value,a1['AG24'].value)==('0000000091',int(resident),int(tax))
-        assert (a2['E24'].value,a2['I24'].value,a2['K24'].value,a2['T24'].value)==('0000000092','X',8000000,1600000)
+        assert (a2['E24'].value,a2['I24'].value,a2['K24'].value,a2['T24'].value)==('0000000092','X',8000000,int(other))
+        assert (a1['AW24'].value,a1['AW3'].value,a1['AY24'].value,a1['AY3'].value)==(expected[3],expected[3],expected[9],expected[9])
+        assert (a2['AG24'].value,a2['AG5'].value,a2['AN24'].value,a2['AN5'].value)==(expected[4],expected[4],expected[10],expected[10])
+        # Out-of-scope calculations must not be cached as zero.
+        assert all(t[f'U{n}'].value is None for n in (53,59,63,64))
         assert (v['Header']['V48'].value,t['I10'].value)==(2025,'GIA LAP - KHONG NOP')
         assert v['Header']['V29'].value is None
         for i,slots in exact.items():

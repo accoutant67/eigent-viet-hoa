@@ -10,3 +10,16 @@ Ca duy nhất: lần đầu năm 2025, một cá nhân cư trú ở 05-1 và m�
 node --test tests/qtt-tt80-frame.test.cjs
 python scripts/qa-qtt-tt80-frame.py <loopback-url> <ban-trang-da-kiem> <chromium-path>
 ```
+
+## Bổ sung 13:30 ICT: số người và TNCT theo nhóm có khấu trừ
+
+Cùng khung trắng, cùng kỳ TT80 2025, chỉ hai bản ghi nhân sự giả đã biết từ đầu. Giả định A là lao động cư trú có hợp đồng, B không cư trú. Hai ô nhập của tờ chính [16]/[17] là 2/1, không suy số người từ việc có khấu trừ. Các ô [18]–[20] và [28]–[30] giữ đúng công thức của khung và lấy từ các ô hỗ trợ 05-1/05-2 đã đối chiếu trực tiếp; chỉ kiểm kịch bản hai người có TNCT dương và số đã khấu trừ được cung cấp. Không dùng tỷ lệ pháp lý để tự tính số thuế.
+
+| Ca | [16]/[17] | [18]/[19]/[20] | [28]/[29]/[30], VND |
+|---|---|---|---|
+| A và B có số đã khấu trừ dương | 2/1 | 2/1/1 | 38.000.000/30.000.000/8.000.000 |
+| A ghi rõ 0, B có khấu trừ | 2/1 | 1/0/1 | 8.000.000/0/8.000.000 |
+| A có khấu trừ, B ghi rõ 0 | 2/1 | 1/1/0 | 30.000.000/30.000.000/0 |
+| Hai người ghi rõ 0 | 2/1 | 0/0/0 | 0/0/0 |
+
+Đối chứng bốn tệp từ trình duyệt, 14 ô tờ chính, các ô hỗ trợ và quy tắc phần chưa xét vẫn không có giá trị lưu đệm ([21]/[22]/[26]/[27]). Dạng XML nội tại của công thức giữ nguyên, gồm ký tự `&gt;`; lần chạy trình duyệt đầu đã từ chối thay vì ghi vào ô khi so sai biểu diễn XML, sau đó sửa phép đối chiếu và chạy lại. Cỡ điện thoại 390px, chặn ô thiếu và tệp sai dấu, không gọi mạng ngoài. Chưa kiểm tính lại trên Excel/HTKK Windows, chưa mở XML, chưa đủ mọi chỉ tiêu hay nhiều người.

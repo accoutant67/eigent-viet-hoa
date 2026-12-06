@@ -15,8 +15,8 @@
   reset();
   try{
    const raw=Object.fromEntries(keys.map(k=>[k,g(k).value.trim()])),r=calc(raw);
-   for(const k of ['23','24','25','31','32','33']){
-    const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent='['+k+']';dd.textContent=new Intl.NumberFormat('vi-VN').format(r[k])+' VND';g('totals').append(dt,dd);
+   for(const k of ['16','17','18','19','20','23','24','25','28','29','30','31','32','33']){
+    const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent='['+k+']';dd.textContent=new Intl.NumberFormat('vi-VN').format(r[k])+(Number(k)<=20?' người':' VND');g('totals').append(dt,dd);
    }
    data=raw;g('choice').disabled=false;g('status').textContent='Đã tính số giả. Kiểm lại số trong đúng khung Excel.';
   }catch(e){g('status').textContent=e.message;}
