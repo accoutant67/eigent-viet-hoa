@@ -87,6 +87,10 @@ const VatTemplate=(()=>{
     return patched;
   }
   async function fill(file,review){
+    const result=await workbook(file,review);
+    return {...result.info,bytes:VatDraft.zip(result.book)};
+  }
+  async function workbook(file,review){
     const ver=review?.version, plan=Object.hasOwn(plans,ver)?plans[ver]:null, summary=review?.summary;
     if(!plan||!review.complete||review.errors?.length||!summary)
       throw Error('Hãy hoàn thành bước soát dữ liệu và xử lý ngoại lệ trước.');
@@ -107,11 +111,63 @@ const VatTemplate=(()=>{
        !meta.includes('fullCalcOnLoad="1"')||!meta.includes('forceFullCalc="1"'))throw Error(valError);
     book[sheetPath]=encoder.encode(apply(decoder.decode(book[sheetPath]),plan,summary));
     return {
-      bytes:VatDraft.zip(book),version:review.version,sheet:'Tờ khai',
+      book,info:{version:review.version,sheet:'Tờ khai',
       cellsWritten:Object.keys(plan.input).length,headerWritten:false,
-      caveat:'Chỉ điền chỉ tiêu trong phạm vi rà; để trống thông tin người nộp thuế và kỳ. Chưa kiểm nhập HTKK.'
+      caveat:'Chỉ điền chỉ tiêu trong phạm vi rà; để trống thông tin người nộp thuế và kỳ. Chưa kiểm nhập HTKK.'}
     };
   }
-  return {fill};
+  // Synthetic 842 path only; calculate from the same validated entry as XML.
+  const trialFormula={L37:['22','P37'],J45:['27','J46+J47+J48+J49'],L45:['28','L47+L48'],
+    J50:['34','J44+J45'],L50:['35','L45'],L51:['36','L50-L42'],
+    L57:['40a','IF(L51-L37+L53-L54-L55&gt;0,L51-L37+L53-L54-L55,0)'],
+    L59:['40','IF(L57-L58&gt;0,L57-L58,0)'],
+    L60:['41','IF(L51-L37+L53-L54-L55&gt;0,0,ABS(L51-L37+L53-L54-L55))'],
+    L62:['43','IF(L60-L61&gt;0,L60-L61,0)']};
+  function patchOnly(source,slots){
+    const seen=new Set();
+    const out=source.replace(/<c\b([^>]*?)(?:\s*\/>|>([\s\S]*?)<\/c>)/g,(all,attrs,inside)=>{
+      const id=attrs.match(/\br="([A-Z]+\d+)"/)?.[1];
+      if(!Object.hasOwn(slots,id))return all;
+      if(seen.has(id))throw Error(valError);
+      seen.add(id);
+      return slots[id](attrs.trimEnd(),inside);
+    });
+    if(seen.size!==Object.keys(slots).length)throw Error(valError);
+    return out;
+  }
+  function put(value,style,kind='number'){
+    return (attrs,inside)=>{
+      if(inside?.trim()||attrs.match(/\bs="(\d+)"/)?.[1]!==style||/\bt=/.test(attrs))throw Error(valError);
+      return kind==='text'?'<c'+attrs+' t="inlineStr"><is><t>'+value+'</t></is></c>':'<c'+attrs+'><v>'+value+'</v></c>';
+    };
+  }
+  function cache(value,formula,isText=false){
+    return (attrs,inside)=>{
+      if(inside!=='<f>'+formula+'</f>'||isText!==/\bt="s"/.test(attrs))throw Error(valError);
+      return '<c'+(isText?attrs.replace(/\bt="s"/,'t="str"'):attrs)+'>'+inside+'<v>'+value+'</v></c>';
+    };
+  }
+  async function fillTrial(file,key,raw){
+    const D=typeof module!=='undefined'?require('./vat-tt80-842-demo.js'):VatTT80Demo;
+    const {ct,period}=D.input(key,raw);
+    if(period.type!=='Q')throw Error('Mẫu trắng đã kiểm là mẫu quý. Không dùng khung này cho tháng.');
+    const {book}=await workbook(file,{version:'TT80',complete:true,summary:ctWithoutFlags(ct)});
+    const [part,year]=period.display.split('/');
+    const fake='GIA LAP - KHONG NOP',title='Quý '+Number(part)+' năm '+year;
+    const head='xl/worksheets/sheet11.xml';
+    const slots=Object.fromEntries(Object.entries(trialFormula).map(([cell,[code,f]])=>[cell,cache(ct[code],f)]));
+    Object.assign(slots,{
+      G8:cache(title,'IF(TRIM(Header!V47)="","Tháng "&amp;TRIM(Header!V46)&amp;" năm "&amp;Header!V48,"Quý "&amp;TRIM(Header!V47)&amp;" năm "&amp;Header!V48)',true),
+      D10:cache(fake,'TRIM(Header!C3)',true)
+    });
+    const header={C3:put(fake,'723','text'),V47:put(String(Number(part)),'753','text'),V48:put(year,'753','text')};
+    book[sheetPath]=encoder.encode(patchOnly(decoder.decode(book[sheetPath]),slots));
+    book[head]=encoder.encode(patchOnly(decoder.decode(book[head]),header));
+    return VatDraft.zip(book);
+  }
+  function ctWithoutFlags(ct){
+    return Object.fromEntries(Object.entries(ct).filter(([,v])=>typeof v==='number'));
+  }
+  return {fill,fillTrial};
 })();
 if(typeof module!=='undefined')module.exports=VatTemplate;

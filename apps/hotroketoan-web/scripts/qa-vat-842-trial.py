@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         g('run').click()
         expect(g('out')).to_contain_text('Tự tính')
         g('export').click()
-        expect(page.get_by_role('button', name='Excel theo mẫu (chưa mở)')).to_be_disabled()
+        expect(g('save-excel')).to_be_visible()
         g('cancel').click()
         g('export').click()
         with page.expect_download() as d:

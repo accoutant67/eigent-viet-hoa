@@ -1,6 +1,6 @@
 # 01/GTGT TT80 842/2.8.3: nhập số giả, tự tính và thử đúng cây XML
 
-Ứng viên `/vat-842-trial.html` liên kết từ VAT, không sửa luồng đang dùng. Chọn kỳ tháng/quý, điền 11 chỉ tiêu bằng số giả, xác nhận phạm vi, tính [27]/[28]/[34]/[35]/[36]/[40a]/[40] và xem riêng phần nhập/tính. Chọn định dạng trước khi tải. Chỉ xuất XML không ký, mã dịch vụ SKILL-DEMO, nhận diện giả, có chữ KHONG NOP; **không phải file HTKK đã nghiệm thu**. Excel đúng mẫu chưa mở tại luồng này.
+Ứng viên `/vat-842-trial.html` liên kết từ VAT, không sửa luồng đang dùng. Chọn kỳ tháng/quý, điền 11 chỉ tiêu bằng số giả, xác nhận phạm vi, tính [27]/[28]/[34]/[35]/[36]/[40a]/[40] và xem riêng phần nhập/tính. Chọn định dạng trước khi tải. Chỉ xuất XML không ký, mã dịch vụ SKILL-DEMO, nhận diện giả, có chữ KHONG NOP; **không phải file HTKK đã nghiệm thu**. Với Excel đúng khung, xem mục kiểm riêng phía dưới.
 
 Nguồn tham chiếu: [Công báo TT80](https://congbao.chinhphu.vn/van-ban/thong-tu-so-80-2021-tt-btc-34774/37499.htm), [ghi chú chọn mẫu và đối chứng](BOT-HTKK.md), [cảnh báo [22] từ [43] kỳ trước của cơ quan thuế](https://danang.gdt.gov.vn/wps/wcm/connect/DaNang/site/news/economy/4f09b288-8c1a-4cbd-8c93-6e9e8ec6a85f?presentationTemplate=Lib%2Fpt_new_detail_print). Cây XML 842/2.8.3 theo bản khung được đối chiếu trước đây và ghim XSD HTKK 5.8.6. Không đọc hồ sơ thật ở lượt này. Tháng 03/quý I 2025 và tháng 09/quý III 2026 là bốn kỳ thử; kỳ 2026 chỉ kiểm cấu trúc, không kết luận hiệu lực TT80 hay thay TT89 cho đơn vị thực.
 
@@ -15,4 +15,14 @@ node --test tests/vat-tt80-842-demo.test.cjs
 python -m http.server 4798 --bind 127.0.0.1 --directory dist
 # Terminal khác. XSD tách từ bộ cài chính chủ, không nằm trong repo.
 CHROMIUM_PATH=/path/to/chromium python scripts/qa-vat-842-trial.py http://127.0.0.1:4798 /private/htkk-586/xsd
+```
+
+## Kiểm riêng Excel đúng khung TT80
+
+Chỉ nhận đúng bản trắng TT80 được duyệt theo SHA-256, tải tệp từ thiết bị; không đóng gói workbook trong repo. Ghi 13 ô chỉ tiêu vào Tờ khai và quý/năm vào đúng Header (sheet 11), ghi tên đơn vị giả; giữ nguyên công thức gốc và lưu kết quả tính để kiểm đọc ngay. Không điền dữ liệu thật, ngày ký, người ký, phụ lục, điều chỉnh hoặc đề nghị hoàn. [Công báo TT80](https://congbao.chinhphu.vn/van-ban/thong-tu-so-80-2021-tt-btc-34774/37499.htm) là căn cứ mẫu; vị trí vật lý đối chiếu trực tiếp trên bản trắng đã làm sạch.
+
+Đáp án độc lập: trên bộ mẫu, [36] = 12 − 6 = 6 triệu, [40] = 6 − 1 = 5 triệu; giảm [25] xuống 5,5 triệu thì [36] = 6,5 triệu và [40] = 5,5 triệu. Khung trắng có chỉ tiêu tháng V46 là công thức trống gốc; chưa kiểm bản trắng dành cho tháng và không ghi đè công thức để ép dùng chung mẫu. Excel chặn kỳ tháng, XML không đổi. Kiểm hai Excel thực tải từ nút chọn định dạng, đọc hai chế độ dữ liệu/công thức và so mọi phần ZIP ngoài vùng cho phép. Chặn mẫu sai, thiếu mẫu, kỳ tháng dùng sai khung hoặc thiếu [29]. Không phải hồ sơ nộp và chưa kiểm nhập HTKK.
+
+```sh
+python scripts/qa-vat-842-excel.py http://127.0.0.1:4760 /path/to/TT80.clean.xlsx /path/to/chromium
 ```

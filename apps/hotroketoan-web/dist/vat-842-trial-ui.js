@@ -26,11 +26,29 @@
    ready={period,raw};g('export').disabled=false;
   }catch(e){g('status').textContent=e.message;}
  };
- g('export').onclick=()=>{if(ready&&!g('dialog').open)g('dialog').showModal();};
+ g('export').onclick=()=>{if(ready&&!g('dialog').open){g('file-status').textContent='';g('dialog').showModal();}};
  g('cancel').onclick=()=>g('dialog').close();
  g('save').onclick=()=>{
   if(!ready||!g('dialog').open)return;
-  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([xml(ready.period,ready.raw)],{type:'application/xml;charset=utf-8'}));
-  a.href=url;a.download='01-GTGT-TT80-842-'+ready.period+'-GIA-LAP-KHONG-NOP.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);g('dialog').close();
+  download(xml(ready.period,ready.raw),'application/xml;charset=utf-8','xml',ready.period);
+ };
+ function download(bytes,type,ext,period){
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type}));
+  a.href=url;a.download='01-GTGT-TT80-842-'+period+'-GIA-LAP-KHONG-NOP.'+ext;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);g('dialog').close();
+ }
+ let serial=0;
+ g('dialog').addEventListener('close',()=>{serial++;g('save-excel').disabled=false;});
+ g('save-excel').onclick=async()=>{
+  if(!ready||!g('dialog').open)return;
+  const snapshot=ready, file=g('template').files[0], id=++serial;
+  if(!file){g('file-status').textContent='Hủy hộp này và chọn mẫu Excel trắng TT80 đã kiểm trước.';return;}
+  g('save-excel').disabled=true;g('file-status').textContent='Đang kiểm mẫu và điền số…';
+  const active=()=>id===serial&&g('dialog').open&&ready===snapshot&&g('template').files[0]===file;
+  try{
+   const bytes=await VatTemplate.fillTrial(file,snapshot.period,snapshot.raw);
+   if(active())download(bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx',snapshot.period);
+  }catch(e){if(active())g('file-status').textContent=e.message;}
+  finally{if(id===serial)g('save-excel').disabled=false;}
  };
 })();
