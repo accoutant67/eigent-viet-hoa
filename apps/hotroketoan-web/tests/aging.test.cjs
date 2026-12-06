@@ -11,6 +11,7 @@ test('As of March 31, 1,550,000 claim minus 700,000 booked cash leaves 850,000',
  a.deepEqual(r.rows.map(x=>[x.id,x.days,x.bucket,x.outstanding]),[
  ['CN01',30,'qua_han_1_30',600000n],['CN02',0,'chua_den_han',250000n],['CN03',6,'da_thu_du',0n]]);
  a.equal(r.omittedPayments,1);
+ a.deepEqual(r.paymentTrace.map(p=>[p.line,p.when,p.included]),[[2,'2026-03-31',true],[3,'2026-04-01',false],[4,'2026-03-31',true]]);
  const next=run(L.samples.invoices,L.samples.payments,'2026-04-01');
  a.equal(next.totals.outstanding,750000n);a.equal(next.rows[0].bucket,'qua_han_31_60');
 });
@@ -23,6 +24,7 @@ test('Exact aging boundaries at 0, 1, 30, 31, 60, 61, 90 and 91 days',()=>{
 test('Future invoices and future booked payments excluded without inventing paid status',()=>{
  const r=run([['CN1','KH1','2026-04-01','2026-05-01','100']],[['PT1','CN1','2026-04-03','33']]);
  a.equal(r.ok,true);a.equal(r.rows.length,0);a.equal(r.omittedInvoices,1);a.equal(r.omittedPayments,1);
+ a.equal(r.futureInvoices[0].id,'CN1');a.equal(r.paymentTrace[0].included,false);
 });
 test('Duplicate IDs, orphan, advance or overpayment block export rather than settling an invoice',()=>{
  const i=[['CN1','KH1','2026-03-01','2026-04-01','100']];
@@ -78,10 +80,14 @@ test('Standalone /aging page handles demo, synthetic file input and actual expor
   a.equal($('aging-export').disabled,true);
   for(const [name,h,r] of [['invoices',L.invoiceHeaders,L.samples.invoices],['payments',L.paymentHeaders,L.samples.payments]])
    Object.defineProperty($('aging-'+name),'files',{value:[file(name,[h,...r])],configurable:true});
-  await $('aging-run').onclick();
+  a.equal($('aging-confirm').checked,false);
+  await $('aging-run').onclick();a.match($('aging-status').textContent,/Xác nhận phạm vi/);
+  $('aging-confirm').checked=true;await $('aging-run').onclick();
   a.match($('aging-result').textContent,/Còn phải thu: 750\.000/);
   $('aging-export').click();a.equal(saved.name,'tuoi_no_2026-04-01.xlsx');
   a.equal(saved.book.Sheets[saved.book.SheetNames[0]].A2.v,'2026-04-01');
+  a.deepEqual(saved.book.SheetNames,['Tuoi no','Pham vi','Vet khoan thu','No ngoai ngay chot']);
+  a.equal(saved.book.Sheets['Vet khoan thu'].H3.v,100000);
   a.equal(saved.book.Sheets[saved.book.SheetNames[0]].I2.v,500000);
   Object.defineProperty($('aging-payments'),'files',{value:[{name:'thu.csv',size:10}]});
   $('aging-payments').dispatchEvent(new w.Event('input'));

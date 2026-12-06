@@ -6,7 +6,7 @@ const status=$('aging-status'),target=$('aging-result'),exp=$('aging-export');
 const labels=['Chưa đến hạn (gồm đến hạn hôm nay)','Quá hạn 1–30 ngày','Quá hạn 31–60 ngày','Quá hạn 61–90 ngày','Quá hạn trên 90 ngày','Đã thu đủ'];
 let rev=0,result=null,demo=false;
 function clear(){rev++;result=null;status.textContent='Chưa kiểm.';target.replaceChildren();exp.disabled=true;}
-for(const id of ids)for(const type of ['input','change'])$(id).addEventListener(type,()=>{demo=false;clear();});
+for(const id of ids)for(const type of ['input','change'])$(id).addEventListener(type,()=>{if(id!=='aging-confirm')$('aging-confirm').checked=false;demo=false;clear();});
 function list(values){
  const ul=document.createElement('ul');
  for(const val of values){const li=document.createElement('li');li.textContent=val;ul.append(li);}
@@ -35,6 +35,7 @@ $('aging-run').onclick=async()=>{
    'Ngoài ngày chốt: '+result.omittedInvoices+' khoản nợ, '+result.omittedPayments+' khoản thu.',
    ...L.buckets.map((b,i)=>labels[i]+': '+result.grouped[b].count+' khoản, '+fmt.format(result.grouped[b].outstanding)+' VND')
   ]);
+  if(!result.rows.length)list(['Không có khoản phải thu ghi nhận đến ngày chốt; xem các dòng ngoài ngày chốt trong Excel.']);
   exp.disabled=false;
  }catch(e){if(token===rev)status.textContent=e.message;}
 };
@@ -46,7 +47,33 @@ $('aging-demo').onclick=()=>{
 };
 $('aging-demo-invoices').onclick=()=>download('cong_no_mau.xlsx','Cong no',data()[0]);
 $('aging-demo-payments').onclick=()=>download('khoan_thu_mau.xlsx','Khoan thu',data()[1]);
-exp.onclick=()=>{if(result?.ok&&$('aging-confirm').checked)download((demo?'gia_lap_':'')+'tuoi_no_'+result.cutoff+'.xlsx','Tuoi no',L.report(result));};
+exp.onclick=()=>{
+ if(!result?.ok||!$('aging-confirm').checked)return;
+ try{
+  const {cutoff,totals,grouped,paymentTrace,futureInvoices}=result;
+  spread.save((demo?'gia_lap_':'')+'tuoi_no_'+cutoff+'.xlsx',{
+   'Tuoi no':L.report(result),
+   'Pham vi':[
+    ['Chỉ tiêu','Giá trị','Đơn vị'],
+    ['Loại dữ liệu',demo?'Giả lập, không dùng ghi sổ':'Nguồn do người dùng xác nhận, sổ soát xét'],
+    ['Ngày chốt',cutoff],
+    ['Phải thu',totals.amount,'VND'],['Đã thu',totals.paid,'VND'],['Còn phải thu',totals.outstanding,'VND'],
+    ['Khoản nợ ngoài ngày chốt',result.omittedInvoices],['Khoản thu ngoài ngày chốt',result.omittedPayments],
+    ['Nhóm tuổi nợ','Số khoản','Còn phải thu (VND)'],
+    ...L.buckets.map((b,i)=>[labels[i],grouped[b].count,grouped[b].outstanding]),
+    ['Giới hạn','Không tự phân bổ, không xác nhận chứng từ, không ghi sổ.']
+   ],
+   'Vet khoan thu':[
+    ['dong_nguon','id_khoan_thu','id_cong_no_nguon','id_cong_no_khop','ngay_thu','so_tien','trang_thai','da_tinh_vao_tong_thu'],
+    ...paymentTrace.map(p=>[p.line,p.id,p.invoice,p.canonicalInvoice,p.when,p.amount,p.included?'Đã tính đến ngày chốt':'Sau ngày chốt, không tính',p.included?p.amount:0n])
+   ],
+   'No ngoai ngay chot':[
+    ['dong_nguon','id_cong_no','ma_khach','ngay_ghi_nhan','han_thanh_toan','so_phai_thu'],
+    ...futureInvoices.map(x=>[x.line,x.id,x.customer,x.recognized,x.due,x.amount])
+   ]
+  });
+ }catch(e){status.textContent=e.message;}
+};
 document.addEventListener('workbench:draft-export',event=>{
  if(!demo&&$('aging-date').value)event.detail?.provide({agingV1:{cutoff:$('aging-date').value}});
 });

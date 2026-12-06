@@ -61,16 +61,19 @@ function analyze(invoiceCsv,paymentCsv,cutoff,csv){
  const payments=rowsFrom(paymentCsv,csv,paymentHeaders,'Khoản thu',errors,([id,invoice,when,amount],bad,line)=>{
   const received=date(when);
   if(!validId(invoice)||received===null||!validMoney(amount)){bad('Sai mã công nợ, ngày thu hoặc số đã thu VND.');return;}
-  return {id,invoice,received,amount:BigInt(amount),line};
+  return {id,invoice,when,received,amount:BigInt(amount),line};
  });
  const lookup=new Map(invoices.map(x=>[x.id.toUpperCase(),x]));
  let omittedPayments=0,omittedInvoices=0;
+ const paymentTrace=[],futureInvoices=[];
  const badPay=(p,reason)=>errors.push({source:'Khoản thu',line:p.line,reason});
  for(const p of payments){
   const linked=lookup.get(p.invoice.toUpperCase());
   if(!linked){badPay(p,'Khoản thu không có mã công nợ tương ứng.');continue;}
   if(p.received<linked.booked){badPay(p,'Ngày thu trước ngày ghi nhận; xác minh khoản ứng trước hoặc mã nguồn.');continue;}
-  if(p.received>asOf){omittedPayments++;continue;}
+  const included=p.received<=asOf;
+  paymentTrace.push({...p,canonicalInvoice:linked.id,included});
+  if(!included){omittedPayments++;continue;}
   linked.paid+=p.amount;
   if(linked.paid>linked.amount)badPay(p,'Tổng đã thu đến ngày chốt vượt số phải thu; không tự phân bổ.');
  }
@@ -78,14 +81,14 @@ function analyze(invoiceCsv,paymentCsv,cutoff,csv){
  const rows=[],totals={amount:0n,paid:0n,outstanding:0n};
  const grouped=Object.fromEntries(buckets.map(k=>[k,{count:0,outstanding:0n}]));
  for(const x of invoices){
-  if(x.booked>asOf){omittedInvoices++;continue;}
+  if(x.booked>asOf){omittedInvoices++;futureInvoices.push(x);continue;}
   const days=Math.max(0,asOf-x.deadline),outstanding=x.amount-x.paid;
   const bucket=outstanding===0n?buckets[5]:days===0?buckets[0]:days<=30?buckets[1]:days<=60?buckets[2]:days<=90?buckets[3]:buckets[4];
   rows.push({...x,days,outstanding,bucket});
   totals.amount+=x.amount;totals.paid+=x.paid;totals.outstanding+=outstanding;
   grouped[bucket].count++;grouped[bucket].outstanding+=outstanding;
  }
- return {ok:true,errors,cutoff,rows,totals,grouped,omittedPayments,omittedInvoices};
+ return {ok:true,errors,cutoff,rows,totals,grouped,omittedPayments,omittedInvoices,paymentTrace,futureInvoices};
 }
 function report(result,safeCsv){
  if(!result.ok)throw Error('Còn lỗi nguồn; không xuất bảng tuổi nợ.');
