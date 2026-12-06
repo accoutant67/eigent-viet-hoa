@@ -98,3 +98,25 @@ test('Cashbook scope and transaction fields must match independently',()=>{
  a.equal(reconcile(x).errors[0].code,'CASH_REGISTER_SCOPE');
  a.equal(reconcile(inputs(core())).registerVerified,false);
 });
+
+test('Independent split rejects operating/investing swapped despite identical overall cash',()=>{
+ const {reconcile}=require('../dist/cashflow-reconcile.js');
+ const start='2025-01-01',end='2025-12-31',date='2025-12-14',cashScopeRef='RANGE-FY2025';
+ const row=(id,category,direction,amount,cashAccount,extra={})=>({id,date,category,direction,amount,cashAccount,approved:true,evidenceRef:'VOUCHER-'+id,...extra});
+ const rows=[row('INT-OUT','internal','out','10','112',{transferId:'P1'}),
+  row('INT-IN','internal','in','10','1281-2M',{transferId:'P1'}),
+  row('FIXED-6M','investing','out','20','112'),row('TAX','operating','out','5','112')];
+ const p={rows,period:{start,end},complete:true,sourceRef:'B03-JOURNAL',cashScopeRef,
+  b01:{start,end,approved:true,sourceRef:'CLOSE-B01',cashScopeRef,currency:'VND',opening:'110',closing:'85'},
+  register:{start,end,approved:true,sourceRef:'BANK-INDEPENDENT',cashScopeRef,currency:'VND',categoriesReviewed:true,classificationRef:'APPROVED-35-SPLIT',
+   rows:rows.map(({id,date,direction,amount,cashAccount,category})=>({id,date,direction,amount,cashAccount,category}))}};
+ const ok=reconcile(p);
+ if(!ok.ok)throw Error(JSON.stringify(ok.errors));
+ if(ok.totals.operating.net!==-5n||ok.totals.investing.net!==-20n||ok.closing!==85n||ok.movement!==-25n)throw Error('Independent 35 debit oracle differs');
+ const swapped=reconcile({...p,rows:rows.map(x=>x.id==='TAX'?{...x,category:'investing'}:x.id==='FIXED-6M'?{...x,category:'operating'}:x)});
+ if(swapped.ok||swapped.errors.filter(e=>e.code==='CASH_CLASS_MISMATCH').length!==2||swapped.difference!==0n)throw Error('Same total hid misclassification');
+ const aggregate={...p.register,rows:[row('AGG','investing','out','35','112')]};
+ if(reconcile({...p,register:aggregate}).ok)throw Error('Aggregate not decomposed');
+ const replay=classificationRef=>reconcile({...p,register:{...p.register,classificationRef}});
+ if(!replay('BANK-INDEPENDENT').errors.some(x=>x.code==='CASH_CLASS_SOURCE'))throw Error('Evidence must be independent');
+});

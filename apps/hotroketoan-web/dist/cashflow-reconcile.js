@@ -2,7 +2,8 @@
 const CashflowReconcile=(()=>{
 // Internal reconciliation, not a statutory B03-DN output or source of classifications.
 const classes=['operating','investing','financing'];
-const allocations=new Set([...classes,'internal','noncash']);
+const cashCategories=new Set([...classes,'internal']);
+const allocations=new Set([...cashCategories,'noncash']);
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(v);
 const id=v=>typeof v==='string'?v.toUpperCase():'';
 const date=v=>{
@@ -52,7 +53,7 @@ function reconcile(input){
   if(n===null||(r.direction!=='in'&&r.direction!=='out')||!validId(r.cashAccount)){
    add(line,'BAD_CASH_MOVE','Dòng tiền cần chiều vào/ra, tài khoản tiền và số VND nguyên dương.');continue;
   }
-  actual.set(key,{line,date:r.date,account:id(r.cashAccount),direction:r.direction,n});
+  actual.set(key,{line,date:r.date,account:id(r.cashAccount),direction:r.direction,n,category:r.category});
   if(r.category==='internal'){
    if(!validId(r.transferId)){add(line,'MISSING_TRANSFER','Cần mã ghép chuyển tiền nội bộ.');continue;}
    const transfer=id(r.transferId);
@@ -85,6 +86,11 @@ function reconcile(input){
    add(0,'CASH_REGISTER_SCOPE','Sổ tiền phải được duyệt, dùng nguồn riêng và khớp kỳ, đơn vị tiền, phạm vi.');
   }else{
    const expected=new Set();
+   const scopeClasses=register.categoriesReviewed!==undefined||register.classificationRef!==undefined||
+      register.rows.some(r=>r?.category!==undefined);
+   if(scopeClasses&&(register.categoriesReviewed!==true||!validId(register.classificationRef)||
+      [id(input.sourceRef),id(b01.sourceRef),id(register.sourceRef)].includes(id(register.classificationRef))))
+    add(0,'CASH_CLASS_SOURCE','Cần đối chứng phân loại đã duyệt từ chứng từ riêng, không dùng chung mã với sổ tiền, bộ tổng hợp hoặc B01.');
    for(const [i,r] of register.rows.entries()){
     const key=id(r?.id), n=amount(r?.amount);
     if(!validId(r?.id)||!validId(r?.cashAccount)||!date(r?.date)||r.date<scope.start||r.date>scope.end||
@@ -92,10 +98,15 @@ function reconcile(input){
      add(i+1,'CASH_REGISTER_ROW','Dòng sổ tiền thiếu thông tin, ngoài kỳ hoặc trùng mã.');continue;
     }
     expected.add(key);
+    if(scopeClasses&&!cashCategories.has(r.category)){
+     add(i+1,'CASH_CLASS_INCOMPLETE','Thiếu nhóm lưu chuyển đã đối chứng ở dòng: '+r.id+'.');
+    }
     const row=actual.get(key);
     if(!row)add(i+1,'CASH_REGISTER_MISSING','Thiếu dòng sổ tiền: '+r.id+'.');
     else if(row.date!==r.date||row.account!==id(r.cashAccount)||row.direction!==r.direction||row.n!==n)
      add(row.line,'CASH_REGISTER_MISMATCH','Dòng không khớp ngày, tài khoản, chiều hoặc số tiền với sổ.');
+    else if(scopeClasses&&cashCategories.has(r.category)&&row.category!==r.category)
+     add(row.line,'CASH_CLASS_MISMATCH','Nhóm lưu chuyển không khớp chứng từ phân loại độc lập ở dòng: '+r.id+'.');
    }
    for(const [key,r] of actual)if(!expected.has(key))add(r.line,'CASH_REGISTER_EXTRA','Dòng tiền không có trong sổ đối chiếu.');
   }
