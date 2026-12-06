@@ -4,6 +4,18 @@ const FrameReports=(()=>{
  const addr=/^[DE][1-9]\d{0,3}$/;
  const scope={approved:true,entityRef:'DEMO-COMPANY',policyRef:'TT133-SYNTHETIC',journalRef:'DEMO-JOURNAL',currency:'VND',start:'2025-01-01',end:'2025-12-31'};
  const mappedKinds={'111':'cash','112':'cash','131':'receivable','156':'inventory','2111':'ppe','2141':'accumDep','242':'prepaid','331':'payable','33311':'vatDue','3334':'taxDue','334':'wagesDue','3383':'insuranceDue','4111':'capital','4212':'retained'};
+ // Signed Nợ − Có book balances from the independently reviewed synthetic scenario.
+ // Do not reuse this fixture for a different journal/entity/period. Totals alone
+ // cannot detect an amount moved between two mapped accounts.
+ const balanceProof={
+  '111':[100000000n,100000000n],'112':[900000000n,1290000000n],
+  '131':[0n,330000000n],'156':[200000000n,250000000n],
+  '2111':[800000000n,1100000000n],'2141':[-200000000n,-300000000n],
+  '242':[0n,60000000n],'331':[-300000000n,-410000000n],
+  '33311':[0n,-20000000n],'3334':[0n,-40000000n],
+  '334':[0n,0n],'3383':[0n,0n],
+  '4111':[-1500000000n,-2000000000n],'4212':[0n,-360000000n]
+ };
  // KQKD in this exact frame only has reviewed inputs 01, 11, 25 and 51.
  // Independent movement matters: equal finance income and cost leave PAT unchanged.
  const mappedIncome={'511':'sales','632':'cost','6422':'admin','821':'incomeTax'};
@@ -54,12 +66,15 @@ const FrameReports=(()=>{
     if(typeof a.d!=='bigint'||typeof a.c!=='bigint'||a.d<0n||a.c<0n)throw Error('Thiếu phát sinh đối chứng KQKD của tài khoản '+a.id+'.');
     if(!Object.hasOwn(mappedIncome,a.id)&&(a.d!==0n||a.c!==0n))throw Error('Tài khoản '+a.id+' có phát sinh chưa có vị trí KQKD đã đối chiếu; không bù trừ hoặc bỏ qua.');
    }
-   if(Object.hasOwn(mappedKinds,a.id)){
+   if(Object.hasOwn(balanceProof,a.id)){
     if(a.kind!==mappedKinds[a.id])throw Error('Sai nhóm tài khoản '+a.id+' so với ánh xạ.');
     if((a.id==='131'&&(a.opening<0n||a.ending<0n))||(a.id==='331'&&(a.opening>0n||a.ending>0n)))throw Error('Cần chi tiết đối tượng trước khi đổi chiều công nợ '+a.id+'.');
+    const [opening,ending]=balanceProof[a.id];
+    if(a.opening!==opening||a.ending!==ending)
+     throw Error('CĐKT '+a.id+' chưa khớp '+(a.opening!==opening?'đầu kỳ':'cuối kỳ')+' với số dư đối chứng của bộ sổ giả.');
    } else if(a.opening!==0n||a.ending!==0n)throw Error('Tài khoản '+a.id+' có số dư chưa có vị trí đã đối chiếu; không bù trừ hoặc bỏ qua.');
   }
-  if([...Object.keys(mappedKinds),...Object.keys(mappedIncome)].some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
+  if([...Object.keys(balanceProof),...Object.keys(mappedIncome)].some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
   guardCash(r);
  }
  function inputSlots(id,r){
