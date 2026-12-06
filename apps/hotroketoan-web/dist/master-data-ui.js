@@ -17,6 +17,24 @@
    return {kind:kind==='HANG'?'product':kind==='PHAP_NHAN'?'legal-party':kind,name,unit,taxId,code,line,origin:isCatalog?'Danh mục đã duyệt':'Đầu vào'};
   });
  }
+ async function readMaster(file,isCatalog){
+  let raw,sheetName;
+  const reader={zipReader:VatInput.zipReader,async getSheets(checked){
+   raw=await checked.arrayBuffer();
+   const models=await VatInput.getSheets(checked);sheetName=models[0]?.name;return models;
+  }};
+  const parsed=source(await XlsxWorkflow.readRows(file,{maxRows:10001,reader}),isCatalog);
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const sheet=book.Sheets[sheetName];
+  if(!sheet||book.SheetNames.length!==1)throw Error('Không đối chiếu được kiểu ô trong '+(isCatalog?'danh mục đã duyệt':'tệp đầu vào')+'.');
+  for(const row of parsed)for(const [property,c] of [['taxId',3],['code',4]]){
+   if(!row[property])continue;
+   const address=XLSX.utils.encode_cell({r:row.line-1,c}),cell=sheet[address];
+   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==row[property])
+    throw Error(row.origin+' · ô '+address+' ('+cols[c]+') cần lưu dưới dạng Văn bản. Kiểm tra mã gốc, kể cả số 0 đầu, rồi nhập lại; chỉ đổi định dạng ô không khôi phục mã.');
+  }
+  return parsed;
+ }
  function show(input,approved){
   if(!input.length)throw Error('Tệp không có mục để rà.');
   result={raw:AccountingMasterData.resolve(input,approved),input,approved};
@@ -43,7 +61,7 @@
    const all=await Promise.all(['input','approved'].map(async k=>{
     if(!files[k])return [];
     if(files[k].size>5*1024*1024||!/\.xlsx$/i.test(files[k].name))throw Error('Chỉ nhận Excel .xlsx tối đa 5 MB.');
-    return source(await XlsxWorkflow.readRows(files[k],{maxRows:10001}),k==='approved');
+    return readMaster(files[k],k==='approved');
    }));
    if(rev===seq)show(...all);
   }catch(e){if(rev===seq)$('status').textContent=e.message;}
