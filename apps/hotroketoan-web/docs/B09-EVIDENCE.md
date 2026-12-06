@@ -34,3 +34,11 @@
 - Kỳ đầu tiên thiếu số liệu kỳ trước: không điền 0 thay cho dữ liệu không có. Cần có lý do và cách trình bày đã kiểm theo chế độ đúng kỳ.
 
 Các ca trên là tiêu chí nghiệm thu đề xuất, không phải kết quả chạy phần mềm hoặc xác nhận nhận hồ sơ của cơ quan tiếp nhận.
+
+### Ca độc lập chưa đạt: kỳ hạn gốc của khoản tương đương tiền
+
+B01a-DNN [110] và B03-DNN [60]/[70] có thể cùng sai mà vẫn khớp. Ca kiểm soát TT133 giả lập năm 2025 (VND): tiền gửi không kỳ hạn 100; tiền gửi kỳ hạn 18 tháng trị giá 10, gửi 31/07/2024 và đáo hạn 31/01/2026, giữ nguyên đầu/cuối năm. Ở cuối kỳ chỉ còn một tháng, nhưng kỳ hạn gốc vẫn vượt ba tháng. Không phát sinh gửi/rút trong năm. Đáp án độc lập: B01a [110] = 100 và [122] = 10; tổng tài sản vẫn là 110. B03 [60] = [70] = 100; [50] = 0. Khai 110 ở ba ô tiền, 0 ở khoản đầu tư vẫn cân báo cáo nhưng sai phân loại.
+
+Đã tái hiện ở cổng B09 nội bộ: số đúng và số sai đều trả `ready-for-review` khi B01, B03, B09 cùng dùng số đã phân loại; `mayFile` vẫn luôn là `false`. Chưa xác nhận ảnh hưởng bản công khai hay khả năng nhập HTKK. Lượt kế tiếp: yêu cầu nguồn độc lập đủ phạm vi đầu/cuối kỳ, đối chiếu ngày gửi/ngày đến hạn gốc, giá trị và điều kiện dễ chuyển đổi/rủi ro; thêm cả ca khoản ngắn hạn đáp ứng điều kiện. Không mặc định mọi khoản TK1281 đều là tiền hoặc đều không phải tiền.
+
+Nguồn: [TT133, hướng dẫn B01a-DNN](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=13), [TT133, B03-DNN](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15526?format=pdf#page=6).

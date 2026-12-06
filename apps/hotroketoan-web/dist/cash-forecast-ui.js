@@ -5,6 +5,28 @@
  let file,r,tick=0,exampleStart=false,exampleOpening=false,resultDemo=false;
  function invalidate(){tick++;r=null;resultDemo=false;$('out').replaceChildren();$('save').disabled=true;$('status').textContent='Chưa tính.';}
  const demo=[cols,['A','2026-12-07','THU','500','2026-12-14'],['B','2026-12-13','CHI','1200','']];
+ async function readForecast(file){
+  let raw,sheetName;
+  const reader={zipReader:VatInput.zipReader,async getSheets(checked){
+   raw=await checked.arrayBuffer();
+   const models=await VatInput.getSheets(checked);
+   sheetName=models[0]?.name;return models;
+  }};
+  const rows=await XlsxWorkflow.readRows(file,{reader});
+  if(cols.some((key,i)=>rows[0]?.[i]?.trim()!==key))return rows; // Ordinary validator gives the header error.
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const sheet=book.Sheets[sheetName];
+  if(!sheet||book.SheetNames.length!==1)throw Error('Không đối chiếu được kiểu ô trong tệp dự báo.');
+  for(let r=1;r<rows.length;r++)for(const c of [0,3]){
+   const value=rows[r]?.[c]?.trim();if(!value)continue;
+   const address=XLSX.utils.encode_cell({r,c}),cell=sheet[address];
+   if(c===0&&(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==value))
+    throw Error('Ô '+address+' (id) cần lưu mã dưới dạng Văn bản. Nhập lại từ mã gốc, gồm số 0 đầu; chỉ đổi định dạng không khôi phục mã.');
+   if(c===3&&(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z))))
+    throw Error('Ô '+address+' (so_tien) đang có định dạng ngày/giờ. Đối chiếu số tiền gốc và nhập lại, không dùng số sê-ri.');
+  }
+  return rows;
+ }
  function calculate(input,isDemo=false){
   const rows=input.slice(),header=rows.shift()?.map(x=>x.trim());
   if(!header||header.join(',')!==cols.join(','))throw Error('Dùng đúng tiêu đề Excel như hướng dẫn.');
@@ -37,7 +59,7 @@
    $('status').textContent='Xác nhận ngày bắt đầu, số dư đầu kỳ và cùng phạm vi trước khi tính.';return;
   }
   try{
-   const rows=await XlsxWorkflow.readRows(file);
+   const rows=await readForecast(file);
    if(rev===tick&&$('confirm').checked)calculate(rows);
   }catch(e){if(rev===tick)$('status').textContent=e.message;}
  };
