@@ -1,0 +1,13 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Thử điền đúng khung BCTC · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><script src="/vat-engine.js" defer></script><script src="/vat-input.js" defer></script><script src="/annual-book.js" defer></script><script src="/annual-book-sample.js" defer></script><script src="/bctc-private-frame-runtime.js" defer></script><script src="/bctc-frame-import.js" defer></script><script src="/bctc-frame-trial-ui.js" defer></script></head>
+<body><header><a class="brand no-line" href="/">Skill Kế Toán</a><span class="private">Xử lý trên thiết bị</span></header><main>
+<section class="hero htkk-hero"><div><p class="eyebrow">BẢN THỬ RIÊNG · KHÔNG NỘP</p><h1>Điền kết quả vào đúng bộ khung BCTC</h1><p>Chạy 22 chứng từ giả đã kiểm và điền Cân đối kế toán, Kết quả kinh doanh, Lưu chuyển tiền tệ vào đúng bản khung đã duyệt. Không gửi tệp đi, không thay bố cục hoặc công thức.</p></div></section>
+<section class="workspace"><h2>Chọn ba Excel giả lập đã duyệt</h2>
+<p>Chọn ba bản có tên kết thúc bằng KHONG-NOP đã bàn giao trước đây, không chọn tệp công ty gốc. Chưa hỗ trợ dữ liệu thật, B09, XML hoặc tự bổ sung kỳ so sánh. Cột so sánh B02/B03 không có nguồn giữ nguyên trống.</p>
+<label class="drop"><strong>Cân đối kế toán</strong><input id="frame-0" type="file" accept=".xlsx"></label>
+<label class="drop"><strong>Kết quả kinh doanh</strong><input id="frame-1" type="file" accept=".xlsx"></label>
+<label class="drop"><strong>Lưu chuyển tiền tệ</strong><input id="frame-2" type="file" accept=".xlsx"></label>
+<div class="row"><button class="action" type="button" id="frame-run">Kiểm khung và tính thử</button><button class="action alt" type="button" id="frame-export" disabled>Chọn định dạng xuất</button></div>
+<p id="frame-status" role="status">Chưa chạy thử.</p>
+<dialog id="frame-dialog" aria-labelledby="frame-heading"><h2 id="frame-heading">Bạn muốn xuất Excel hay XML?</h2><p>Chỉ mở Excel theo đúng ba khung đã duyệt. XML chưa xác minh.</p><div class="row"><button class="action" id="frame-xlsx" type="button">Tạo 3 Excel</button><button class="action alt" disabled type="button">XML (chưa xác minh)</button><button class="action alt" id="frame-cancel" type="button">Hủy</button></div></dialog>
+<div class="row" id="frame-downloads" aria-live="polite"></div></section>
+<footer><a href="/bctc.html">Về Soát xét BCTC</a> · Mọi kết quả trên trang này chỉ để thử.</footer></main></body></html>
