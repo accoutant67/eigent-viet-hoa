@@ -1,0 +1,13 @@
+# 07/12/2026 05:30 ICT — lãi vay B03 và bằng chứng mẫu tháng
+Không dùng hồ sơ thật, không phát hành.
+
+## TT133 B03-DNN trực tiếp, năm dương lịch 2025
+[Điều 81, Công báo trang 43](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=42): [04] chỉ nhận lãi đã trả thuộc luồng kinh doanh. [Trang 52](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=51): phần lãi đã trả được vốn hóa là một phần của [21], không phải cả chỉ tiêu. Chỉ rà số tiền và phân bổ đã duyệt; không tự xét đủ điều kiện vốn hóa, không tính tỷ lệ vốn hóa hay xác nhận sổ đã khóa.
+- Đối chứng giả lập lấy độc lập từ hai lần trả lãi: 12 triệu = 7 triệu kinh doanh + 5 triệu đầu tư; lần sau 3 triệu kinh doanh. Có 4 triệu dồn tích chưa trả, không tính. Phần lãi trên [04] = −10 triệu, phần lãi trên [21] = −5 triệu, tổng chi −15 triệu.
+- Cổng cần sao kê, bằng chứng lãi/đối chiếu vốn hóa và bảng phân bổ, ba mã nguồn riêng, cùng ngày/đơn vị/VND; chứng từ gộp cả gốc/lãi chưa thuộc phạm vi. Đảo mã hoặc dồn một bucket vẫn bị giữ dù tổng chi giữ nguyên. Chặn trùng/thiếu dòng, nguồn không độc lập hoặc điều khoản hiệu lực sau ngày trả.
+- Kiểm thử xuất ra bản soát xét Excel giả, mở lại độc lập hai ô số âm. Hai lỗi đầu khi dựng fixture xuất (truyền cấu trúc sheet không đúng, sau đó dùng API ghi file của bản thư viện chỉ chạy phía trình duyệt) đã sửa bằng map tên sheet và ghi bytes XLSX với Node; chạy lại đạt. Test: `QA_INTEREST_XLSX=/tmp/lai-vay-gia-lap.xlsx node --test tests/tt133-b03-interest-cash-check.test.cjs tests/tt133-b03-disposal.test.cjs`. Chưa nối vào trang BCTC và không xuất B03 pháp định.
+
+## Chưa đủ mẫu Excel tháng TT80
+Đã kiểm 7 mẫu trắng đã loại dữ liệu, không đọc hồ sơ thật. Tệp TT80 trong gói có đúng SHA256 `8ee417250cab8a8bd97d0e4bc9e24213fecbf0ef618270a586d02ec99094913f` của khung Excel quý đã kiểm. Công thức đầu mẫu đọc ô tháng `Header!V46` hiện là công thức trả rỗng, khác ô quý V47/V48 viết được. Không dùng tệp quý ép thành tháng.
+- [Bộ cài HTKK 5.8.6 của Cục Thuế](https://gdt.gov.vn/wps/wcm/connect/gdt%2Bcontent/sa_gdt/htkk/info_sup_declare/d26a7bdf-eb55-48eb-9974-76c575cf6fad) có BLANK BIFF8 `_1_gtgt_tt80_283.xls`, SHA256 `8837b4105c40922e6765f981279ad35d14524f7f1bf2605371b8a602c2799974`; 11 sheet, `Header!V46/V47/V48` trống. Chỉ là khung trong bộ cài, không phải tệp HTKK kết xuất và khác định dạng Excel quý đã kiểm.
+- Giữ nút Excel tháng bị khóa. Bước đủ căn cứ: kết xuất hồ sơ giả tháng 03/2025 trên HTKK Windows đúng bản và đối chiếu vùng kỳ/chỉ tiêu. Chỉ ghim mẫu đã làm sạch, bảo toàn công thức và đọc lại. Không chỉ đổi nhãn hoặc suy từ bộ kiểm XSD.
