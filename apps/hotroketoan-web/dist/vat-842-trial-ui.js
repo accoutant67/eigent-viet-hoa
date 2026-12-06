@@ -19,10 +19,10 @@
    if(!g('confirm').checked)throw Error('Xác nhận số giả và phạm vi trước khi tính.');
    const period=g('period').value,raw=Object.fromEntries(keys.map(k=>[k,g(k).value.trim()]));
    const {ct}=input(period,raw),table=document.createElement('table');table.className='vat-table';
-   for(const row of [['Mã chỉ tiêu','Nguồn','VND'],...[...keys,'27','28','34','35','36','40a','40'].map(k=>['['+k+']',keys.includes(k)?'Nhập số giả':'Tự tính',new Intl.NumberFormat('vi-VN').format(ct[k])])]){
+   for(const row of [['Mã chỉ tiêu','Nguồn','VND'],...[...keys,'27','28','34','35','36','40a','40','41','43'].map(k=>['['+k+']',keys.includes(k)?'Nhập số giả':'Tự tính',new Intl.NumberFormat('vi-VN').format(ct[k])])]){
     const tr=table.insertRow();for(const v of row)tr.insertCell().textContent=v;
    }
-   g('out').append(table);g('status').textContent='Giả lập · [40] '+new Intl.NumberFormat('vi-VN').format(ct['40'])+' đồng.';
+   g('out').append(table);g('status').textContent='Giả lập · [40] '+new Intl.NumberFormat('vi-VN').format(ct['40'])+' đồng · [43] '+new Intl.NumberFormat('vi-VN').format(ct['43'])+' đồng.';
    ready={period,raw};g('export').disabled=false;
   }catch(e){g('status').textContent=e.message;}
  };

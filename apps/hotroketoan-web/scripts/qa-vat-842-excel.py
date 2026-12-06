@@ -53,15 +53,18 @@ with sync_playwright() as p, TemporaryDirectory() as tmp:
     expect(loc('file-status')).to_contain_text('Không dùng khung này cho tháng')
     loc('cancel').click()
     assert not downloads
-    for index,(term,heading) in enumerate([('2025-Q1','Quý 1 năm 2025'),('2025-Q1','Quý 1 năm 2025')]):
+    term,heading='2025-Q1','Quý 1 năm 2025'
+    for opening,deductible,expected36,pay,carry in [
+        (1000000,6000000,6000000,5000000,0),(1000000,5500000,6500000,5500000,0),
+        (6000000,6000000,6000000,0,0),(10000000,6000000,6000000,0,4000000)]:
         loc('period').select_option(term)
-        row=dict(cells); sums=dict(totals)
-        if index:
-            loc('25').fill('5500000')
-            row['L42']=5500000
-            sums.update(L51=6500000,L57=5500000,L59=5500000)
+        loc('22').fill(str(opening))
+        loc('25').fill(str(deductible))
+        row=dict(cells,P37=opening,L42=deductible)
+        sums=dict(totals,L37=opening,L51=expected36,L57=pay,L59=pay,L60=carry,L62=carry)
         run()
-        expect(loc('status')).to_contain_text('5.500.000' if index else '5.000.000')
+        money=lambda number: f'{number:,}'.replace(',','.')
+        expect(loc('status')).to_contain_text(f'[40] {money(pay)} đồng · [43] {money(carry)} đồng.')
         loc('export').click()
         with page.expect_download() as event:
             loc('save-excel').click()
@@ -95,10 +98,10 @@ with sync_playwright() as p, TemporaryDirectory() as tmp:
                             c.getparent().remove(c)
                     return etree.tostring(doc,method='c14n')
                 assert exclude_slots(a.read(name))==exclude_slots(z.read(name)),name
-        print(term,heading,'[40]',ws['L59'].value,'exact slots only')
+        print(term,heading,'[40]',ws['L59'].value,'[43]',ws['L62'].value,'exact slots only')
     loc('29').fill('')
     run()
     expect(loc('status')).to_contain_text('Điền đủ')
     expect(loc('export')).to_be_disabled()
-    assert len(downloads)==2 and not errors
+    assert len(downloads)==4 and not errors
     chrome.close()

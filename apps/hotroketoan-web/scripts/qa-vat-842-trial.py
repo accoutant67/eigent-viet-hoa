@@ -57,9 +57,13 @@ with sync_playwright() as pw:
              ('2025-Q1', 'Q', '1/2025', '01/01/2025', '5500000', '5500000'),
              ('2026-Q3', 'Q', '3/2026', '01/07/2026', '6000000', '5000000'),
              ('2026-09', 'M', '09/2026', '01/09/2026', '6000000', '5000000')]
-    for period, typ, rendered, start, deductible, total in cases:
+    cases = [(*x, '1000000', '0') for x in cases] + [
+        ('2025-Q1','Q','1/2025','01/01/2025','6000000','0','6000000','0'),
+        ('2025-Q1','Q','1/2025','01/01/2025','6000000','0','10000000','4000000')]
+    for period, typ, rendered, start, deductible, total, opening, carry in cases:
         g('demo').click()
         g('period').select_option(period)
+        g('22').fill(opening)
         g('25').fill(deductible)
         g('confirm').check()
         g('run').click()
@@ -74,7 +78,8 @@ with sync_playwright() as pw:
         compare(Path(d.value.path()).read_bytes(), {'kyKKhai': rendered, 'kieuKy': typ, 'kyKKhaiTuNgay': start,
                                                       'ct29': '20000000', 'ct30': '40000000', 'ct31': '2000000',
                                                       'ct32': '100000000', 'ct33': '10000000', 'ct27': '160000000',
-                                                      'ct35': '12000000', 'ct25': deductible, 'ct40': total})
+                                                      'ct35': '12000000', 'ct25': deductible, 'ct22': opening,
+                                                      'ct40a': total, 'ct40': total, 'ct41': carry, 'ct42': '0', 'ct43': carry})
     g('29').fill('')
     expect(g('confirm')).not_to_be_checked()
     expect(g('export')).to_be_disabled()
@@ -83,4 +88,4 @@ with sync_playwright() as pw:
     expect(g('status')).to_contain_text('Điền đủ')
     expect(g('export')).to_be_disabled()
     assert not errors and not outside, (errors, outside)
-    print('Four browser XML downloads passed pinned XSD, period and arithmetic checks; missing source blocked.')
+    print('Six browser XML downloads passed pinned XSD, period and arithmetic checks; missing source blocked.')

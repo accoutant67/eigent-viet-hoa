@@ -4,7 +4,7 @@
 
 Nguồn tham chiếu: [Công báo TT80](https://congbao.chinhphu.vn/van-ban/thong-tu-so-80-2021-tt-btc-34774/37499.htm), [ghi chú chọn mẫu và đối chứng](BOT-HTKK.md), [cảnh báo [22] từ [43] kỳ trước của cơ quan thuế](https://danang.gdt.gov.vn/wps/wcm/connect/DaNang/site/news/economy/4f09b288-8c1a-4cbd-8c93-6e9e8ec6a85f?presentationTemplate=Lib%2Fpt_new_detail_print). Cây XML 842/2.8.3 theo bản khung được đối chiếu trước đây và ghim XSD HTKK 5.8.6. Không đọc hồ sơ thật ở lượt này. Tháng 03/quý I 2025 và tháng 09/quý III 2026 là bốn kỳ thử; kỳ 2026 chỉ kiểm cấu trúc, không kết luận hiệu lực TT80 hay thay TT89 cho đơn vị thực.
 
-Giới hạn: chỉ ca lần đầu, hàng trong nước, còn số phải nộp; không điều chỉnh, dự án, hoàn, phân bổ hoặc thuế 8% kèm phụ lục. Không mô phỏng khấu trừ bằng 0 hoặc chuyển tiếp (khóa đầu ra). Thuế các nhóm 5% và 10% ở bộ giả phải khớp phép nhân chính xác, không tự suy làm tròn theo tổng trong hồ sơ thật. Chỉ các mã bất khả dụng theo phạm vi xác nhận mới cố định 0, các ô nhập bỏ trống bị chặn.
+Giới hạn: chỉ ca lần đầu, có phát sinh mua hoặc bán trong nước; không điều chỉnh, dự án, hoàn, phân bổ hoặc thuế 8% kèm phụ lục. Ca kỳ khác quý I/2025 vẫn chỉ thử số phải nộp dương. Thuế các nhóm 5% và 10% ở bộ giả phải khớp phép nhân chính xác, không tự suy làm tròn theo tổng trong hồ sơ thật. Chỉ các mã bất khả dụng theo phạm vi xác nhận mới cố định 0, các ô nhập bỏ trống bị chặn.
 
 **Đáp án giấy:** mua 60 triệu/6 triệu, đủ khấu trừ 6 triệu; [22] 1 triệu. Bán 0% 20 triệu, 5% 40 triệu thuế 2 triệu, 10% 100 triệu thuế 10 triệu. [27]/[34] 160 triệu, [28]/[35] 12 triệu, [36] 6 triệu, [40a]/[40] 5 triệu. Nếu [25] còn 5,5 triệu, [40] tăng lên 5,5 triệu. Không lấy tổng tính từ chính chức năng làm đáp án.
 
@@ -26,3 +26,9 @@ Chỉ nhận đúng bản trắng TT80 được duyệt theo SHA-256, tải tệ
 ```sh
 python scripts/qa-vat-842-excel.py http://127.0.0.1:4760 /path/to/TT80.clean.xlsx /path/to/chromium
 ```
+
+## Bổ sung 14:30 ICT: quý I/2025 cân bằng và còn khấu trừ
+
+Giữ đúng mẫu Excel quý đã ghim. Khi đã có mua/bán và không có điều chỉnh hoặc hoàn trong bộ giả, lấy số chênh [36] − [22]. [40a]/[40] nhận phần dương, [41]/[43] nhận phần âm đổi dấu. Trong Excel để các công thức gốc ở L57/L59/L60/L62 nguyên vẹn; chỉ ghi số lưu đệm tương ứng. Các ô điều chỉnh và đề nghị hoàn vẫn trống, không suy từ dữ liệu chưa nhập. Không mở ca không phát sinh [21], hồ sơ thật hoặc kỳ ngoài phạm vi mới.
+
+Đối chứng riêng: [36] = 6 triệu. [22] = 6 triệu thì [40]/[43] cùng 0; [22] = 10 triệu thì [40] = 0 và [41]/[43] = 4 triệu; thử đơn vị ±1 quanh điểm cân bằng. Bốn Excel quý thực tải giữ nhãn quý, công thức, kiểu ô và phần ngoài ánh xạ; sáu XML giả qua XSD đã ghim, so cả [40a]/[40]/[41]/[42]/[43]. Kỳ tháng vẫn khóa Excel; bộ bảy mẫu trắng chỉ có một tệp TT80 01/GTGT, không có bộ tháng riêng đã kiểm. Chưa nhập Windows/HTKK, chưa triển khai công khai.

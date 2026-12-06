@@ -35,10 +35,13 @@ const VatTT80Demo=(()=>{
   ct['21']='false';ct['23a']=ct['24a']=0;
   ct['27']=ct['29']+ct['30']+ct['32']+ct['32a'];ct['28']=ct['31']+ct['33'];
   ct['34']=ct['26']+ct['27'];ct['35']=ct['28'];ct['36']=ct['35']-ct['25'];
+  if(!['23','26','29','30','32','32a'].some(k=>ct[k]>0))
+   throw Error('Ca thử cần có mua hoặc bán phát sinh; chưa xét ô không phát sinh [21].');
   const cash=ct['36']-ct['22'];
-  if(cash<=0)throw Error('Bản thử này chỉ mở ca còn thuế phải nộp; chưa nghiệm thu trường hợp bằng 0 hoặc chuyển khấu trừ.');
-  for(const k of ['37','38','39a','40b','41','42','43'])ct[k]=0;
-  ct['40a']=ct['40']=cash;
+  if(cash<=0&&period!=='2025-Q1')throw Error('Chỉ ca quý I/2025 đã đối chiếu bằng 0 và chuyển khấu trừ; kỳ khác chưa mở.');
+  for(const k of ['37','38','39a','40b','42'])ct[k]=0;
+  ct['40a']=ct['40']=Math.max(0,cash);
+  ct['41']=ct['43']=Math.max(0,-cash);
   return {period:p,ct};
  }
  function xml(period,raw){
