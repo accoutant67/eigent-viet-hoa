@@ -92,3 +92,28 @@ t('B01a evidence is not implicit zero; reviewed zero and exact party keys are se
  financial.customerBalancesClose.confirmedZero=true;
  a.equal(assess(p0,book,x).status,'ready-for-review');
 });
+
+t('TT133 B01a cannot exchange one đồng of contributed capital for retained profit under unchanged equity',()=>{
+ const {p0,book,x,financial}=b01a();
+ const visible={capitalOpen:'100',capitalClose:'100',retainedEarningsOpen:'0',retainedEarningsClose:'15',assetsClose:'116',equityClose:'115'};
+ Object.assign(x.B01,visible);Object.assign(financial.amounts,visible);
+ financial.equityRollforward={reviewed:true,onlyContributedAndRetained:true,scope:financial.customerBalancesClose.scope,ref:'EQUITY - nguồn riêng',
+  capital:{open:'100',increase:'0',decrease:'0',close:'100',ref:'chi tiết 4111'},retained:{open:'0',increase:'15',decrease:'0',close:'15',ref:'chi tiết 421'}};
+ a.equal(assess(p0,book,x).status,'ready-for-review');
+ x.B01.capitalClose='101';x.B01.retainedEarningsClose='14';
+ const bad=assess(p0,book,x);a.equal(bad.status,'blocked');a.equal(bad.mayFile,false);
+ a.equal(bad.issues.filter(e=>e.code==='B09_EQUITY_LINE').length,2);
+ x.B01.capitalClose='100';x.B01.retainedEarningsClose='15';
+ delete financial.equityRollforward;
+ a.ok(assess(p0,book,x).issues.some(e=>e.code==='B09_EQUITY_EVIDENCE'));
+});
+t('Two-component B09 permits retained losses and does not infer retained movement from B02',()=>{
+ const {p0,book,x,financial}=b01a();
+ const values={capitalOpen:'110',capitalClose:'110',retainedEarningsOpen:'-10',retainedEarningsClose:'-5',assetsClose:'106',equityClose:'105'};
+ Object.assign(x.B01,values);Object.assign(financial.amounts,values);
+ financial.equityRollforward={reviewed:true,onlyContributedAndRetained:true,scope:financial.customerBalancesClose.scope,ref:'INDEP-EQUITY',
+  capital:{open:'110',increase:'0',decrease:'0',close:'110',ref:'r4111'},retained:{open:'-10',increase:'15',decrease:'10',close:'-5',ref:'r421'}};
+ a.equal(assess(p0,book,x).status,'ready-for-review');
+ financial.equityRollforward.retained.decrease='9';
+ a.ok(assess(p0,book,x).issues.some(e=>e.code==='B09_EQUITY_MOVEMENT'));
+});

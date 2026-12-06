@@ -35,6 +35,32 @@ const BctcReadiness=(()=>{
     issue('B09_CUSTOMER_GROSS','B01a-DNN ['+indicator+'] và thuyết minh phải khớp tổng theo đối tượng; không bù phải thu với người mua trả trước.');
   }
  }
+ // Narrow two-component rollforward. A broader equity schedule remains outside this check.
+ function checkEquityComponents(parts,financial,matches,issue){
+  const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
+  const proof=financial?.equityRollforward;
+  if(proof===undefined&&!fields.some(k=>parts.B01?.[k]!==undefined||financial?.amounts?.[k]!==undefined))return;
+  if(proof?.reviewed!==true||proof.onlyContributedAndRetained!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+     [financial?.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())){
+   issue('B09_EQUITY_EVIDENCE','Cần đối chứng biến động vốn riêng đã duyệt. Nhánh này chỉ kiểm hai thành phần vốn góp và lợi nhuận chưa phân phối.');return;
+  }
+  const equity={open:0n,close:0n};
+  for(const [k,stem,code] of [['capital','capital','411'],['retained','retainedEarnings','417']]){
+   const row=proof[k], [open,increase,decrease,close]=['open','increase','decrease','close'].map(f=>exact(row?.[f]));
+   if(!nonblank(row?.ref,240)||[open,increase,decrease,close].includes(null)||
+      increase<0n||decrease<0n||(k==='capital'&&(open<0n||close<0n))||open+increase-decrease!==close){
+    issue('B09_EQUITY_MOVEMENT','Số dư đầu + tăng − giảm không khớp cuối hoặc thiếu bằng chứng ở ['+code+'].');return;
+   }
+   equity.open+=open;equity.close+=close;
+   for(const [period,number] of [['Open',open],['Close',close]]){
+    const key=stem+period;
+    if(!nz(exact(parts.B01?.[key]),number)||!nz(exact(financial.amounts?.[key]),number))
+     issue('B09_EQUITY_LINE','B01a-DNN ['+code+'] và thuyết minh chưa khớp đối chứng '+(period==='Open'?'đầu kỳ.':'cuối kỳ.'));
+   }
+  }
+  if(!nz(exact(parts.B01?.equityOpen),equity.open)||!nz(exact(parts.B01?.equityClose),equity.close))
+   issue('B09_EQUITY_TOTAL','Hai thành phần vốn theo phạm vi đã xác nhận không khớp chỉ tiêu [400].');
+ }
  function checkDisclosures(parts,matches,needsCash,b01a,issue){
   const b09=parts.B09;
   if(b09?.linksVerified!==true)issue('B09_REFERENCES','Chưa duyệt đối chiếu thuyết minh với các báo cáo liên quan.');
@@ -56,7 +82,10 @@ const BctcReadiness=(()=>{
    }else if(s.status!=='documented')issue('B09_SECTION_STATUS','Mục chưa xác nhận có bằng chứng hoặc không áp dụng: '+id+'.');
   }
   for(const id of expected)if(!byId.has(id))issue('B09_SECTION_MISSING','Thiếu mục bằng chứng: '+id+'.');
-  if(b01a)checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
+  if(b01a){
+   checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
+   checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
+  }
   const cross=[
    ['financial-position','B01',['assetsOpen','assetsClose','liabilitiesOpen','liabilitiesClose','equityOpen','equityClose']],
    ['profit-and-loss','B02',['profitBeforeTax','tax','profitAfterTax']],
