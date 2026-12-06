@@ -12,6 +12,19 @@ const IncomeReview = (() => {
  const hasGroup=g=>typeof g==='string'&&Object.hasOwn(groups,g);
  const account=s=>typeof s==='string'&&/^[a-z0-9][a-z0-9._/-]{0,39}$/i.test(s.trim())?s.trim().toUpperCase():'';
  const reference=s=>typeof s==='string'&&s.trim().length>0&&s.length<=240&&!/[\u0000-\u001f\u007f]/.test(s);
+ const refKey=s=>s.normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase();
+ // Read one posting level only; a heading and its child both carrying
+ // movements can double-count even if the control totals also include both.
+ function activeAncestor(code,active){
+  // A detailed numeric account can carry an additional branch suffix (e.g. 5111-01).
+  // The numeric stem is still hierarchical; do not infer ancestry from bare alphanumeric codes.
+  const stem=code.match(/^(\d{3,})(?=$|[._/-][A-Z0-9])/)?.[1]??'';
+  for(let i=3;i<code.length;i++){
+   const prefix=code.slice(0,i),next=code[i];
+   if(active.has(prefix)&&(i<stem.length||(/[._/-]/.test(next)&&/[A-Z0-9]/.test(code[i+1]||''))))return prefix;
+  }
+  return '';
+ }
  const digits=s=>typeof s==='string'&&/^\d{1,22}$/.test(s);
  const P='POSTED_PRE_CLOSE'; // Approved movements after adjustments but excluding closing entries.
  /**
@@ -24,7 +37,7 @@ const IncomeReview = (() => {
   * ref is an internal evidence/schedule locator, not an assertion that the module verifies vouchers.
   */
  function review({movements=[],mapping=[],controls=[],approval={}}={}){
-  const issues=[],trace=[], reporting={}, map=new Map(), source=new Set(), check=new Map();
+  const issues=[],trace=[], reporting={}, map=new Map(), source=new Set(), active=new Map(), movementRefs=new Set(), check=new Map();
   const actual=new Map(ids.map(g=>[g,{debit:0n,credit:0n,rows:0}]));
   const issue=(code,section,line,message,key=null)=>issues.push({code,section,line,key,message});
   if(approval.mappingReviewed!==true)issue('MAPPING_NOT_APPROVED','approval',0,'Chưa duyệt phân loại tài khoản.');
@@ -46,12 +59,17 @@ const IncomeReview = (() => {
    if(!digits(m.debit)||!digits(m.credit)){issue('SOURCE_AMOUNT','movement',n,'Phát sinh Nợ và Có phải là số nguyên VND không âm; không được để trống.',k);continue;}
    const debit=BigInt(m.debit),credit=BigInt(m.credit);
    if(!debit&&!credit){issue('SOURCE_EMPTY_ROW','movement',n,'Dòng không có phát sinh; xác nhận số 0 qua bảng đối chiếu nhóm.',k);continue;}
+   active.set(k,n);movementRefs.add(refKey(m.ref));
    const resolved=map.get(k);
    if(!resolved){issue('MAPPING_MISSING','movement',n,'Chưa có phân loại cho tài khoản phát sinh.',k);continue;}
    if(!hasGroup(resolved.g))continue;
    const a=actual.get(resolved.g);
    a.debit+=debit;a.credit+=credit;a.rows++;
    trace.push({account:k,group:resolved.g,amount:net(resolved.g,debit,credit),debit,credit,sourceLine:n,mappingLine:resolved.n,ref:m.ref.trim()});
+  }
+  for(const [k,n] of active){
+   const parent=activeAncestor(k,active);
+   if(parent)issue('SOURCE_ACCOUNT_LEVELS','movement',n,'Tài khoản tổng hợp '+parent+' (dòng '+active.get(parent)+') và tài khoản chi tiết '+k+' đều có phát sinh. Chọn một cấp nguồn, không tự bỏ hoặc cộng hai cấp.',k);
   }
   for(const [k,m] of map)if(!source.has(k))issue('MAPPING_UNUSED','mapping',m.n,'Tài khoản phân loại không xuất hiện trong dữ liệu phát sinh.',k);
   for(const [i,c] of controls.entries()){
@@ -71,6 +89,7 @@ const IncomeReview = (() => {
     if(!taxIds.has(g)||a.rows||!empty(c.debit)||!empty(c.credit)){flag('CONTROL_UNKNOWN','Chỉ thuế TNDN chưa rõ và chưa có phát sinh mới được để chưa xác định, không điền số.');continue;}
     r.state='UNKNOWN';r.controlRef=c.ref.trim();continue;
    }
+   if(movementRefs.has(refKey(c.ref))){flag('CONTROL_NOT_INDEPENDENT','Mã nguồn đối chiếu trùng tham chiếu dòng phát sinh; cần nguồn đối chiếu riêng.');continue;}
    if(!['ZERO','ROWS'].includes(c.state)||!digits(c.debit)||!digits(c.credit)){flag('CONTROL_FORMAT','Nhập trạng thái ROWS/ZERO và đủ phát sinh Nợ/Có đã xác nhận.');continue;}
    const d=BigInt(c.debit),k=BigInt(c.credit);
    if(c.state==='ZERO'&&(a.rows||d||k)){flag('CONTROL_ZERO_CONFLICT','Không thể xác nhận số 0 khi nguồn hoặc số đối chiếu có phát sinh.');continue;}

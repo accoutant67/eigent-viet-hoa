@@ -95,3 +95,49 @@ test('Malformed inputs and missing provenance block; large amounts remain exact'
  f=fixture();f.movements[0].credit='1000000000000000000';f.controls[0].credit=f.movements[0].credit;
  const x=I.review(f);a.equal(x.out,true);a.equal(x.report.aftertax,999999999999998020n);
 });
+test('A copied ledger reference is not an independent control, even when all amounts match',()=>{
+ const f=fixture();
+ f.controls[0].ref='  SỔ   GIẢ LẬP / DÒNG 1  '.normalize('NFD');
+ block(f,'CONTROL_NOT_INDEPENDENT','SALES');
+ f.controls[0].ref='Sổ đối chứng tổng bán hàng đã duyệt';
+ a.equal(I.review(f).report.aftertax,1020n);
+});
+test('Sales parent and detail cannot pass even when duplicate gross totals are also reflected in controls',()=>{
+ const f=fixture();
+ f.movements[0].account='511';
+ f.mapping[0].account='511';
+ f.movements.push({account:'5111',debit:'0',credit:'3000',ref:'Chi tiết 5111'});
+ f.mapping.push({account:'5111',group:'SALES'});
+ f.controls[0].credit='6000';
+ const x=block(f,'SOURCE_ACCOUNT_LEVELS','5111');
+ a.equal(x.groupStatus.SALES.amount,6000n); // the apparent reconciliation alone would have cleared it
+ f.movements.shift();f.mapping.shift();f.controls[0].credit='3000';
+ a.equal(I.review(f).report.aftertax,1020n);
+});
+
+test('Numeric hierarchy remains active when a detailed account also has a separator suffix',()=>{
+ for(const suffix of ['-01','.01','/01','_01']){
+  const f=fixture(),child='5111'+suffix;
+  f.movements[0].account='511'; f.mapping[0].account='511';
+  f.movements.push({account:child,debit:'0',credit:'3000',ref:'Sổ chi tiết / '+child});
+  f.mapping.push({account:child,group:'SALES'});
+  f.controls[0].credit='6000';
+  const x=block(f,'SOURCE_ACCOUNT_LEVELS',child);
+  a.equal(x.groupStatus.SALES.amount,6000n);
+  f.movements.shift(); f.mapping.shift(); f.controls[0].credit='3000';
+  a.equal(I.review(f).report.aftertax,1020n);
+ }
+});
+
+test('Separate numeric branches and bare alphanumeric identifiers are not presumed to be detail accounts',()=>{
+ for(const [parent,child] of [['5112','5111-01'],['511','5111A'],['5111-11','5111-1']]){
+  const f=fixture();
+  f.movements[0].account=parent; f.mapping[0].account=parent;
+  f.movements[0].credit='1900';
+  f.movements.push({account:child,debit:'0',credit:'1100',ref:'Mục riêng / '+child});
+  f.mapping.push({account:child,group:'SALES'});
+  const x=I.review(f);
+  a.deepEqual(x.issues,[]);
+  a.equal(x.report.aftertax,1020n);
+ }
+});
