@@ -1,0 +1,14 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Đối chiếu khấu hao · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><script src="/vat-input.js" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js" defer></script><script src="/depreciation-review.js" defer></script><script src="/depreciation-ui.js" defer></script></head>
+<body><header><a class="brand no-line" href="/">Skill Kế Toán</a><span class="private">Xử lý trên thiết bị</span></header><main>
+<section class="hero htkk-hero"><div><p class="eyebrow">SOÁT XÉT BCTC</p><h1>Đối chiếu khấu hao tháng</h1><p>So kế hoạch khấu hao đường thẳng đã duyệt với sổ theo mã tài sản. Không tự chọn thời gian khấu hao, hạch toán hoặc xác định chi phí được trừ.</p></div></section>
+<div class="vat-layout"><section class="workspace vat-panel"><h2>Nguồn đối chứng</h2>
+<label>Mã đơn vị (ví dụ DV-MAU)<input id="dep-company" autocomplete="off"></label>
+<label>Tháng đối chiếu<input id="dep-month" type="month"></label>
+<label class="drop"><strong>Danh mục tài sản đã duyệt</strong><input id="dep-assets" type="file" accept=".xlsx"></label>
+<label class="drop"><strong>Số khấu hao từ sổ riêng</strong><input id="dep-ledger" type="file" accept=".xlsx"></label>
+<details><summary>Định dạng và phạm vi</summary><p>Mỗi tệp chỉ một sheet .xlsx tối đa 8 MiB; mã như TS-0001, kỳ và tháng bắt đầu dạng YYYY-MM. Số nguyên VND, ghi 0 nếu xác nhận bằng 0. Ô vượt 15 chữ số lưu Văn bản; không dùng công thức.</p><p>Chỉ dùng cho tháng tròn, không thay đổi thời gian hoặc cơ sở, không thanh lý trong bảng. Lấy phần nguyên lũy kế theo tháng, phần lẻ dồn qua các tháng. Không thay lịch khấu hao doanh nghiệp đã duyệt nếu quy tắc làm tròn khác.</p></details>
+<label><input type="checkbox" id="dep-confirm"> Hai nguồn đã kiểm, cùng đơn vị/kỳ, đủ danh mục cần so và dùng đúng cách tính mô tả trên.</label>
+<div class="row"><button id="dep-run" type="button" class="action">Đối chiếu</button><button id="dep-sample" type="button" class="action alt">Thử dữ liệu giả</button></div>
+<div class="row"><button id="dep-sample-assets" type="button" class="action alt">Tải mẫu danh mục</button><button id="dep-sample-ledger" type="button" class="action alt">Tải mẫu sổ</button></div></section>
+<section class="workspace vat-panel"><h2>Kết quả</h2><p id="dep-status" role="status">Chưa đối chiếu.</p><div class="vat-table-wrap" id="dep-out" tabindex="0"></div><button type="button" id="dep-save" class="action" disabled>Tải Excel soát xét</button></section></div>
+<footer><a href="/bctc.html">Về Soát xét BCTC</a> · Tệp không gửi lên máy chủ.</footer></main></body></html>
