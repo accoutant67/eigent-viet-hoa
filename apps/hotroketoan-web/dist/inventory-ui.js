@@ -10,7 +10,7 @@
  $('inv-period').oninput=reset;
  // IDs stored as numbers can lose an original leading zero even if Excel
  // displays the padded style. Only accept literal text for identity fields.
- async function readSource(file, fields, label){
+ async function readSource(file, fields, quantities, label){
   let raw, nativeName;
   const reader={zipReader:VatInput.zipReader,async getSheets(checked){
    raw=await checked.arrayBuffer();
@@ -21,7 +21,9 @@
   const head=rows.findIndex(r=>r.some(v=>clean(v)));
   const cols=fields.map(field=>[field,rows[head].findIndex(v=>clean(v).toLowerCase()===field)]);
   if(cols.some(([,i])=>i<0))return rows; // Main schema validator reports the exact missing column.
-  const book=XLSX.read(raw,{type:'array',raw:true,cellHTML:false,cellText:false,cellFormula:false});
+  const qtyCols=quantities.map(field=>rows[head].findIndex(v=>clean(v).toLowerCase()===field));
+  if(qtyCols.some(i=>i<0))return rows;
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
   const native=book.Sheets[nativeName];
   if(!native||book.SheetNames.length!==1)throw Error(label+': không đối chiếu được kiểu ô của tệp.');
   for(let i=head+1;i<rows.length;i++)for(const [field,c] of cols){
@@ -29,6 +31,13 @@
    const cell=native[XLSX.utils.encode_cell({r:i,c})];
    if(cell?.t!=='s'||typeof cell.v!=='string'||clean(cell.v)!==value)
     throw Error(label+': '+field+' dòng Excel '+(i+1)+' cần là Văn bản. Đối chiếu mã gốc, gồm số 0 đầu, rồi nhập lại; chỉ đổi định dạng ô không khôi phục mã.');
+  }
+  // Do not reinterpret a date or elapsed-time serial as physical units.
+  for(let i=head+1;i<rows.length;i++)for(const c of qtyCols){
+   if(!clean(rows[i][c]))continue;
+   const address=XLSX.utils.encode_cell({r:i,c}), cell=native[address];
+   if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
+    throw Error(label+' · ô Excel '+address+': cột số lượng đang có định dạng ngày/giờ. Xác minh lại số gốc và nhập vào bản sao; không chỉ đổi định dạng.');
   }
   return rows;
  }
@@ -41,7 +50,7 @@
  }
  $('inv-run').onclick=async()=>{
   reset();const job=seq, period=$('inv-period').value;status.textContent='Đang đối chiếu…';
-  try{const inputs=await Promise.all([readSource(files['inv-opening'],['ma_hang'],'Tồn đầu'),readSource(files['inv-moves'],['ma_hang','so_ct'],'Nhập xuất')]);if(seq===job)show(inputs,period);}catch(e){if(seq===job)status.textContent=e.message;}
+  try{const inputs=await Promise.all([readSource(files['inv-opening'],['ma_hang'],['ton_dau','ton_cuoi_doi_chieu'],'Tồn đầu'),readSource(files['inv-moves'],['ma_hang','so_ct'],['so_luong'],'Nhập xuất')]);if(seq===job)show(inputs,period);}catch(e){if(seq===job)status.textContent=e.message;}
  };
  $('inv-sample').onclick=()=>{files={};for(const id of ids){$(id).value='';$(id+'-name').textContent='Chưa chọn tệp.';}reset();$('inv-period').value='2026-11';show(demo,'2026-11');};
  $('inv-opening-sample').onclick=()=>XlsxWorkflow.save('Mau-kho-ton-dau.xlsx',{TonDau:demo[0]});

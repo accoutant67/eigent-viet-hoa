@@ -25,7 +25,9 @@ async function excelRows(file,source,side){
  const schema=side==='balance'?{top,names:(rows[top]??[]).map(v=>String(v??'').trim().toLowerCase())}:L.excelSchema(rows,source,side);
  const ids=(side==='balance'?['id']:['id','tham_chieu']).map(k=>[k,schema.names.indexOf(k)]);
  if(ids.some(([,i])=>i<0))return rows; // Ordinary validator provides exact schema error.
- const book=XLSX.read(raw,{type:'array',raw:true,cellHTML:false,cellText:false,cellFormula:false});
+ const amountCol=schema.names.indexOf('so_tien');
+ if(amountCol<0)return rows;
+ const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
  const sheet=book.Sheets[name];
  if(!sheet||book.SheetNames.length!==1)throw Error(source+': không đối chiếu được kiểu ô của Excel.');
  for(let i=schema.top+1;i<rows.length;i++)for(const [field,c] of ids){
@@ -33,6 +35,14 @@ async function excelRows(file,source,side){
   const cell=sheet[XLSX.utils.encode_cell({r:i,c})];
   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==value)
    throw Error(source+' · dòng Excel '+(i+1)+': '+field+' cần là Văn bản. Đối chiếu lại mã gốc, gồm số 0 đầu; chỉ đổi định dạng không khôi phục mã.');
+ }
+ // A formatted date or elapsed time has a numeric raw value in OOXML.
+ // Never let that serial become a payment, invoice amount or statement movement.
+ for(let i=schema.top+1;i<rows.length;i++){
+  if(!String(rows[i][amountCol]??'').trim())continue;
+  const address=XLSX.utils.encode_cell({r:i,c:amountCol}), cell=sheet[address];
+  if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
+   throw Error(source+' · ô Excel '+address+': so_tien đang có định dạng ngày/giờ. Đối chiếu số tiền từ nguồn và nhập lại vào bản sao; chỉ đổi định dạng không xác minh được số.');
  }
  return rows;
 }
