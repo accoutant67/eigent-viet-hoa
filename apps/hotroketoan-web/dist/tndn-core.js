@@ -49,14 +49,19 @@ const TndnCore=(()=>{
   for(const r of ledger)if(!r.flags.length){accept[r.nhom]+=r.amount;counts[r.nhom]++;}
   const accepted=Object.values(counts).reduce((n,x)=>n+x,0), held=ledger.length-accepted;
   const accounting=counts.doanh_thu>0&&counts.chi_phi>0?accept.doanh_thu-accept.chi_phi:null;
-  const adjusted=accounting===null||!confirmed?null:accounting+accept[keys[2]]-accept[keys[3]];
+  // Accepted source subtotals remain reviewable even when the batch is incomplete.
+  // A derived bridge must never turn an omitted input into a verified zero.
+  const missingAdjustments=[keys[2],keys[3]].filter(k=>!counts[k]);
+  const adjusted=accounting!==null&&confirmed&&!held&&!missingAdjustments.length
+   ?accounting+accept[keys[2]]-accept[keys[3]]:null;
   const loss=counts[keys[4]]?accept[keys[4]]:null;
   const gaps=[];
   if(!counts.doanh_thu)gaps.push('Thiếu dòng doanh thu đã qua bước rà (có thể nhập dòng 0 có nguồn nếu xác minh bằng 0).');
   if(!counts.chi_phi)gaps.push('Thiếu dòng chi phí đã qua bước rà (có thể nhập dòng 0 có nguồn nếu xác minh bằng 0).');
   if(!confirmed)gaps.push('Chưa xác nhận nhóm điều chỉnh, lỗ hoặc tạm nộp; chỉ hiện kết quả kế toán nguồn.');
-  if(held)gaps.push('Còn '+held+' dòng chưa cộng: các tổng hiện tại chỉ dùng để soát xét.');
-  if(confirmed&&!counts[keys[2]]&&!counts[keys[3]])gaps.push('Không có dòng điều chỉnh trong dữ liệu qua rà; không xác nhận thực tế không phát sinh.');
+  if(held)gaps.push('Còn '+held+' dòng hoặc tệp chưa cộng. Chỉ hiện tổng tạm từ phần qua rà; chưa tính chênh lệch sau điều chỉnh.');
+  if(confirmed)for(const k of missingAdjustments)
+   gaps.push('Thiếu '+(k===keys[2]?'điều chỉnh tăng':'điều chỉnh giảm')+' đã xác minh. Nếu thực tế không phát sinh, nhập dòng 0 kèm tham chiếu đối chiếu.');
   if(confirmed&&!counts[keys[5]])gaps.push('Chưa có đối chiếu thuế đã tạm nộp; không tự gán 0.');
   if(confirmed&&loss===null)gaps.push('Chưa có số lỗ chuyển kỳ được chứng minh; không tự gán 0.');
   if(loss!==null&&adjusted!==null&&loss>(adjusted>0n?adjusted:0n))gaps.push('Lỗ đã nhập vượt phần kết quả dương trước lỗ; cần đối chiếu, chưa tính chênh lệch sau lỗ.');
@@ -66,7 +71,9 @@ const TndnCore=(()=>{
  function summaryRows(x){
   const rc=[['Hạng mục','VND từ dữ liệu kiểm tra','Dòng góp tổng','Ghi chú']];
   for(const [i,k] of keys.entries())rc.push([labels[i],x.counts[k]?x.accept[k]:'',x.counts[k],i===5?'Theo dõi riêng; không tự trừ để tính thuế phải nộp.':'Không tự suy ra hoặc xác nhận đủ.']);
-  for(const [n,v] of [['Kết quả kế toán từ nguồn đã rà',x.accounting],['Chênh lệch sau điều chỉnh đã xác minh',x.adjusted],['Chênh lệch tham khảo sau lỗ đã xác minh',x.after]])rc.push([n,v??'','','Không phải thu nhập tính thuế theo pháp định.']);
+  rc.push(['Kết quả kế toán từ nguồn đã rà',x.accounting??'','',x.held?'Tổng tạm từ các dòng đã cộng; còn dòng hoặc tệp chưa rà.':'Không phải thu nhập tính thuế theo pháp định.']);
+  for(const [n,v] of [['Chênh lệch sau điều chỉnh đã xác minh',x.adjusted],['Chênh lệch tham khảo sau lỗ đã xác minh',x.after]])
+   rc.push([n,v??'','',v===null?'Chưa đủ căn cứ để tính; xem mục Dữ liệu chưa đủ.':'Không phải thu nhập tính thuế theo pháp định.']);
   rc.push(['Năm đối chiếu',x.year,'','Chỉ hỗ trợ năm dương lịch'],['Dòng đã cộng','',x.accepted,''],['Dòng cần rà','',x.held,''],...x.gaps.map(g=>['Dữ liệu chưa đủ','','',g]));
   return rc;
  }
