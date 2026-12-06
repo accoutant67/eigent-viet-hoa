@@ -17,8 +17,9 @@ const InvoiceCore=(()=>{
   if(top<0)throw Error('Không tìm thấy tiêu đề Excel theo mẫu.');
   const heads=rows[top].map(x=>clean(x).toLowerCase());
   if(fields.some(f=>heads.filter(x=>x===f).length!==1))throw Error('Excel có tiêu đề bị trùng.');
-  if(heads.filter(x=>x==='mst_mua').length>1)throw Error('Excel có tiêu đề mst_mua bị trùng.');
-  const map=[...fields,...(heads.includes('mst_mua')?['mst_mua']:[])].map(f=>[f,heads.indexOf(f)]);
+  const optional=['mst_mua','tien_te'];
+  for(const f of optional)if(heads.filter(x=>x===f).length>1)throw Error('Excel có tiêu đề '+f+' bị trùng.');
+  const map=[...fields,...optional.filter(f=>heads.includes(f))].map(f=>[f,heads.indexOf(f)]);
   const out=[];
   for(let n=top+1;n<rows.length;n++){
    const r=rows[n];if(!r.some(x=>clean(x)))continue;
@@ -54,7 +55,7 @@ const InvoiceCore=(()=>{
    if(!/^\d{1,20}$/.test(no)||!series||series.length>30||!/^\d{10}(?:-?\d{3})?$/.test(seller))add('DINH_DANH','Soát lại số, ký hiệu hoặc MST người bán.');
    if(wanted){const recipient=clean(r.mst_mua);if(!mst.test(recipient))add('MST_MUA_THIEU','Tệp thiếu hoặc sai định dạng MST bên mua; chưa đối chiếu được.');else if(buyer(recipient)!==wanted)add('MST_MUA_LECH','MST bên mua trên tệp không khớp MST cần đối chiếu.');}
    const currency=clean(r.tien_te).toUpperCase();
-   if(currency&&currency!=='VND')add('TIEN_TE','Không quy đổi ngoại tệ; soát lại đơn vị và số gốc.');
+   if(currency&&currency!=='VND')add('TIEN_TE',(/^[A-Z]{3}$/.test(currency)?'Đơn vị ghi trên tệp: '+currency+'. ':'')+'Không quy đổi ngoại tệ; soát lại đơn vị và số gốc.');
    const amounts=[r.tien_hang,r.tien_thue,r.tong].map(money);
    if(amounts.includes(null))add('SO_TIEN','Thiếu/sai số; hỗ trợ số không âm, tối đa hai chữ số lẻ, không dùng dấu tách.');
    else if(amounts[0]+amounts[1]!==amounts[2])add('TONG','Tiền hàng và tiền thuế không khớp tổng; có thể cần rà khoản khác.');

@@ -46,7 +46,7 @@
    if(stamp===tick)draw(InvoiceCore.analyze(rows,p,buyer));
   }catch(e){if(stamp===tick)get('summary').textContent=e.message;}
  }
- const sampleRows=items=>[[...InvoiceCore.fields,'mst_mua'],...items.map(r=>[...InvoiceCore.fields.map(k=>r[k]),r.mst_mua??''])];
+ const sampleRows=items=>[[...InvoiceCore.fields,'mst_mua','tien_te'],...items.map(r=>[...InvoiceCore.fields.map(k=>r[k]),r.mst_mua??'',r.tien_te??'VND'])];
  function download(name,sheet,rows){
   try{XlsxWorkflow.save(name,{[sheet]:rows});}catch(e){get('summary').textContent=e.message;}
  }
