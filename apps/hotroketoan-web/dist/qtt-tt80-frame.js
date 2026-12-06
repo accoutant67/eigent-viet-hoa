@@ -3,15 +3,24 @@ const QttTT80Frame=(()=>{
  const hash='4387bed3977dfd8a1b2ee59e1c0ffabd64c498cbe261248b0824e09f5255c494';
  const keys=['residentIncome','residentTax','nonresidentIncome','nonresidentTax'];
  const bogus='GIA LAP - KHONG NOP', encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+ function mode(x){
+  const k=x.flatType??'nonresident';
+  if(!['nonresident','resident'].includes(k))throw Error('Nhóm cá nhân 05-2 ngoài phạm vi đã kiểm.');
+  return k==='resident';
+ }
  function calc(x){
   if(!x||keys.some(k=>typeof x[k]!=='string'||!/^(0|[1-9][0-9]{0,11})$/.test(x[k])))throw Error('Điền đủ 4 số VND nguyên; số 0 phải ghi rõ.');
   const [a,b,c,d]=keys.map(k=>Number(x[k]));
   if(!a||!c||b>a||d>c)throw Error('Mỗi người thử phải có thu nhập dương; số giữ lại không được vượt thu nhập.');
-  // Fixed fictional roster: one resident employee with contract and one nonresident worker.
-  const hasResident=Number(b>0),hasNonresident=Number(d>0);
-  return {'16':2,'17':1,'18':hasResident+hasNonresident,'19':hasResident,'20':hasNonresident,
-   '23':a+c,'24':a,'25':c,'28':a*hasResident+c*hasNonresident,'29':a*hasResident,'30':c*hasNonresident,
-   '31':b+d,'32':b,'33':d};
+  const flatResident=mode(x);
+  // A holds the resident employment contract; resident B in this test has no labor contract.
+  // A zero actual withholding does not automatically prove exclusion from [28].
+  if(flatResident&&d===0)throw Error('Ca cư trú 05-2 chỉ thử khi số đã khấu trừ dương; chưa xác nhận trường hợp 0.');
+  const residentCount=Number(b>0)+(flatResident?Number(d>0):0),nonresidentCount=flatResident?0:Number(d>0);
+  const residentSubject=a*Number(b>0)+(flatResident?c*Number(d>0):0),nonresidentSubject=flatResident?0:c*Number(d>0);
+  return {'16':2,'17':1,'18':residentCount+nonresidentCount,'19':residentCount,'20':nonresidentCount,
+   '23':a+c,'24':a+(flatResident?c:0),'25':flatResident?0:c,'28':residentSubject+nonresidentSubject,
+   '29':residentSubject,'30':nonresidentSubject,'31':b+d,'32':b+(flatResident?d:0),'33':flatResident?0:d};
  }
  const err='Tệp không đúng vị trí hoặc công thức của khung đã kiểm.';
  function patches(source,ops){
@@ -35,7 +44,9 @@ const QttTT80Frame=(()=>{
   return '<c'+(text?attr.replace(/\bt="s"/,'t="str"'):attr)+'>'+inside+'<v>'+v+'</v></c>';
  };
  async function fill(file,raw){
-  const s=calc(raw);
+  const s=calc(raw),flatResident=mode(raw);
+  const [incA,taxA,incB,taxB]=keys.map(k=>Number(raw[k]));
+  const hA=Number(taxA>0),hB=Number(taxB>0),r=flatResident,n=!r;
   if(!file||!/\.xlsx$/i.test(file.name)||file.size<4||file.size>1048576)throw Error('Chọn bản Excel trắng 05/QTT TT80 đã kiểm.');
   const bytes=await file.arrayBuffer();
   const sig=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -48,21 +59,21 @@ const QttTT80Frame=(()=>{
    entries[p]=encoder.encode(patches(decoder.decode(entries[p]),op));
   };
   patch(7,{C3:slot(bogus,'461'),V48:slot(2025,'458')});
-  patch(2,{D24:slot('GIA LAP A','195'),E24:slot('0000000091','196'),M24:slot(s['24'],'201'),AG24:slot(s['32'],'77'),
-   AW24:cache(s['19'],'IF(AG24&gt;0,1,0)'),AW3:cache(s['19'],'SUM(AW23:AW25)'),
-   AY24:cache(s['29'],'IF(AG24&gt;0,M24,0)'),AY3:cache(s['29'],'SUM(AY23:AY25)'),
-   M26:cache(s['24'],'SUM(M23:M25)'),AG26:cache(s['32'],'SUM(AG23:AH25)')});
-  patch(3,{D24:slot('GIA LAP B','234'),E24:slot('0000000092','196'),I24:slot('X','237'),K24:slot(s['25'],'77'),T24:slot(s['33'],'242'),
-   K26:cache(s['25'],'SUM(K23:L25)'),T26:cache(s['33'],'SUM(T23:U25)'),
-   AK24:cache(0,'IF(OR(I24=FALSE,UPPER(I24)=""),K24,0)'),AL24:cache(s['25'],'IF(OR(I24=TRUE,UPPER(I24)="X"),K24,0)'),
-   AO24:cache(0,'IF(OR(I24=FALSE,UPPER(I24)=""),T24,0)'),AP24:cache(s['33'],'IF(OR(I24=TRUE,UPPER(I24)="X"),T24,0)'),
-   AG24:cache(s['20'],'IF(AND(T24&gt;0,OR(I24=TRUE,UPPER(I24)="X")),1,0)'),
-   AH24:cache(0,'IF(AND(T24&gt;0,OR(I24=FALSE,UPPER(I24)="")),1,0)'),
-   AG5:cache(s['20'],'SUM(AG23:AG25)'),AH5:cache(0,'SUM(AH23:AH25)'),
-   AM24:cache(0,'IF(AND(OR(I24=FALSE,UPPER(I24)=""),T24&gt;0),K24,0)'),
-   AN24:cache(s['30'],'IF(AND(OR(I24=TRUE,UPPER(I24)="X"),T24&gt;0),K24,0)'),
-   AM5:cache(0,'SUM(AM23:AM25)'),AN5:cache(s['30'],'SUM(AN23:AN25)'),
-   AK5:cache(0,'SUM(AK23:AK25)'),AL5:cache(s['25'],'SUM(AL23:AL25)'),AO5:cache(0,'SUM(AO23:AO25)'),AP5:cache(s['33'],'SUM(AP23:AP25)')});
+  patch(2,{D24:slot('GIA LAP A','195'),E24:slot('0000000091','196'),M24:slot(incA,'201'),AG24:slot(taxA,'77'),
+   AW24:cache(hA,'IF(AG24&gt;0,1,0)'),AW3:cache(hA,'SUM(AW23:AW25)'),
+   AY24:cache(hA*incA,'IF(AG24&gt;0,M24,0)'),AY3:cache(hA*incA,'SUM(AY23:AY25)'),
+   M26:cache(incA,'SUM(M23:M25)'),AG26:cache(taxA,'SUM(AG23:AH25)')});
+  patch(3,{D24:slot('GIA LAP B','234'),E24:slot('0000000092','196'),...(n?{I24:slot('X','237')}:{}),K24:slot(incB,'77'),T24:slot(taxB,'242'),
+   K26:cache(incB,'SUM(K23:L25)'),T26:cache(taxB,'SUM(T23:U25)'),
+   AK24:cache(incB*Number(r),'IF(OR(I24=FALSE,UPPER(I24)=""),K24,0)'),AL24:cache(incB*Number(n),'IF(OR(I24=TRUE,UPPER(I24)="X"),K24,0)'),
+   AO24:cache(taxB*Number(r),'IF(OR(I24=FALSE,UPPER(I24)=""),T24,0)'),AP24:cache(taxB*Number(n),'IF(OR(I24=TRUE,UPPER(I24)="X"),T24,0)'),
+   AG24:cache(hB*Number(n),'IF(AND(T24&gt;0,OR(I24=TRUE,UPPER(I24)="X")),1,0)'),
+   AH24:cache(hB*Number(r),'IF(AND(T24&gt;0,OR(I24=FALSE,UPPER(I24)="")),1,0)'),
+   AG5:cache(hB*Number(n),'SUM(AG23:AG25)'),AH5:cache(hB*Number(r),'SUM(AH23:AH25)'),
+   AM24:cache(incB*hB*Number(r),'IF(AND(OR(I24=FALSE,UPPER(I24)=""),T24&gt;0),K24,0)'),
+   AN24:cache(incB*hB*Number(n),'IF(AND(OR(I24=TRUE,UPPER(I24)="X"),T24&gt;0),K24,0)'),
+   AM5:cache(incB*hB*Number(r),'SUM(AM23:AM25)'),AN5:cache(incB*hB*Number(n),'SUM(AN23:AN25)'),
+   AK5:cache(incB*Number(r),'SUM(AK23:AK25)'),AL5:cache(incB*Number(n),'SUM(AL23:AL25)'),AO5:cache(taxB*Number(r),'SUM(AO23:AO25)'),AP5:cache(taxB*Number(n),'SUM(AP23:AP25)')});
   patch(1,{U48:slot(s['16'],'77'),U49:slot(s['17'],'81'),
    U50:cache(s['18'],'U51+U52'),U51:cache(s['19'],"'05-1__BK-TNCN'!AW3+'05-2__BK-TNCN'!AH5"),
    U52:cache(s['20'],"'05-2__BK-TNCN'!AG5"),I10:cache(bogus,'TRIM(Header!C3)'),U60:cache(s['23'],'U61+U62'),

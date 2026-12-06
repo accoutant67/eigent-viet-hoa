@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const g=x=>document.getElementById('qf-'+x),{calc,keys,fill}=QttTT80Frame;
- const names=['05-1 [12] TNCT cư trú','05-1 [22] Thuế đã khấu trừ','05-2 [11] TNCT không cư trú','05-2 [15] Thuế đã khấu trừ'];
+ const names=['05-1 [12] TNCT cư trú','05-1 [22] Thuế đã khấu trừ','05-2 [11] TNCT','05-2 [15] Thuế đã khấu trừ'];
  const sample=['30000000','1200000','8000000','1600000'];let data=null,serial=0;
  const reset=()=>{data=null;serial++;g('choice').disabled=true;g('totals').replaceChildren();g('status').textContent='Chưa tính.';if(g('dialog').open)g('dialog').close();};
  for(const [i,k] of keys.entries()){
@@ -10,11 +10,12 @@
   l.append(f);g('inputs').append(l);
  }
  g('template').onchange=reset;
- g('demo').onclick=()=>{reset();keys.forEach((k,i)=>g(k).value=sample[i]);};
+ g('flatType').onchange=()=>{g('nonresidentTax').value='';reset();};
+ g('demo').onclick=()=>{reset();keys.forEach((k,i)=>g(k).value=sample[i]);if(g('flatType').value==='resident')g('nonresidentTax').value='800000';};
  g('run').onclick=()=>{
   reset();
   try{
-   const raw=Object.fromEntries(keys.map(k=>[k,g(k).value.trim()])),r=calc(raw);
+   const raw={...Object.fromEntries(keys.map(k=>[k,g(k).value.trim()])),flatType:g('flatType').value},r=calc(raw);
    for(const k of ['16','17','18','19','20','23','24','25','28','29','30','31','32','33']){
     const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent='['+k+']';dd.textContent=new Intl.NumberFormat('vi-VN').format(r[k])+(Number(k)<=20?' người':' VND');g('totals').append(dt,dd);
    }

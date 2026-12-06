@@ -44,7 +44,12 @@ with sync_playwright() as p,TemporaryDirectory() as d:
         ('30000000','1200000','0',(2,1,1,1,0,38000000,30000000,8000000,30000000,30000000,0,1200000,1200000,0)),
         ('30000000','0','0',(2,1,0,0,0,38000000,30000000,8000000,0,0,0,0,0,0)),
     ]
-    for resident,tax,other,expected in cases:
+    cases=[('nonresident','8000000',*x) for x in cases]+[
+        ('resident','8000000','30000000','1200000','800000',(2,1,2,2,0,38000000,38000000,0,38000000,38000000,0,2000000,2000000,0)),
+        ('resident','8500000','30000000','1200000','850000',(2,1,2,2,0,38500000,38500000,0,38500000,38500000,0,2050000,2050000,0)),
+    ]
+    for mode,amount,resident,tax,other,expected in cases:
+        g('flatType').select_option(mode);g('nonresidentIncome').fill(amount)
         g('residentIncome').fill(resident);g('residentTax').fill(tax);g('nonresidentTax').fill(other)
         g('run').click()
         expect(g('totals')).to_contain_text(f'{expected[2]} người')
@@ -61,9 +66,12 @@ with sync_playwright() as p,TemporaryDirectory() as d:
         assert tuple(t[f'U{k}'].value for k in (48,49,50,51,52,60,61,62,70,71,72,73,74,75))==expected
         a1=v['05-1__BK-TNCN'];a2=v['05-2__BK-TNCN']
         assert (a1['E24'].value,a1['M24'].value,a1['AG24'].value)==('0000000091',int(resident),int(tax))
-        assert (a2['E24'].value,a2['I24'].value,a2['K24'].value,a2['T24'].value)==('0000000092','X',8000000,int(other))
-        assert (a1['AW24'].value,a1['AW3'].value,a1['AY24'].value,a1['AY3'].value)==(expected[3],expected[3],expected[9],expected[9])
+        assert (a2['E24'].value,a2['I24'].value,a2['K24'].value,a2['T24'].value)==('0000000092','X' if mode=='nonresident' else None,int(amount),int(other))
+        assert (a1['AW24'].value,a1['AW3'].value,a1['AY24'].value,a1['AY3'].value)==(int(int(tax)>0),int(int(tax)>0),int(resident)*int(int(tax)>0),int(resident)*int(int(tax)>0))
         assert (a2['AG24'].value,a2['AG5'].value,a2['AN24'].value,a2['AN5'].value)==(expected[4],expected[4],expected[10],expected[10])
+        if mode=='resident':
+            assert tuple(a2[f'{col}{r}'].value for col,r in [('AH',24),('AH',5),('AK',5),('AM',5),('AO',5)])==(1,1,int(amount),int(amount),int(other))
+            assert tuple(a2[f'{col}5'].value for col in ('AG','AL','AN','AP'))==(0,0,0,0)
         # Out-of-scope calculations must not be cached as zero.
         assert all(t[f'U{n}'].value is None for n in (53,59,63,64))
         assert (v['Header']['V48'].value,t['I10'].value)==(2025,'GIA LAP - KHONG NOP')
@@ -79,11 +87,19 @@ with sync_playwright() as p,TemporaryDirectory() as d:
             for i in x.namelist():
                 k=i.removeprefix('xl/worksheets/sheet').removesuffix('.xml')
                 if k in exact:
-                    assert content(x.read(i),exact[k])==content(y.read(i),exact[k])
+                    slots=exact[k]-({'I24'} if mode=='resident' and k=='3' else set())
+                    assert content(x.read(i),slots)==content(y.read(i),slots)
                 else:assert x.read(i)==y.read(i)
         print(expected)
     g('residentTax').fill('');g('run').click()
     expect(g('status')).to_contain_text('Điền đủ')
     expect(g('choice')).to_be_disabled()
+    g('residentTax').fill('1200000');g('nonresidentTax').fill('0');g('run').click()
+    expect(g('status')).to_contain_text('chưa xác nhận trường hợp 0')
+    expect(g('choice')).to_be_disabled()
+    g('nonresidentTax').fill('850000');g('run').click();g('choice').click()
+    g('cancel').click();g('flatType').select_option('nonresident')
+    expect(g('choice')).to_be_disabled()
+    expect(g('nonresidentTax')).to_have_value('')
     assert not outside and not errors,(outside,errors)
     b.close()

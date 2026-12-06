@@ -17,3 +17,12 @@ test('missing never becomes zero; refuse malformed or impossible withheld',()=>{
  assert.throws(()=>q.calc({...base,residentIncome:'0'}),/dương/);
  assert.throws(()=>q.calc({...base,nonresidentTax:'9000000'}),/vượt/);
 });
+
+test('The second eligible resident stays on flat appendix but rolls into resident main form',()=>{
+ const x={residentIncome:'30000000',residentTax:'1200000',nonresidentIncome:'8000000',nonresidentTax:'800000',flatType:'resident'};
+ const r=q.calc(x);
+ assert.deepEqual(['16','17','18','19','20','23','24','25','28','29','30','31','32','33'].map(k=>r[k]),
+  [2,1,2,2,0,38000000,38000000,0,38000000,38000000,0,2000000,2000000,0]);
+ assert.throws(()=>q.calc({...x,flatType:'unknown'}),/ngoài phạm vi/);
+ assert.throws(()=>q.calc({...x,nonresidentTax:'0'}),/chưa xác nhận trường hợp 0/);
+});
