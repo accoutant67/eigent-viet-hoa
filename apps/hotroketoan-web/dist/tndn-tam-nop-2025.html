@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu tạm nộp TNDN 2025</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css">
+<script src="/vat-input.js" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script>
+<script src="/xlsx-workflow.js" defer></script><script src="/tndn-2025-prepay-check.js" defer></script>
+<script src="/tndn-tam-nop-2025-ui.js" defer></script></head>
+<body><main class="shell"><header><p><a href="/tndn">Đối chiếu nguồn TNDN</a></p>
+<h1>Đối chiếu tạm nộp TNDN 2025</h1><p>Bản thử nội bộ, không dùng nộp. Phạm vi: năm dương lịch 2025, kỳ thông thường, không gia hạn, hạn tạm nộp quý IV 30/01/2026. Không tính tiền chậm nộp.</p></header>
+<section class="panel" aria-label="Hai nguồn đối chiếu"><h2>Hai nguồn Excel độc lập</h2>
+<p>Điền mã như trên nguồn đã duyệt, dùng ngày hiệu lực ghi trên chứng từ thuế, không dùng ngày lập lệnh. Nếu nguồn chính thức xác nhận không phát sinh khoản tạm nộp, dùng mẫu không phát sinh.</p>
+<p><button type="button" id="model-assessment">Mẫu Excel quyết toán</button> <button type="button" id="model-receipts">Mẫu Excel chứng từ</button> <button type="button" id="model-empty">Mẫu Excel không phát sinh</button></p>
+<p><label>Quyết toán đã duyệt <input type="file" id="assessment" accept=".xlsx"></label></p>
+<p><label>Chứng từ nộp thuế <input type="file" id="receipts" accept=".xlsx"></label></p>
+<p><label>Ngày chốt đối chiếu <input type="date" id="asof" min="2026-01-30"></label></p>
+<p><label><input type="checkbox" id="confirmed"> Đã kiểm cùng nghĩa vụ 2025, không gia hạn và đủ chứng từ đến ngày chốt; tất cả số tiền là VND.</label></p>
+<p><button type="button" id="calculate">Đối chiếu</button></p>
+<p id="status" role="status" aria-live="polite"></p><dl id="data"></dl>
+<p id="formats" hidden>Định dạng hỗ trợ: <button type="button" id="save">Excel đối chiếu</button>. Không có XML vì đây không phải tờ khai.</p>
+</section><footer>Hai tệp được đọc tại trình duyệt, không tải lên máy chủ.</footer></main></body></html>
