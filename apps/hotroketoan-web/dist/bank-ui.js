@@ -13,7 +13,29 @@ for(const id of periodIds){
  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');$(id).value='';const a=e.dataTransfer?.files;if(a?.length===1)choose(id,a[0]);else{choose(id,null);$('bank-status').textContent='Mỗi ô nhận một tệp Excel .xlsx.';}};
 }
 confirm.onchange=reset;
-function excelRows(f){return spread.readRows(f,{maxRows:10014});}
+async function excelRows(file,source,side){
+ // Shared reader validates the container, worksheet shape, and rejects formulas first.
+ let raw,name;
+ const reader={zipReader:VatInput.zipReader,async getSheets(checked){
+  raw=await checked.arrayBuffer();
+  const models=await VatInput.getSheets(checked);name=models[0]?.name;return models;
+ }};
+ const rows=await spread.readRows(file,{maxRows:10014,reader});
+ const top=side==='balance'?rows.findIndex(r=>r.some(v=>String(v??'').trim())):null;
+ const schema=side==='balance'?{top,names:(rows[top]??[]).map(v=>String(v??'').trim().toLowerCase())}:L.excelSchema(rows,source,side);
+ const ids=(side==='balance'?['id']:['id','tham_chieu']).map(k=>[k,schema.names.indexOf(k)]);
+ if(ids.some(([,i])=>i<0))return rows; // Ordinary validator provides exact schema error.
+ const book=XLSX.read(raw,{type:'array',raw:true,cellHTML:false,cellText:false,cellFormula:false});
+ const sheet=book.Sheets[name];
+ if(!sheet||book.SheetNames.length!==1)throw Error(source+': không đối chiếu được kiểu ô của Excel.');
+ for(let i=schema.top+1;i<rows.length;i++)for(const [field,c] of ids){
+  const value=String(rows[i][c]??'').trim();if(!value)continue;
+  const cell=sheet[XLSX.utils.encode_cell({r:i,c})];
+  if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==value)
+   throw Error(source+' · dòng Excel '+(i+1)+': '+field+' cần là Văn bản. Đối chiếu lại mã gốc, gồm số 0 đầu; chỉ đổi định dạng không khôi phục mã.');
+ }
+ return rows;
+}
 function draw(r){
  const target=$('bank-result');
  if(r.errors.length){
@@ -35,7 +57,7 @@ $('bank-run').onclick=async()=>{
  reset();const token=rev;
  if(!confirm.checked){$('bank-status').textContent='Xác nhận cùng kỳ và phạm vi nguồn trước khi đối soát.';return;}
  try{
-  const data=sample?[[L.headers,...L.samples.bank],[L.headers,...L.samples.invoices]]:await Promise.all(periodIds.map(id=>excelRows(files[id])));
+  const data=sample?[[L.headers,...L.samples.bank],[L.headers,...L.samples.invoices]]:await Promise.all(periodIds.map((id,i)=>excelRows(files[id],i?'Hóa đơn':'Sao kê',i?'invoice':'bank')));
   if(token!==rev)return;result=L.reconcile(L.parse(data[0],null,'Sao kê','bank'), L.parse(data[1],null,'Hóa đơn','invoice'));draw(result);
  }catch(e){if(token===rev)$('bank-status').textContent=e.message;}
 };
@@ -76,7 +98,7 @@ $('bank-balance-run').onclick=async()=>{
  const token=balanceRevision;
  if(!$('bank-balance-confirm').checked){balanceStatus.textContent='Xác nhận đúng phạm vi sao kê trước khi kiểm.';return;}
  try{
-  const data=balanceDemo?[L.balanceHeaders,...L.balanceSample]:await excelRows($('bank-balance-file').files?.[0]);
+  const data=balanceDemo?[L.balanceHeaders,...L.balanceSample]:await excelRows($('bank-balance-file').files?.[0],'Sao kê kiểm số dư','balance');
   if(token!==balanceRevision)return;
   const r=L.checkBalance(data,null,$('bank-balance-start').value,$('bank-balance-end').value);
   if(r.errors.length){

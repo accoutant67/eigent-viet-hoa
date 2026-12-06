@@ -7,10 +7,12 @@ from openpyxl import Workbook, load_workbook
 from playwright.sync_api import expect, sync_playwright
 
 
-def upload(el, name, rows):
+def upload(el, name, rows, formats=None):
     book = Workbook()
     for row in rows:
         book.active.append(row)
+    for cell,fmt in (formats or {}).items():
+        book.active[cell].number_format=fmt
     data = io.BytesIO()
     book.save(data)
     el.set_input_files({"name": name + ".xlsx",
@@ -52,6 +54,34 @@ with sync_playwright() as playwright:
     assert len(detail) == 2 and [r[5:] for r in detail] == [("B01", 90000), ("I01", 90000)]
     assert "Pham vi" not in wb.sheetnames
 
+    # Excel can show 0001 while storing numeric 1; previously it falsely matched text 1.
+    upload(elem("source"), "sao-ke-gia-kieu-so", [head, ["B02", 1, 90000]], {"B2": "0000"})
+    upload(elem("invoices"), "cong-no-text-1", [head, ["I02", "1", 90000]])
+    elem("confirm").check()
+    elem("run").click()
+    expect(elem("status")).to_contain_text("dòng Excel 2: tham_chieu cần là Văn bản")
+    expect(elem("export")).to_be_disabled()
+    # Localized reordered headers + title must map to the original row and type.
+    upload(elem("source"), "sao-ke-text", [["Bảng sao kê"], [None], ["Tiền vào", "Mã tham chiếu", "Mã giao dịch"],
+           [91000, "0001", "0010"], [92000, "1", "0011"]])
+    upload(elem("invoices"), "cong-no-text", [head, ["0012", "0001", 91000], ["0013", "1", 92000]])
+    elem("confirm").check()
+    elem("run").click()
+    expect(elem("export")).to_be_enabled()
+    with page.expect_download() as response:
+        elem("export").click()
+    wb = load_workbook(io.BytesIO(response.value.path().read_bytes()), data_only=True)
+    detail=list(wb["Doi chieu"].values)[1:]
+    assert [(r[1],r[2],r[4],r[5],r[6]) for r in detail]==[
+       ("Khớp 1–1","0001",4,"0010",91000),("Khớp 1–1","0001",2,"0012",91000),
+       ("Khớp 1–1","1",5,"0011",92000),("Khớp 1–1","1",3,"0013",92000)]
+    assert sum(r[6] for r in detail if r[3]=="SAO_KE")==183000
+    upload(elem("invoices"), "cong-no-id-so", [head, [12, "0001", 91000]], {"A2":"0000"})
+    elem("confirm").check()
+    elem("run").click()
+    expect(elem("status")).to_contain_text("Hóa đơn · dòng Excel 2: id cần là Văn bản")
+    expect(elem("export")).to_be_disabled()
+
     elem("balance-demo").click()
     expect(elem("balance-status")).to_contain_text("Giả lập: Khớp số học")
     upload(elem("balance-file"), "sao-ke-moi", [["id", "loai", "so_tien"],
@@ -79,6 +109,12 @@ with sync_playwright() as playwright:
     elem("balance-run").click()
     expect(elem("balance-status")).to_contain_text("Khớp số học")
     expect(elem("balance-result")).to_contain_text("Chênh lệch (theo sao kê trừ tính lại): 0 VND")
+
+    upload(elem("balance-file"), "so-du-id-kieu-so", [["id", "loai", "so_tien"], [1, "VAO", 500000]], {"A2":"000"})
+    elem("balance-confirm").check()
+    elem("balance-run").click()
+    expect(elem("balance-status")).to_contain_text("dòng Excel 2: id cần là Văn bản")
+    expect(elem("balance-result")).to_be_empty()
 
     elem("balance-demo").click()
     elem("balance-start").fill("999999")

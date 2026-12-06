@@ -42,14 +42,19 @@ function parse(text,csv,source,side){
  const rows=csv(lines.slice(header).join('\n'));
  return parseDataRows(rows,source,header,names,false);
 }
-function parseExcelRows(rows,source,side){
+function excelSchema(rows,source,side){
  const choices=Object.fromEntries(Object.entries(aliases).map(([k,n])=>[k,[...n,...(localAliases[side]?.[k]??[])]]));
  const trimmed=r=>r.slice(0,r.reduce((i,x,j)=>String(x??'').trim()?j+1:i,0));
  const keys=r=>trimmed(r).map(x=>headers.find(k=>choices[k].includes(headerKey(x))));
  const top=rows.slice(0,15).findIndex(r=>{const h=keys(r);return h.length===3&&headers.every(k=>h.filter(v=>v===k).length===1);});
  if(top<0)throw Error(source+': cần đúng 3 cột định danh dòng, tham chiếu và số tiền; xem Excel mẫu.');
  for(const row of rows.slice(0,top)){const r=trimmed(row);if(r.length&&(r.length!==1||!/^(sao ke|bang sao ke|bang cong no|bang doi soat|bao cao cong no|ky|tu ngay|den ngay)(?: |:|$)/.test(headerKey(r[0]))))throw Error(source+': có dòng không nhận diện trước hàng tiêu đề. Không bỏ qua giao dịch.');}
- return parseDataRows(rows.slice(top).map(trimmed),source,top,keys(rows[top]),true);
+ return {top,names:keys(rows[top])};
+}
+function parseExcelRows(rows,source,side){
+ const {top,names}=excelSchema(rows,source,side);
+ const trimmed=r=>r.slice(0,r.reduce((i,x,j)=>String(x??'').trim()?j+1:i,0));
+ return parseDataRows(rows.slice(top).map(trimmed),source,top,names,true);
 }
 function parseDataRows(rows,source,header,names,excel){
  if(!rows.length||rows.length>10001)throw Error(source+': tối đa 10.000 bản ghi.');
@@ -161,6 +166,6 @@ function checkBalance(text,csv,opening,closing){
  const difference=end-calculated;
  return {ok:difference===0n,count,errors,start,end,calculated,difference,totals};
 }
-return {headers,statuses,parse,reconcile,report,samples,balanceHeaders,balanceSample,checkBalance};
+return {headers,statuses,excelSchema,parse,reconcile,report,samples,balanceHeaders,balanceSample,checkBalance};
 })();
 if(typeof module!=='undefined')module.exports=BankReconcile;
