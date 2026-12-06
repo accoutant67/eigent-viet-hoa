@@ -12,7 +12,34 @@ function list(values){
  for(const val of values){const li=document.createElement('li');li.textContent=val;ul.append(li);}
  target.append(ul);
 }
-function fileContents(id){return spread.readRows($(id).files?.[0]);}
+async function fileContents(id){
+ const file=$(id).files?.[0], isInvoice=id==='aging-invoices';
+ const label=isInvoice?'Công nợ':'Khoản thu';
+ const fields=isInvoice?['id_cong_no','ma_khach']:['id_khoan_thu','id_cong_no'];
+ const required=isInvoice?L.invoiceHeaders:L.paymentHeaders;
+ let raw, auditedName;
+ const reader={zipReader:VatInput.zipReader,async getSheets(checked){
+  raw=await checked.arrayBuffer();
+  const sheets=await VatInput.getSheets(checked);
+  auditedName=sheets[0]?.name;return sheets;
+ }};
+ const rows=await spread.readRows(file,{reader});
+ const clean=x=>String(x??'').trim();
+ const top=rows.findIndex(r=>r.some(x=>clean(x)));
+ const headers=rows[top].map(x=>clean(x).toLowerCase());
+ if(headers.length!==required.length||required.some(k=>headers.filter(x=>x===k).length!==1))return rows;
+ const XLS=globalThis.XLSX, book=XLS.read(raw,{type:'array',raw:true,cellText:false,cellHTML:false});
+ const sheet=book.Sheets[auditedName];
+ if(!sheet||book.SheetNames.length!==1)throw Error(label+': không xác minh được kiểu ô của tệp.');
+ for(let row=top+1;row<rows.length;row++)for(const field of fields){
+  const c=headers.indexOf(field), text=clean(rows[row][c]);
+  if(!text)continue;
+  const addr=XLS.utils.encode_cell({r:row,c}), cell=sheet[addr];
+  if(cell?.t!=='s'||typeof cell.v!=='string'||clean(cell.v)!==text)
+   throw Error(label+': '+field+' tại ô '+addr+' phải là Văn bản. Đối chiếu mã gốc và nhập lại cả số 0 đầu; chỉ đổi định dạng ô không khôi phục mã.');
+ }
+ return rows;
+}
 const data=()=>[[L.invoiceHeaders,...L.samples.invoices],[L.paymentHeaders,...L.samples.payments]];
 $('aging-run').onclick=async()=>{
  clear();const token=rev,cutoff=$('aging-date').value;
