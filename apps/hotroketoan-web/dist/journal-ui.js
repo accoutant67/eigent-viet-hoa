@@ -37,13 +37,29 @@ $('jour-period').oninput=updateScope;$('jour-period').onchange=updateScope;
 const fromArrays=(headers,data)=>data.map((row,i)=>({line:i+2,...Object.fromEntries(headers.map((key,j)=>[key,String(row[j]??'').trim()]))}));
 const postingSource=async file=>{
  if(!file)throw Error('Thiếu nhật ký Excel.');
- const rows=await XlsxWorkflow.readRows(file), header=rows.find(r=>r.some(v=>v.trim()))?.map(v=>v.trim().toLowerCase())||[];
+ // Recover native Excel types after the shared workbook/container validation.
+ let raw,sheetName;
+ const reader={zipReader:VatInput.zipReader,async getSheets(checked){
+  raw=await checked.arrayBuffer();
+  const sheets=await VatInput.getSheets(checked);sheetName=sheets[0]?.name;return sheets;
+ }};
+ const rows=await XlsxWorkflow.readRows(file,{reader}), header=rows.find(r=>r.some(v=>v.trim()))?.map(v=>v.trim().toLowerCase())||[];
  const legs=header.includes('ben')||header.includes('tai_khoan'),cols=legs?Journal.legCols:Journal.cols;
  if(header.length!==cols.length||new Set(header).size!==header.length||cols.some(c=>!header.includes(c)))throw Error('Tiêu đề nhật ký cần: '+cols.join(', ')+'.');
  const top=rows.findIndex(r=>r.some(v=>v.trim())), valid=[];
+ const voucherCol=header.indexOf('chung_tu');
+ const book=XLSX.read(raw,{type:'array',raw:true,cellHTML:false,cellText:false,cellFormula:false});
+ const native=book.Sheets[sheetName];
+ if(!native||book.SheetNames.length!==1)throw Error('Nhật ký: không xác minh được kiểu ô mã chứng từ.');
  for(let i=top+1;i<rows.length;i++){
   const row=rows[i];if(!row.some(v=>v.trim()))continue;
   if(row.length>cols.length)throw Error('Dữ liệu ngoài cột khai báo ở dòng Excel '+(i+1)+'.');
+  const voucher=row[voucherCol]?.trim();
+  if(voucher){
+   const address=XLSX.utils.encode_cell({r:i,c:voucherCol}), cell=native[address];
+   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==voucher)
+    throw Error('Nhật ký · ô Excel '+address+': mã chứng từ phải là Văn bản. Đối chiếu lại mã gốc (cả số 0 đầu) rồi nhập lại vào bản sao; không chỉ đổi định dạng ô.');
+  }
   valid.push({line:i+1,...Object.fromEntries(cols.map(c=>[c,String(row[header.indexOf(c)]??'').trim()]))});
  }
  if(!valid.length)throw Error('Nhật ký Excel chưa có dữ liệu.');
