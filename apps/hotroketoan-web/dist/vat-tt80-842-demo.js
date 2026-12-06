@@ -38,7 +38,7 @@ const VatTT80Demo=(()=>{
   if(!['23','26','29','30','32','32a'].some(k=>ct[k]>0))
    throw Error('Ca thử cần có mua hoặc bán phát sinh; chưa xét ô không phát sinh [21].');
   const cash=ct['36']-ct['22'];
-  if(cash<=0&&period!=='2025-Q1')throw Error('Chỉ ca quý I/2025 đã đối chiếu bằng 0 và chuyển khấu trừ; kỳ khác chưa mở.');
+  if(cash<=0&&!['2025-Q1','2025-03'].includes(period))throw Error('Chỉ kỳ giả lập trước tháng 7/2026 đã đối chiếu bằng 0 và chuyển khấu trừ; kỳ này chưa mở.');
   for(const k of ['37','38','39a','40b','42'])ct[k]=0;
   ct['40a']=ct['40']=Math.max(0,cash);
   ct['41']=ct['43']=Math.max(0,-cash);

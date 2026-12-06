@@ -3,6 +3,7 @@
  const g=id=>document.getElementById('trial-'+id),{keys,input,xml}=VatTT80Demo;
  const labels={'22':'Thuế còn được khấu trừ kỳ trước','23':'Giá trị mua vào','24':'Thuế mua vào','25':'Thuế mua vào được khấu trừ','26':'Bán ra không chịu thuế','29':'Doanh thu chịu thuế 0%','30':'Doanh thu chịu thuế 5%','31':'Thuế bán ra 5%','32':'Doanh thu chịu thuế 10%','33':'Thuế bán ra 10%','32a':'Doanh thu không phải kê khai, tính nộp'};
  const sample=['1000000','60000000','6000000','6000000','0','20000000','40000000','2000000','100000000','10000000','0'];
+ const canExcel=period=>period==='2025-Q1';
  let ready=null;
  function reset(confirm=true){ready=null;g('export').disabled=true;g('status').textContent='Chưa tính.';g('out').replaceChildren();if(confirm)g('confirm').checked=false;if(g('dialog').open)g('dialog').close();}
  for(const k of keys){
@@ -40,7 +41,13 @@
    ready={period,raw};g('export').disabled=false;
   }catch(e){g('status').textContent=e.message;}
  };
- g('export').onclick=()=>{if(ready&&!g('dialog').open){g('file-status').textContent='';g('dialog').showModal();}};
+ g('export').onclick=()=>{
+  if(!ready||g('dialog').open)return;
+  const supported=canExcel(ready.period);
+  g('save-excel').disabled=!supported;
+  g('file-status').textContent=supported?'':'Excel chưa mở cho kỳ này: chưa có đúng khung đã kiểm. Chỉ có XML giả lập, không dùng để nộp.';
+  g('dialog').showModal();
+ };
  g('cancel').onclick=()=>g('dialog').close();
  g('save').onclick=()=>{
   if(!ready||!g('dialog').open)return;
@@ -52,9 +59,10 @@
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);g('dialog').close();
  }
  let serial=0;
- g('dialog').addEventListener('close',()=>{serial++;g('save-excel').disabled=false;});
+ g('dialog').addEventListener('close',()=>{serial++;g('save-excel').disabled=!canExcel(ready?.period);});
  g('save-excel').onclick=async()=>{
   if(!ready||!g('dialog').open)return;
+  if(!canExcel(ready.period))return;
   const snapshot=ready, file=g('template').files[0], id=++serial;
   if(!file){g('file-status').textContent='Hủy hộp này và chọn mẫu Excel trắng TT80 đã kiểm trước.';return;}
   g('save-excel').disabled=true;g('file-status').textContent='Đang kiểm mẫu và điền số…';

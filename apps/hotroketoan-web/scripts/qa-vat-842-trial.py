@@ -59,7 +59,11 @@ with sync_playwright() as pw:
              ('2026-09', 'M', '09/2026', '01/09/2026', '6000000', '5000000')]
     cases = [(*x, '1000000', '0') for x in cases] + [
         ('2025-Q1','Q','1/2025','01/01/2025','6000000','0','6000000','0'),
-        ('2025-Q1','Q','1/2025','01/01/2025','6000000','0','10000000','4000000')]
+        ('2025-Q1','Q','1/2025','01/01/2025','6000000','0','10000000','4000000'),
+        ('2025-03','M','03/2025','01/03/2025','6000000','1','5999999','0'),
+        ('2025-03','M','03/2025','01/03/2025','6000000','0','6000000','0'),
+        ('2025-03','M','03/2025','01/03/2025','6000000','0','6000001','1'),
+        ('2025-03','M','03/2025','01/03/2025','6000000','0','10000000','4000000')]
     for period, typ, rendered, start, deductible, total, opening, carry in cases:
         g('demo').click()
         g('period').select_option(period)
@@ -74,6 +78,11 @@ with sync_playwright() as pw:
         expect(g('out')).to_contain_text('Tự tính')
         g('export').click()
         expect(g('save-excel')).to_be_visible()
+        if period=='2025-Q1':
+            expect(g('save-excel')).to_be_enabled()
+        else:
+            expect(g('save-excel')).to_be_disabled()
+            expect(g('file-status')).to_contain_text('chưa có đúng khung')
         g('cancel').click()
         g('export').click()
         with page.expect_download() as d:
@@ -92,4 +101,4 @@ with sync_playwright() as pw:
     expect(g('status')).to_contain_text('Điền đủ')
     expect(g('export')).to_be_disabled()
     assert not errors and not outside, (errors, outside)
-    print('Six browser XML downloads passed pinned XSD, period and arithmetic checks; missing source blocked.')
+    print('Ten browser XML downloads passed pinned XSD, period and arithmetic checks; missing source and unsupported Excel blocked.')

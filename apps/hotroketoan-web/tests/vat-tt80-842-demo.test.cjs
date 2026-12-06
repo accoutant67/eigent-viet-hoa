@@ -20,20 +20,20 @@ for(const period of ['2025-03','2025-Q1']){
   a.match(D.xml(period,fake),/<ct40>5000000<\/ct40>/);
  });
 }
-test('blank, invalid implied tax, over-deduction, zero or carry forward and unpinned scope block',()=>{
- for(const x of [{'29':''},{'22':'6000000'},{'22':'10000000'},{'31':'1999999'},{'25':'6000001'},{'32':'1,000'},{'24':'9999999999999'}]){
+test('blank, invalid implied tax, over-deduction and unpinned scope block',()=>{
+ for(const x of [{'29':''},{'31':'1999999'},{'25':'6000001'},{'32':'1,000'},{'24':'9999999999999'}]){
   a.throws(()=>D.input('2025-03',{...fake,...x}));
  }
  a.throws(()=>D.input('constructor',fake));a.throws(()=>D.input('2026-10',fake));
 });
 
-test('only Q1 2025 has exact-zero and carryforward output from original workbook rules',()=>{
- for(const [opening,payable,remaining] of [['5999999',1,0],['6000000',0,0],['6000001',0,1],['10000000',0,4000000]]){
+test('March and Q1 2025 expose separate exact-zero and carry-forward cases',()=>{
+ for(const period of ['2025-03','2025-Q1'])for(const [opening,payable,remaining] of [['5999999',1,0],['6000000',0,0],['6000001',0,1],['10000000',0,4000000]]){
   const raw={...fake,'22':opening};
-  const result=D.input('2025-Q1',raw).ct;
+  const result=D.input(period,raw).ct;
   a.deepEqual(['36','40a','40','41','42','43'].map(k=>result[k]),[6000000,payable,payable,remaining,0,remaining]);
-  a.ok(D.xml('2025-Q1',raw).includes('<ct43>'+remaining+'</ct43>'));
+  a.ok(D.xml(period,raw).includes('<ct43>'+remaining+'</ct43>'));
  }
- for(const p of ['2025-03','2026-09','2026-Q3'])a.throws(()=>D.input(p,{...fake,'22':'10000000'}),/chưa mở/);
+ for(const p of ['2026-09','2026-Q3'])a.throws(()=>D.input(p,{...fake,'22':'10000000'}),/chưa mở/);
  a.throws(()=>D.input('2025-Q1',Object.fromEntries(D.keys.map(k=>[k,'0']))),/không phát sinh/);
 });

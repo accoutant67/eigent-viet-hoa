@@ -49,8 +49,8 @@ with sync_playwright() as p, TemporaryDirectory() as tmp:
     loc('period').select_option('2025-03')
     run()
     loc('export').click()
-    loc('save-excel').click()
-    expect(loc('file-status')).to_contain_text('Không dùng khung này cho tháng')
+    expect(loc('save-excel')).to_be_disabled()
+    expect(loc('file-status')).to_contain_text('chưa có đúng khung')
     loc('cancel').click()
     assert not downloads
     term,heading='2025-Q1','Quý 1 năm 2025'
