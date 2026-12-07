@@ -1,58 +1,70 @@
-"""Real synthetic OOXML readback: Excel visual padding is not ID provenance."""
+"""Native Excel identity types, real browser input and downloaded workbook."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
-import os,sys
-from openpyxl import Workbook,load_workbook
-from playwright.sync_api import sync_playwright,expect
+from sys import argv
+from threading import Thread
+from openpyxl import Workbook, load_workbook
+from playwright.sync_api import sync_playwright, expect
 
-origin,mode=sys.argv[1:3]
-header=['loai','ten','don_vi','mst','ma']
-def file(tax,code,style=None):
-    w=Workbook();s=w.active;s.append(header);s.append(['PHAP_NHAN','Đối tượng giả','','',code]);s['D2']=tax
-    if style:
-        col, code=style
-        s[col+'2'].number_format=code
-    b=BytesIO();w.save(b);return b.getvalue()
-def payload(name,data):
-    return {'name':name+'.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':data}
-with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'],args=['--no-sandbox','--disable-gpu','--single-process'])
-    page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':820})
-    page.route('**/*',lambda q:q.continue_() if q.request.url.startswith(origin+'/') else q.abort())
-    errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
-    page.goto(origin+'/master-data.html')
-    g=lambda k:page.locator('#master-'+k)
-    def run(data,approved):
-        g('input').set_input_files(payload('DAU-VAO-GIA',data));g('approved').set_input_files(payload('DANH-MUC-GIA',approved))
-        expect(g('export')).to_be_disabled()
-        g('run').click()
-    def downloadable(expected_id,expected_code):
-        expect(g('status')).to_contain_text('1 đã duyệt')
-        with page.expect_download() as d:g('export').click()
-        assert d.value.suggested_filename.endswith('.xlsx')
-        book=load_workbook(BytesIO(Path(d.value.path()).read_bytes()))['SoatXet']
-        assert (book['F2'].value,book['F2'].data_type)==(expected_id,'s')
-        assert (book['G2'].value,book['G2'].data_type)==(expected_code,'s')
-    ctrl=file('0000000001','')
-    ctrl_approved=file('0000000001','00123')
-    run(ctrl,ctrl_approved);downloadable('0000000001','00123')
-    tax_text=file('1234567890','')
-    numeric_id=file(1234567890,'00123',('D','0000000000000'))
-    code_text=file('1234567890','123')
-    cases=[
-      (tax_text,numeric_id,'Danh mục đã duyệt','D2','00123'),
-      (file(1234567890,'',('D','0000000000000')),file('1234567890','00123'),'Đầu vào','D2','00123'),
-      (tax_text,file('1234567890',123,('E','00000')),'Danh mục đã duyệt','E2','123'),
-      (file('1234567890',123,('E','00000')),code_text,'Đầu vào','E2','123'),
-    ]
-    for data,approved,source,cell,old in cases:
-        run(data,approved)
-        if mode=='before':downloadable('1234567890',old)
-        else:
-            expect(g('status')).to_contain_text(source+' · ô '+cell)
-            expect(g('export')).to_be_disabled()
-            expect(g('result').locator('table')).to_have_count(0)
-        print(mode,source,cell,old if mode=='before' else 'blocked')
-    run(ctrl,ctrl_approved);downloadable('0000000001','00123')
-    assert not errs,errs
-    browser.close()
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+
+def fixture(kind, value, fmt=None, is_catalog=False):
+    w=Workbook(); sh=w.active
+    sh.append(['loai','ten','don_vi','mst','ma'])
+    row=['HANG','Vít thử','cái',None,None] if kind=='product' else ['PHAP_NHAN','Đơn vị thử',None,value,'CN-01' if is_catalog else None]
+    if kind=='product': row[4]=value
+    sh.append(row)
+    if fmt: sh['E2' if kind=='product' else 'D2'].number_format=fmt
+    x=BytesIO();w.save(x)
+    return {'name':'danh-muc.xlsx' if is_catalog else 'dau-vao.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':x.getvalue()}
+
+def lane(browser,stage,mode):
+    srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=stage))
+    Thread(target=srv.serve_forever,daemon=True).start()
+    url=f'http://127.0.0.1:{srv.server_port}/'
+    p=browser.new_page(viewport={'width':390,'height':840},accept_downloads=True)
+    errors=[];foreign=[]
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.on('request',lambda r:foreign.append(r.url) if not r.url.startswith(url) else None)
+    p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+    try:
+        p.goto(url+'master-data.html')
+        f=lambda n:p.locator('#master-'+n)
+        assert f('sample').count()==0 and not p.get_by_role('button',name='Dùng dữ liệu giả').count()
+        def check(src, approved, note, enabled=False):
+            f('input').set_input_files(src)
+            f('approved').set_input_files(approved or [])
+            f('run').click()
+            expect(f('status')).to_contain_text(note)
+            if not enabled:
+                expect(f('export')).to_be_disabled();return None
+            with p.expect_download() as got: f('export').click()
+            assert got.value.suggested_filename.endswith('.xlsx')
+            w=load_workbook(BytesIO(Path(got.value.path()).read_bytes()),read_only=True)
+            sh=w['SoatXet']; outcome=(sh['F2'].value,sh['G2'].value,sh['G2'].data_type,sh['H2'].value);w.close()
+            return outcome
+        item=fixture('product',None)
+        masked=fixture('product',1,'0000',True)
+        if mode=='before':
+            assert check(item,masked,'1 đã duyệt',True)[1:]==('1','s','Mã đã duyệt')
+            print('OLD: Excel visually 0001 approved, Excel download wrongly says 1.');return
+        check(item,masked,'Danh mục đã duyệt: ô E2 (ma) phải lưu dạng Văn bản')
+        check(fixture('product',1),None,'Đầu vào: ô E2 (ma) phải lưu dạng Văn bản')
+        check(fixture('party',1000000001),None,'Đầu vào: ô D2 (mst) phải lưu dạng Văn bản')
+        check(fixture('party','0000000001'),fixture('party',1,'0000000000',True),'Danh mục đã duyệt: ô D2 (mst) phải lưu dạng Văn bản')
+        assert check(item,fixture('product','0001',None,True),'1 đã duyệt',True)[1:]==('0001','s','Mã đã duyệt')
+        assert check(fixture('party','0000000001'),fixture('party','0000000001',None,True),'1 đã duyệt',True)==('0000000001','CN-01','s','Mã đã duyệt')
+        assert check(item,None,'1 đề xuất',True)[1].startswith('HH-')
+        assert not errors and not foreign,(errors,foreign)
+        assert p.evaluate('document.documentElement.scrollWidth===innerWidth')
+        print('NEW: 7 mobile browser cases, 3 native XLSX exports reopened; no outside requests or JS errors.')
+    finally:
+        p.close();srv.shutdown();srv.server_close()
+
+if __name__=='__main__':
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path=str(Path(argv[1]).resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
+        lane(b,str(Path(argv[2]).resolve()),argv[3]);b.close()
