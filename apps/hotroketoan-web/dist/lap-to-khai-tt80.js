@@ -93,7 +93,7 @@ const GuidedTT80=(()=>{
    summary:Object.fromEntries(Object.entries(summary).map(([k,v])=>[k,Number(v)])),
    message:raw.scope!==true?'Đã ráp số vào khung. Xác nhận phạm vi để xem [40]/[43].'
     :previewOnly?'Đã ráp nhóm 8% vào đúng chỉ tiêu. Chỉ xem; chưa xuất tờ khai và phụ lục.'
-    :'Đã ráp số vào khung TT80. Có thể chọn mẫu trắng đã kiểm để tải bản đối chiếu.'};
+    :'Đã ráp số vào khung TT80. Kiểm lại rồi tải Excel.'};
  }
  function direct(raw){
   if(!['2025-03','2025-Q1'].includes(raw.period))return {};
@@ -112,6 +112,14 @@ if(typeof document!=='undefined')(()=>{
    const l=make('label',label),i=make('input');
    i.name=key;i.inputMode='numeric';i.autocomplete='off';l.append(i);get(section).append(l);
   }
+ }
+ const automatic=period=>period==='2025-Q1';
+ const canExport=r=>r.complete&&!r.previewOnly&&!r.noActivity&&(automatic(r.period)||file.files.length===1);
+ async function assignedWorksheet(){
+  const response=await fetch('/htkk-templates/01-gtgt-tt80-842-283-q1-2025.xlsx',{credentials:'omit',redirect:'error'});
+  if(!response.ok)throw Error('Không tải được khung 01/GTGT Quý I/2025. Chưa xuất tờ khai; thử lại sau.');
+  const buf=await response.arrayBuffer();
+  return {name:'01-gtgt-tt80-842-283-q1-2025.xlsx',size:buf.byteLength,arrayBuffer:async()=>buf};
  }
  const nf=new Intl.NumberFormat('vi-VN');
  let latest, generation=0, busy=false, selectedPeriod='';
@@ -138,12 +146,19 @@ if(typeof document!=='undefined')(()=>{
    return r;
   }));
   reviewExport.disabled=!(latest.complete&&!latest.previewOnly);
-  exp.disabled=reviewExport.disabled||latest.noActivity===true||file.files.length!==1;
+  const chosen=raw.period;
+  get('template-label').hidden=chosen!=='2025-03';
+  get('frame-note').textContent=automatic(chosen)?
+   'Quý I/2025: web tự lấy đúng khung 01/GTGT TT80 và điền số. Phần thông tin doanh nghiệp chưa nhập; chưa dùng để nộp hoặc nhập HTKK.':
+   chosen==='2025-03'?'Tháng 03/2025 chưa gắn tự động. Có thể chọn tệp TT80 đã kiểm để xuất số đối chiếu.':
+   'Chọn kỳ để xem cách xuất. File Excel dùng để đối chiếu, chưa dùng để nộp hoặc nhập HTKK.';
+  exp.disabled=!canExport(latest);
  }
  form.addEventListener('input',e=>{
   if(e.target===get('period')){
    const next=get('period').value;
    if(selectedPeriod&&selectedPeriod!==next){
+    file.value='';
     for(const i of form.querySelectorAll('input'))i.type==='checkbox'?i.checked=false:i.value='';
    }
    selectedPeriod=next;
@@ -169,14 +184,14 @@ if(typeof document!=='undefined')(()=>{
   busy=true;exp.disabled=true;const g=generation,result=latest;
   expStatus.textContent='Đang kiểm mẫu trắng và điền các ô đầu vào…';
   try{
-   const out=await VatTemplate.fill(file.files[0],result);
+   const out=automatic(result.period)?await VatTemplate.fillVerifiedQuarter(await assignedWorksheet(),result):await VatTemplate.fill(file.files[0],result);
    if(g!==generation)return;
    const u=URL.createObjectURL(new Blob([out.bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
    const a=make('a');a.href=u;a.download='01-GTGT-TT80-'+result.period+'-BAN-DOI-CHIEU.xlsx';
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);
-   expStatus.textContent='Đã điền 13 ô. Thông tin doanh nghiệp và kỳ vẫn trống trong Excel. Chưa kiểm nhập HTKK.';
+   expStatus.textContent=automatic(result.period)?'Đã điền 13 ô và kỳ Quý I/2025 vào đúng tờ khai; giữ công thức. Chưa có thông tin doanh nghiệp, chưa kiểm nhập HTKK.':'Đã điền 13 ô. Thông tin doanh nghiệp và kỳ vẫn trống trong Excel. Chưa kiểm nhập HTKK.';
   }catch(e){if(g===generation)expStatus.textContent=e.message;}
-  finally{if(g===generation){busy=false;exp.disabled=false;}}
+  finally{if(g===generation){busy=false;exp.disabled=!canExport(latest);}}
  });
  display();
 })();

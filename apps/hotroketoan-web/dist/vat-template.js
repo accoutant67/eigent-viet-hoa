@@ -1,6 +1,5 @@
 'use strict';
-/* Only the two audited, locally selected, cleaned review templates are supported.
- * No original workbook, business data, or government XML is bundled. */
+/* Only audited, anonymized review templates are supported. No business data or government XML is bundled. */
 const VatTemplate=(()=>{
   const plans={
     TT80:{
@@ -168,6 +167,22 @@ const VatTemplate=(()=>{
   function ctWithoutFlags(ct){
     return Object.fromEntries(Object.entries(ct).filter(([,v])=>typeof v==='number'));
   }
-  return {fill,fillTrial};
+  async function fillVerifiedQuarter(file,review){
+    if(review?.version!=='TT80'||review.period!=='2025-Q1'||review.previewOnly||review.noActivity)
+      throw Error('Chưa xác minh mẫu tự điền cho kỳ hoặc loại hồ sơ này.');
+    const main=await workbook(file,review), head='xl/worksheets/sheet11.xml';
+    const summary=review.summary;
+    const slots=Object.fromEntries(Object.entries(trialFormula).map(([cell,[code,f]])=>{
+      const v=summary[code];
+      if(!Number.isSafeInteger(v)||Math.abs(v)>999999999999999)throw Error('Thiếu kết quả đã kiểm cho ['+code+'].');
+      return [cell,cache(v,f)];
+    }));
+    slots.G8=cache('Quý 1 năm 2025','IF(TRIM(Header!V47)="","Tháng "&amp;TRIM(Header!V46)&amp;" năm "&amp;Header!V48,"Quý "&amp;TRIM(Header!V47)&amp;" năm "&amp;Header!V48)',true);
+    const data=main.book;
+    data[head]=encoder.encode(patchOnly(decoder.decode(data[head]),{V47:put('1','753','text'),V48:put('2025','753','text')}));
+    data[sheetPath]=encoder.encode(patchOnly(decoder.decode(data[sheetPath]),slots));
+    return {...main.info,bytes:VatDraft.zip(data)};
+  }
+  return {fill,fillTrial,fillVerifiedQuarter};
 })();
 if(typeof module!=='undefined')module.exports=VatTemplate;
