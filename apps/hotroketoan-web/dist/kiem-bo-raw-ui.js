@@ -1,0 +1,106 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById('raw-'+id), r=RawBundle, result=$('result'),status=$('status'),run=$('run'),save=$('save'),confirmed=$('confirm');
+ const labels=['b01','nkc','evidence'],fmt=new Intl.NumberFormat('vi-VN');let epoch=0,current=null;
+ const mk=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
+ const pretty=x=>typeof x==='bigint'?fmt.format(x):x??'';
+ function clear(){epoch++;current=null;save.disabled=true;run.disabled=false;result.replaceChildren();status.textContent='Chưa kiểm.';}
+ labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;clear();}));
+ confirmed.addEventListener('change',clear);
+ async function loaded(file){
+  if(!file||!/\.xlsx$/i.test(file.name)||!file.size||file.size>5*1024*1024)
+    throw Error('Mỗi nguồn cần một Excel .xlsx, không rỗng, tối đa 5 MiB.');
+  const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size)throw Error('Kích thước Excel không khớp.');
+  const asFile={name:file.name,size:bytes.byteLength,arrayBuffer:async()=>bytes};
+  const z=await VatInput.zipReader(asFile);
+  if(z.entries.some(p=>/vbaProject|macrosheet|externalLinks|connections\.xml|^_xmlsignatures|^xl\/embeddings\//i.test(p)))
+   throw Error('Không đọc tệp ký, có macro, dữ liệu ngoài hoặc tệp nhúng.');
+  const tables=await VatInput.getSheets(asFile);
+  const native=XLSX.read(bytes,{type:'array',raw:true,cellNF:true,cellHTML:false,cellFormula:false,cellText:true});
+  return {tables,native};
+ }
+ async function bankRead(file){
+  const data=await loaded(file), found=r.evidence(data.tables);
+  for(const sh of data.tables){
+   const t=data.native.Sheets[sh.name], cols=r.specs[sh.name];
+   if(!t)throw Error('Không kiểm được kiểu dữ liệu của sheet '+sh.name+'.');
+   for(let i=1;i<sh.rows.length;i++){
+    const row=sh.rows[i];
+    if(!row.some(x=>String(x??'').trim()))continue;
+    for(const [j,k] of cols.entries()){
+     const addr=XLSX.utils.encode_cell({r:i,c:j}),cell=t[addr],v=String(row[j]??'').trim();
+     const loc=sh.name+'!'+addr;
+     if(sh.name==='SoDu'||k==='so_tien'||k==='dong_nhat_ky'){
+      const style=cell?.z??'General';
+      if(cell?.t!=='n'||!Number.isSafeInteger(cell.v)||String(cell.v)!==v||!(/^(?:General|[#0, ]+(?:\.0+)?)$/i.test(style))||XLSX.SSF.is_date(style))
+       throw Error(loc+': cần số nguyên đúng dạng, không dùng ô ngày, ngoại tệ hay số hiển thị đã làm tròn.');
+     }else if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==v)
+       throw Error(loc+': lưu mã và ngày ISO thuộc loại Văn bản, không chỉ đổi cách hiển thị.');
+    }
+   }
+  }
+  return {...found,name:file.name};
+ }
+ async function journalRead(file){
+  const {tables,native}=await loaded(file);
+  if(tables.length!==1||native.SheetNames.length!==1)throw Error('S03a: cần đúng một worksheet hoàn chỉnh trong phạm vi.');
+  const sh=tables[0],t=native.Sheets[sh.name],at=JournalS03a.locate(sh.rows);
+  if(at<3||!t)throw Error('Không nhận ra khung S03a-DNN đã kiểm.');
+  const pre=sh.rows.slice(0,at-2).flat().map(v=>String(v??'').normalize('NFC').trim());
+  const units=pre.map(v=>/^đơn vị\s*:\s*(.+)$/iu.exec(v)?.[1]).filter(Boolean);
+  const years=pre.map(v=>/^năm(?:\s*[:.]\s*|\s+)(20\d\d)$/iu.exec(v)?.[1]).filter(Boolean);
+  if(units.length!==1||years.length!==1)throw Error('S03a cần một tên đơn vị và một năm tại đầu sổ, không suy từ số liệu.');
+  const j=JournalS03a.read(sh.rows,{book:native,sheet:t,sheetName:sh.name,filename:file.name,X:XLSX,anchor:at});
+  return {...j,entity:units[0],year:years[0],name:file.name,sheet:sh.name};
+ }
+ const sums=['Trạng thái','Phép kiểm','Số quan sát','Số đối chiếu','Chênh lệch','Nguồn'];
+ const movement=['Trạng thái','Mã sao kê','Lý do','Sheet/dòng sao kê','Ngày sao kê','Chiều sao kê','Tiền sao kê','Sheet/dòng Nhật ký','Số chứng từ','Ngày ghi sổ','Chiều sổ','Tiền trong sổ','Dòng ghép'];
+ const sumRow=x=>[x.ok?'Khớp':'Cần rà',x.name,x.observed,x.expected,x.delta,x.source];
+ const b01Row=x=>sumRow({...x,name:x.period+' · '+x.name,source:x.source.join(' | ')});
+ const trace=x=>[x.ok?'Khớp':'Cần rà',x.code,x.reason,x.bank?.loc??'',x.bank?.ngay??'',x.bank?.chieu??'',x.bank?.sum??'',
+   x.journal?.loc??'',x.journal?.chung_tu??'',x.journal?.ngay??'',x.journal?.dir??'',x.journal?.sum??'',x.mapping?.loc??''];
+ function table(title,head,rows){
+  const wrap=mk('div','');wrap.className='check-scroll';
+  const t=mk('table',''),h=mk('thead',''),body=mk('tbody',''),hr=mk('tr','');
+  for(const k of head){const n=mk('th',k);n.scope='col';hr.append(n);}
+  h.append(hr);t.append(mk('caption',title),h,body);
+  for(const row of rows){const tr=mk('tr','');for(const x of row)tr.append(mk('td',pretty(x)));body.append(tr);}
+  wrap.append(t);result.append(wrap);
+ }
+ run.onclick=async()=>{
+  clear();const at=epoch;
+  if(!confirmed.checked){status.textContent='Cần xác nhận phạm vi và căn cứ trước khi dùng.';return;}
+  const input=labels.map(n=>$(n).files[0]);
+  run.disabled=true;status.textContent='Đang đọc Excel tại thiết bị…';
+  try{
+   const [ev,j]=await Promise.all([bankRead(input[2]),journalRead(input[1])]);
+   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay},
+    {...VatInput,numberFormats:XLSX.SSF.get_table(),isDateFormat:XLSX.SSF.is_date});
+   if(at!==epoch)return;
+   const x=r.compare(b,j,ev);
+   status.textContent=x.count?'Có '+x.count+' sai lệch hoặc dòng thiếu căn cứ.':'Không thấy sai lệch trong các phép kiểm này.';
+   result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
+   table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
+   table('Kiểm số dư và phát sinh ngân hàng',sums,x.checks.map(sumRow));
+   const misses=x.rows.filter(z=>!z.ok), display=misses.length?misses:x.rows;
+   if(display.length)table('Dòng giao dịch đã kiểm · xem tối đa 25 dòng',movement,display.slice(0,25).map(trace));
+   result.append(mk('p','[110] chỉ là tổng tiền và tương đương tiền của B01a; không đối chiếu với một tài khoản. Không kiểm B02/B03/B09.'));
+   current=x;save.disabled=false;
+  }catch(e){if(at===epoch)status.textContent='Chưa kiểm được: '+e.message;}
+  finally{if(at===epoch)run.disabled=false;}
+ };
+ save.onclick=()=>{
+  if(!current||!confirmed.checked)return;
+  const x=current;
+  try{XlsxWorkflow.save('soat-xet-bo-nguon-'+x.scope.den_ngay+'.xlsx',{
+   PhamVi:[['Trường','Giá trị'],...Object.entries(x.scope).filter(([k])=>k!=='loc'),
+    ['B01a',x.b01.source+' / '+x.b01.sheet],['Nhật ký',x.source.journal],['Căn cứ ngân hàng',x.source.bank],
+    ['Giới hạn','Không xác nhận toàn bộ BCTC. Không dùng [110] cho một tài khoản, không ký/nộp.']],
+   B01a:[sums,...x.b01.checks.map(b01Row)],NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)]
+  });}catch(e){status.textContent='Chưa xuất được: '+e.message;}
+ };
+ $('blank').onclick=()=>{
+  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries(r.specs).map(([k,h])=>[k,[h]])));}
+  catch(e){status.textContent='Chưa tải được mẫu: '+e.message;}
+ };
+})();

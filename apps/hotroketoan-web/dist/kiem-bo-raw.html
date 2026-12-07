@@ -1,0 +1,29 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu tệp B01a, Nhật ký chung và sao kê · Skill Kế Toán</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/kiem-bctc.css?v=20261207a">
+<script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
+<script src="/b01a-htkk-xlsx.js?v=20261207a" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=20261207" defer></script><script src="/kiem-bo-raw-ui.js?v=20261207" defer></script></head>
+<body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT BCTC</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">BẢN KIỂM TRA PHẠM VI HẸP</p><h1>Đối chiếu B01a, Nhật ký chung và sao kê</h1><p>Giữ nguyên bố cục B01a và S03a đúng mẫu; chỉ cần chuẩn hóa một workbook căn cứ ngân hàng. Không sửa tài liệu gốc, không gửi dữ liệu lên máy chủ.</p></div></section>
+<section class="workspace htkk-card">
+<h2>Chọn ba Excel .xlsx</h2>
+<p>Chỉ hỗ trợ B01a-DNN giữ bố cục HTKK 5.8.6, S03a-DNN TT133 một sheet/một trang đầy đủ, một năm dương lịch và một tài khoản ngân hàng VND có TK112 chi tiết. Không dùng tổng tiền [110] làm số dư một tài khoản.</p>
+<div class="check-fields">
+<div><label for="raw-b01"><b>1. B01a, giữ sheet 01</b></label><input id="raw-b01" type="file" accept=".xlsx"></div>
+<div><label for="raw-nkc"><b>2. Nhật ký chung S03a</b></label><input id="raw-nkc" type="file" accept=".xlsx"></div>
+<div><label for="raw-evidence"><b>3. Excel căn cứ ngân hàng</b></label><input id="raw-evidence" type="file" accept=".xlsx"><button type="button" class="action alt" id="raw-blank">Tải mẫu Excel căn cứ trống</button></div>
+</div>
+<details><summary>Điền Excel căn cứ ngân hàng thế nào?</summary><ul>
+<li><b>PhamVi:</b> MST, năm dương lịch, VND, mã tài khoản sao kê và mã TK112 chi tiết duy nhất. S03a phải có tên đơn vị và năm, cùng phạm vi với B01a.</li>
+<li><b>SoDu:</b> điền cả đầu/cuối kỳ của sao kê và đầu/cuối kỳ của sổ chi tiết đã kiểm độc lập. Đừng chép số sao kê sang cột sổ để làm khớp.</li>
+<li><b>SaoKe:</b> điền ngày ISO, mã gốc duy nhất, chiều VAO/RA và số VND dương. Giữ mã dưới dạng Văn bản để không mất số 0 đầu.</li>
+<li><b>DoiChieu:</b> mỗi mã sao kê ghép một <em>dòng vật lý</em> Excel của Nhật ký (không phải STT dòng), kèm số chứng từ gốc, căn cứ chứng từ có thể tra lại. Thiếu liên kết thì báo cần rà, không đoán từ số tiền. Chưa hỗ trợ một-nhiều, nhiều-một, đa tài khoản, PDF, XML hoặc Excel sao kê bất kỳ.</li>
+</ul></details>
+<p><label><input id="raw-confirm" type="checkbox"> Tôi xác nhận ba nguồn đầy đủ trong phạm vi trên, số dư lấy độc lập và khóa ghép đã so theo chứng từ.</label></p>
+<button type="button" id="raw-run" class="action">Chạy đối chiếu</button>
+</section>
+<section class="workspace htkk-card"><h2>Kết quả soát xét</h2><p id="raw-status" role="status">Chưa kiểm.</p><div id="raw-result"></div><p><button type="button" id="raw-save" class="action alt" disabled>Tải Excel soát xét</button></p></section>
+<footer><a href="/kiem-bctc.html">Về luồng kiểm BCTC</a> · Không kết luận toàn bộ BCTC đúng, không hạch toán, ký hay nộp.</footer>
+</main></body></html>

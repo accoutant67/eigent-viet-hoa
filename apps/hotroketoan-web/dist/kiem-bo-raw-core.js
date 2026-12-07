@@ -1,0 +1,104 @@
+'use strict';
+/* One account, three sources. Exact evidence mapping only; no automatic matching or posting. */
+const RawBundle=(()=>{
+ const specs={
+  PhamVi:['mst','tu_ngay','den_ngay','tien_te','ma_tai_khoan','tk_nhat_ky'],
+  SoDu:['dau_ky_sao_ke','cuoi_ky_sao_ke','dau_ky_so','cuoi_ky_so'],
+  SaoKe:['ngay','ma_sao_ke','chieu','so_tien'],
+  DoiChieu:['ma_sao_ke','dong_nhat_ky','so_chung_tu']
+ };
+ const tidy=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ');
+ const val=x=>String(x??'').trim(), id=/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/;
+ const date=x=>/^20\d{2}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+ const money=(v,loc,positive=false)=>{
+  if(!/^\d{1,14}$/.test(v)||positive&&BigInt(v)===0n)throw Error(loc+': cần số VND nguyên '+(positive?'dương':'không âm, nhập rõ 0 nếu không phát sinh')+'.');
+  return BigInt(v);
+ };
+ const pair=(x,y)=>JSON.stringify([x,y]);
+ function evidence(book){
+  const names=Object.keys(specs);
+  if(!Array.isArray(book)||book.length!==names.length||names.some(n=>book.filter(s=>s.name===n).length!==1))
+   throw Error('Excel căn cứ cần đúng bốn sheet: '+names.join(', ')+'.');
+  const parsed={};
+  for(const sh of book){
+   const cols=specs[sh.name], rows=sh.rows;
+   if(rows.length>10001||!rows[0]||rows[0].length!==cols.length||!cols.every((k,i)=>val(rows[0][i])===k))
+    throw Error(sh.name+': tiêu đề, vị trí cột hoặc số dòng không đúng khung.');
+   parsed[sh.name]=rows.slice(1).flatMap((row,i)=>{
+    if(!row.some(v=>val(v)))return [];
+    const loc=sh.name+'!'+(i+2);
+    if(row.slice(cols.length).some(v=>val(v)))throw Error(loc+': có dữ liệu ngoài khung.');
+    return [{loc,...Object.fromEntries(cols.map((k,j)=>[k,val(row[j])]))}];
+   });
+  }
+  const [s]=parsed.PhamVi;
+  if(parsed.PhamVi.length!==1||!s||!/^\d{10}(?:-\d{3})?$/.test(s.mst)||!date(s.tu_ngay)||!date(s.den_ngay)||
+   s.tu_ngay!==s.den_ngay.slice(0,4)+'-01-01'||s.den_ngay.slice(5)!=='12-31'||s.tien_te!=='VND'||
+   !id.test(s.ma_tai_khoan)||!/^112[0-9A-Za-z./-]{1,32}$/.test(s.tk_nhat_ky))
+   throw Error('PhamVi: yêu cầu cùng MST, năm dương lịch trọn kỳ, VND, mã ngân hàng và tài khoản sổ chi tiết dưới 112.');
+  if(parsed.SoDu.length!==1)throw Error('SoDu cần một dòng số dư đầy đủ, lấy sao kê và sổ kế toán từ hai nguồn độc lập.');
+  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu};
+ }
+ function compare(b01, journal, e){
+  const {scope:s,balances:z,bank,links}=e,year=s.den_ngay.slice(0,4);
+  if(b01.scope!=='B01A_ONLY'||b01.taxId!==s.mst||b01.closingDate!==s.den_ngay)
+   throw Error('B01a không cùng MST hoặc ngày khóa sổ trong PhamVi.');
+  if(!tidy(journal.entity)||tidy(journal.entity).toLocaleLowerCase('vi')!==tidy(b01.taxpayer).toLocaleLowerCase('vi')||journal.year!==year)
+   throw Error('Tên đơn vị hoặc năm trên Nhật ký chung không khớp B01a và PhamVi.');
+  if(!journal.rows.length||!journal.footer)throw Error('Chỉ kiểm trang S03a có phát sinh và tổng cuối trang khớp; chưa xác nhận được trang nguồn.');
+  const inScope=d=>date(d)&&d>=s.tu_ngay&&d<=s.den_ngay;
+  const bankBy=new Map(),jBy=new Map(),allVoucher=new Map(),mb=new Map(),mj=new Set(), checks=[], rows=[];
+  const add=(name,a,b,loc)=>checks.push({name,observed:a,expected:b,delta:a-b,ok:a===b,source:loc});
+  const positions={bankIn:0n,bankOut:0n,jourIn:0n,jourOut:0n};
+  for(const item of bank){
+   if(!inScope(item.ngay)||!id.test(item.ma_sao_ke)||!['VAO','RA'].includes(item.chieu)||bankBy.has(item.ma_sao_ke))
+    throw Error(item.loc+': ngày ngoài kỳ, hướng sai hoặc mã sao kê thiếu/trùng.');
+   const sum=money(item.so_tien,item.loc,true);
+   positions[item.chieu==='VAO'?'bankIn':'bankOut']+=sum;
+   bankBy.set(item.ma_sao_ke,{...item,sum});
+  }
+  for(const item of journal.rows){
+   const loc=journal.sheet+'!'+item.line;
+   if(!inScope(item.ngay)||!id.test(item.chung_tu)||!['Nợ','Có'].includes(item.ben)||
+       !Number.isSafeInteger(item.line)||item.line<2)throw Error(loc+': dòng nguồn hoặc mã chứng từ không hợp lệ trong kỳ.');
+   const v=allVoucher.get(item.chung_tu)??{debits:0n,credits:0n,loc};
+   const sum=money(item.so_tien,loc,true);
+   v[item.ben==='Nợ'?'debits':'credits']+=sum;allVoucher.set(item.chung_tu,v);
+   if(item.tai_khoan!==s.tk_nhat_ky)continue;
+   const dir=item.ben==='Nợ'?'VAO':'RA';
+   positions[dir==='VAO'?'jourIn':'jourOut']+=sum;
+   const key=pair(String(item.line),item.chung_tu);
+   if(jBy.has(key))throw Error(loc+': dòng giao dịch ngân hàng trong sổ bị lặp.');
+   jBy.set(key,{...item,loc,sum,dir});
+  }
+  for(const [voucher,v] of allVoucher)if(v.debits!==v.credits)add('Cân Nợ/Có chứng từ '+voucher,v.debits,v.credits,v.loc);
+  for(const m of links){
+   const line=m.dong_nhat_ky;
+   if(!id.test(m.ma_sao_ke)||!id.test(m.so_chung_tu)||!/^\d{1,5}$/.test(line)||Number(line)<2||String(Number(line))!==line)
+    throw Error(m.loc+': cần đủ mã sao kê, dòng Excel nguyên và số chứng từ nguyên dạng.');
+   const key=pair(line,m.so_chung_tu);
+   if(mb.has(m.ma_sao_ke)||mj.has(key))throw Error(m.loc+': một dòng bị ghép hơn một lần; chỉ hỗ trợ đối chứng 1–1.');
+   mb.set(m.ma_sao_ke,{...m,key});mj.add(key);
+  }
+  for(const code of new Set([...bankBy.keys(),...mb.keys()])){
+   const b=bankBy.get(code),m=mb.get(code),j=m?jBy.get(m.key):null;
+   let reason=!m?'Chưa có khóa ghép đã đối chứng':!b?'Mã ghép không có trong sao kê':
+     !j?'Dòng/mã ghép không nằm trong Nhật ký hoặc không thuộc đúng TK':
+     [b.ngay===j.ngay?'':'Lệch ngày',b.chieu===j.dir?'':'Lệch chiều',b.sum===j.sum?'':'Lệch số tiền'].filter(Boolean).join('; ');
+   rows.push({ok:!reason,code,reason:reason||'Khớp theo khóa đã đối chứng',bank:b,journal:j,mapping:m});
+  }
+  for(const [key,j] of jBy)if(!mj.has(key))rows.push({ok:false,code:'',reason:'Dòng Nhật ký TK ngân hàng chưa được ghép',journal:j});
+  const start=money(z.dau_ky_sao_ke,z.loc),end=money(z.cuoi_ky_sao_ke,z.loc),l0=money(z.dau_ky_so,z.loc),l1=money(z.cuoi_ky_so,z.loc);
+  const {bankIn,bankOut,jourIn,jourOut}=positions;
+  add('Sao kê: dư cuối đối chiếu từ đầu kỳ và phát sinh',end,start+bankIn-bankOut,z.loc+' · SaoKe');
+  add('Sổ chi tiết: dư cuối đối chiếu từ đầu kỳ và Nhật ký',l1,l0+jourIn-jourOut,z.loc+' · '+journal.sheet);
+  add('Sổ chi tiết và sao kê: dư đầu',l0,start,z.loc);
+  add('Sổ chi tiết và sao kê: dư cuối',l1,end,z.loc);
+  add('Phát sinh thu: Nhật ký và sao kê',jourIn,bankIn,journal.sheet+' · SaoKe');
+  add('Phát sinh chi: Nhật ký và sao kê',jourOut,bankOut,journal.sheet+' · SaoKe');
+  return {scope:s,b01,checks,rows,count:rows.filter(x=>!x.ok).length+checks.filter(x=>!x.ok).length+b01.differences,
+   values:positions,source:{journal:journal.name+'/'+journal.sheet,bank:e.name},fullBctcValidated:false};
+ }
+ return {specs,evidence,compare};
+})();
+if(typeof module!=='undefined')module.exports=RawBundle;

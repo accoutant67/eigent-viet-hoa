@@ -17,7 +17,6 @@ async function fileContents(id){
  const label=isInvoice?'Công nợ':'Khoản thu';
  const fields=isInvoice?['id_cong_no','ma_khach']:['id_khoan_thu','id_cong_no'];
  const required=isInvoice?L.invoiceHeaders:L.paymentHeaders;
- const amountField=isInvoice?'so_phai_thu':'so_da_thu';
  let raw, auditedName;
  const reader={zipReader:VatInput.zipReader,async getSheets(checked){
   raw=await checked.arrayBuffer();
@@ -29,7 +28,7 @@ async function fileContents(id){
  const top=rows.findIndex(r=>r.some(x=>clean(x)));
  const headers=rows[top].map(x=>clean(x).toLowerCase());
  if(headers.length!==required.length||required.some(k=>headers.filter(x=>x===k).length!==1))return rows;
- const XLS=globalThis.XLSX, book=XLS.read(raw,{type:'array',raw:true,cellNF:true,cellText:false,cellHTML:false,cellFormula:false});
+ const XLS=globalThis.XLSX, book=XLS.read(raw,{type:'array',raw:true,cellText:false,cellHTML:false,cellNF:true});
  const sheet=book.Sheets[auditedName];
  if(!sheet||book.SheetNames.length!==1)throw Error(label+': không xác minh được kiểu ô của tệp.');
  for(let row=top+1;row<rows.length;row++)for(const field of fields){
@@ -39,12 +38,12 @@ async function fileContents(id){
   if(cell?.t!=='s'||typeof cell.v!=='string'||clean(cell.v)!==text)
    throw Error(label+': '+field+' tại ô '+addr+' phải là Văn bản. Đối chiếu mã gốc và nhập lại cả số 0 đầu; chỉ đổi định dạng ô không khôi phục mã.');
  }
- const amountCol=headers.indexOf(amountField);
- for(let r=top+1;r<rows.length;r++){
-  if(!clean(rows[r][amountCol]))continue;
-  const addr=XLS.utils.encode_cell({r,c:amountCol}),cell=sheet[addr];
+ const moneyField=isInvoice?'so_phai_thu':'so_da_thu',c=headers.indexOf(moneyField);
+ for(let row=top+1;row<rows.length;row++){
+  if(!clean(rows[row][c]))continue;
+  const addr=XLS.utils.encode_cell({r:row,c}),cell=sheet[addr];
   if(cell?.t==='d'||(typeof cell?.z==='string'&&XLS.SSF.is_date(cell.z)))
-   throw Error(label+': '+amountField+' tại ô '+addr+' đang có định dạng ngày/giờ. Kiểm lại số tiền gốc, không dùng số sê-ri làm số tiền.');
+   throw Error(label+': '+moneyField+' tại ô '+addr+' có định dạng ngày/giờ. Đối chiếu và nhập lại số tiền từ chứng từ; chỉ đổi định dạng ô không xác minh được số.');
  }
  return rows;
 }
@@ -75,13 +74,8 @@ $('aging-run').onclick=async()=>{
  }catch(e){if(token===rev)status.textContent=e.message;}
 };
 function download(name,sheet,rows){try{spread.save(name,{[sheet]:rows});}catch(e){status.textContent=e.message;}}
-$('aging-demo').onclick=()=>{
- demo=true;
- for(const id of ['aging-invoices','aging-payments']){$(id).value='';globalThis.WorkDraftFiles?.note(id,[]);}
- $('aging-confirm').checked=true;$('aging-date').value=L.samples.cutoff;$('aging-run').click();
-};
-$('aging-demo-invoices').onclick=()=>download('cong_no_mau.xlsx','Cong no',data()[0]);
-$('aging-demo-payments').onclick=()=>download('khoan_thu_mau.xlsx','Khoan thu',data()[1]);
+$('aging-demo-invoices').onclick=()=>download('cong_no_mau.xlsx','Cong no',[L.invoiceHeaders]);
+$('aging-demo-payments').onclick=()=>download('khoan_thu_mau.xlsx','Khoan thu',[L.paymentHeaders]);
 exp.onclick=()=>{
  if(!result?.ok||!$('aging-confirm').checked)return;
  try{
