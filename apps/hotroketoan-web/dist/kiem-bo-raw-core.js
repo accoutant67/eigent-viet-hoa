@@ -2,6 +2,7 @@
 /* One account, three sources. Exact evidence mapping only; no automatic matching or posting. */
 const RawBundle=(()=>{
  const b02Sheet='SoDoiChieuB02', b02Cols=['mst','nam','che_do','tien_te','ma_b02','so_vnd','tham_chieu_so','nguoi_ra_soat'];
+ const fxSheet='SoDoiChieuTyGia', fxCols=['mst','tu_ngay','den_ngay','tien_te','pham_vi','so_vnd','tham_chieu_so','nguoi_ra_soat'];
  const classCols=['ma_sao_ke','dong_nhat_ky','so_chung_tu','ma_b03','tham_chieu_chung_tu','nguoi_ra_soat'];
  const specs={
   PhamVi:['mst','tu_ngay','den_ngay','tien_te','ma_tai_khoan','tk_nhat_ky'],
@@ -21,11 +22,12 @@ const RawBundle=(()=>{
   const names=Object.keys(specs), cls='PhanLoaiB03', withClass=Array.isArray(book)&&book.some(s=>s.name===cls);
   if(withClass)names.push(cls);
   if(Array.isArray(book)&&book.some(s=>s.name===b02Sheet))names.push(b02Sheet);
+  if(Array.isArray(book)&&book.some(s=>s.name===fxSheet))names.push(fxSheet);
   if(!Array.isArray(book)||book.length!==names.length||names.some(n=>book.filter(s=>s.name===n).length!==1))
-   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03 và SoDoiChieuB02 (tùy chọn).');
+   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03, SoDoiChieuB02 và SoDoiChieuTyGia (tùy chọn).');
   const parsed={};
   for(const sh of book){
-   const cols=specs[sh.name]??(sh.name===b02Sheet?b02Cols:classCols), rows=sh.rows;
+   const cols=specs[sh.name]??(sh.name===b02Sheet?b02Cols:sh.name===fxSheet?fxCols:classCols), rows=sh.rows;
    if(rows.length>10001||!rows[0]||rows[0].length!==cols.length||!cols.every((k,i)=>val(rows[0][i])===k))
     throw Error(sh.name+': tiêu đề, vị trí cột hoặc số dòng không đúng khung.');
    parsed[sh.name]=rows.slice(1).flatMap((row,i)=>{
@@ -41,7 +43,24 @@ const RawBundle=(()=>{
    !id.test(s.ma_tai_khoan)||!/^112[0-9A-Za-z./-]{1,32}$/.test(s.tk_nhat_ky))
    throw Error('PhamVi: yêu cầu cùng MST, năm dương lịch trọn kỳ, VND, mã ngân hàng và tài khoản sổ chi tiết dưới 112.');
   if(parsed.SoDu.length!==1)throw Error('SoDu cần một dòng số dư đầy đủ, lấy sao kê và sổ kế toán từ hai nguồn độc lập.');
-  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null,b02Ledger:parsed[b02Sheet]??null};
+  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null,b02Ledger:parsed[b02Sheet]??null,fxLedger:parsed[fxSheet]??null};
+ }
+ function compareFx(b03,s,items){
+  const fx=b03.reportedFx;
+  const unresolved=q=>({state:'unverified',observed:q.amount,expected:null,delta:null,source:q.cell});
+  const out={current:unresolved(fx.current),prior:unresolved(fx.prior)};
+  if(!items?.length)return out;
+  if(items.length!==1)throw Error(fxSheet+': chỉ nhận một dòng đã rà cho toàn đơn vị trong năm nay.');
+  const d=items[0];
+  if(d.mst!==s.mst||d.tu_ngay!==s.tu_ngay||d.den_ngay!==s.den_ngay||d.tien_te!=='VND'||
+    d.pham_vi!=='TOAN_BO_TIEN_VA_TUONG_DUONG' || !/^-?\d{1,14}$/.test(d.so_vnd) ||
+    !id.test(d.tham_chieu_so)||!id.test(d.nguoi_ra_soat))
+   throw Error(d.loc+': cần số đánh giá lại có dấu, căn cứ và mã người rà cho toàn bộ tiền/tương đương tiền cùng MST và kỳ.');
+  const expected=BigInt(d.so_vnd),observed=fx.current.amount;
+  const amountCell='F'+d.loc.split('!').at(-1);
+  out.current={state:observed===expected?'match':'difference',observed,expected,delta:observed-expected,
+    source:fx.current.cell+' | '+fxSheet+'!'+amountCell+' · '+d.tham_chieu_so+' · '+d.nguoi_ra_soat};
+  return out;
  }
  function compare(b01, journal, e){
   const {scope:s,balances:z,bank,links}=e,year=s.den_ngay.slice(0,4);
@@ -165,6 +184,6 @@ const RawBundle=(()=>{
   }
   return results;
  }
- return {specs,classCols,b02Cols,b02Sheet,evidence,compare,classification,ledgerB02};
+ return {specs,classCols,b02Cols,b02Sheet,fxSheet,fxCols,evidence,compare,compareFx,classification,ledgerB02};
 })();
 if(typeof module!=='undefined')module.exports=RawBundle;

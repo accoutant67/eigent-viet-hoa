@@ -27,8 +27,8 @@
  async function bankRead(file){
   const data=await loaded(file), found=r.evidence(data.tables);
   for(const sh of data.tables){
-   const t=data.native.Sheets[sh.name], cols=r.specs[sh.name]??(sh.name===r.b02Sheet?r.b02Cols:r.classCols);
-   if(sh.name===r.b02Sheet&&data.native.Workbook?.Sheets?.[data.native.SheetNames.indexOf(sh.name)]?.Hidden)throw Error(sh.name+': sheet căn cứ phải hiển thị.');
+   const t=data.native.Sheets[sh.name], cols=r.specs[sh.name]??(sh.name===r.b02Sheet?r.b02Cols:sh.name===r.fxSheet?r.fxCols:r.classCols);
+   if([r.b02Sheet,r.fxSheet].includes(sh.name)&&data.native.Workbook?.Sheets?.[data.native.SheetNames.indexOf(sh.name)]?.Hidden)throw Error(sh.name+': sheet căn cứ phải hiển thị.');
    if(!t)throw Error('Không kiểm được kiểu dữ liệu của sheet '+sh.name+'.');
    for(let i=1;i<sh.rows.length;i++){
     const row=sh.rows[i];
@@ -62,6 +62,9 @@
  const sums=['Trạng thái','Phép kiểm','Số quan sát','Số đối chiếu','Chênh lệch','Nguồn'];
  const movement=['Trạng thái','Mã sao kê','Lý do','Sheet/dòng sao kê','Ngày sao kê','Chiều sao kê','Tiền sao kê','Sheet/dòng Nhật ký','Số chứng từ','Ngày ghi sổ','Chiều sổ','Tiền trong sổ','Dòng ghép'];
  const sumRow=x=>[x.ok?'Khớp':'Cần rà',x.name,x.observed,x.expected,x.delta,x.source];
+ const fxRows=x=>[['Năm nay',x.current],['Năm trước',x.prior]].map(([when,q])=>[
+  q.state==='match'?'Khớp theo căn cứ đã rà':q.state==='difference'?'Cần rà':'Chưa đối chứng',
+  when+' · [61] đánh giá lại tỷ giá',q.observed,q.expected,q.delta,q.source]);
  const b01Row=x=>sumRow({...x,name:x.period+' · '+x.name,source:x.source.join(' | ')});
  const classCols=['Trạng thái','Chỉ tiêu','Năm nay trên B03','Tổng có căn cứ','Chênh lệch','Ô B03'];
  const clsRow=x=>[x.complete?(x.missing?'Cần rà':'Khớp trong phạm vi đã xác nhận'):'Một phần, không kết luận',x.code,x.reported,x.covered,x.observed,x.cell];
@@ -92,16 +95,22 @@
     x.classified=r.classification(b.b03,x,ev.classified,$('class-full').checked);
     x.count+=x.classified.results.filter(q=>q.missing).length;
    }
-   if(b.b03)x.count+=b.b03.differences;
+   if(!b.b03&&ev.fxLedger?.length)throw Error('Đã có SoDoiChieuTyGia; bật kiểm B03 trực tiếp để sử dụng căn cứ.');
+   if(b.b03){
+    x.fx=r.compareFx(b.b03,x.scope,ev.fxLedger);
+    x.count+=b.b03.differences+(x.fx.current.state==='difference'?1:0);
+   }
    if(b.b02)x.count+=b.b02.differences;
    if($('b02-ledger').checked){
     x.b02Ledger=r.ledgerB02(b.b02,x.scope,ev.b02Ledger);
     x.count+=x.b02Ledger.filter(q=>!q.ok).length;
    }
    status.textContent=x.count?'Có '+x.count+' sai lệch hoặc dòng thiếu căn cứ.':'Không thấy sai lệch trong các phép kiểm này.';
+   if(x.fx?.current.state==='unverified')status.textContent+=' [61] năm nay chưa đối chứng.';
    result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
    table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
    if(b.b03)table('B03 trực tiếp: công thức và nối tiền với B01a',sums,b.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
+   if(x.fx)table('Chỉ tiêu [61] B03: so với số đánh giá lại từ sổ đã rà',sums,fxRows(x.fx));
    if(b.b02)table('B02: kiểm công thức năm nay và năm trước',sums,b.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
    if(x.b02Ledger)table('B02: so 5 chỉ tiêu với số từ sổ đã rà (hai năm)',sums,x.b02Ledger.map(sumRow));
    table('Kiểm số dư và phát sinh ngân hàng',sums,x.checks.map(sumRow));
@@ -125,11 +134,12 @@
    ...x.b01.b02?{B02CongThuc:[sums,...x.b01.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))],
     B02Nguon:[['Chỉ tiêu','Tên chỉ tiêu','Năm nay','Năm trước','Ô năm nay','Ô năm trước'],
      ...Object.values(x.b01.b02.amounts).sort((a,b)=>a.currentCell.localeCompare(b.currentCell)).map(q=>[q.code,q.label,q.current,q.prior,'01-1!'+q.currentCell,'01-1!'+q.priorCell])]}:{},...x.b01.b03?{B03TrucTiep:[sums,...x.b01.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))]}:{},NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)],
+   ...(x.fx?{B03TyGia:[sums,...fxRows(x.fx)]}:{}),
    ...(x.classified?{B03PhanLoai:[classCols,...x.classified.results.map(clsRow)],VungCanCu:[clsTrace,...x.classified.results.flatMap(y=>y.trace.map(clsDetail)),...x.classified.excluded.map(clsDetail)]}:{})
   });}catch(e){status.textContent='Chưa xuất được: '+e.message;}
  };
  $('blank').onclick=()=>{
-  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries({...r.specs,...($('with-class').checked?{PhanLoaiB03:r.classCols}:{}),...($('b02-ledger').checked?{[r.b02Sheet]:r.b02Cols}:{})}).map(([k,h])=>[k,[h]])));}
+  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries({...r.specs,...($('with-b03').checked?{[r.fxSheet]:r.fxCols}:{}),...($('with-class').checked?{PhanLoaiB03:r.classCols}:{}),...($('b02-ledger').checked?{[r.b02Sheet]:r.b02Cols}:{})}).map(([k,h])=>[k,[h]])));}
   catch(e){status.textContent='Chưa tải được mẫu: '+e.message;}
  };
 })();

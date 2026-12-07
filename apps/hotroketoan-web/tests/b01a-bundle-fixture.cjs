@@ -41,6 +41,7 @@ function copy(mode){
     if(mode==='b03-class-excluded-swap'){b('R41',0);b('R46',-19e6);}
    }
    if(mode==='b03-uncached')delete a.R47.v;
+   if(mode==='b03-fx-offset'){b('R49',-26e6);b('R54',-22e6);b('R62',74e6);b('R64',1e6);}
    if(mode==='b03-cross-groups'){b('R41',-25e6);b('R49',-15e6);}
    if(mode==='b03-same-group'){b('R41',-16e6);b('R42',-7e6);}
    if(mode==='b03-b01') {b('R63',121e6);b('R65',196e6);}
@@ -96,5 +97,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));
