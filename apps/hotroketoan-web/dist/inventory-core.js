@@ -56,7 +56,7 @@ const tables=r=>[
  ['NhapXuatTon',[['Mã hàng','Đơn vị','Tồn đầu','Nhập','Xuất','Tồn tính','Tồn kiểm kê','Chênh','Trạng thái'],...r.summary]],
  ['DongDaTinh',[['Dòng nguồn','Ngày','Số chứng từ','Dòng CT','Mã hàng','Đơn vị','Loại','Số lượng','Tồn chạy'],...r.audit]],
  ['CanRa',[['Nguồn','Dòng','Mã hàng','Lý do'],...r.errors]],
- ['PhamVi',[['Kỳ',r.period],['Dòng nhập xuất',r.sourceMovements],['Dòng chưa tính',r.heldMovements],['Có ngoại lệ chưa gán mã',r.unassigned?'Có':'Không'],['Mã chênh kiểm kê',r.differences],['Phạm vi','Chỉ số lượng một kho, không tính giá vốn. Tồn tính không xác nhận việc khóa sổ.']]]
+ ['PhamVi',[['Kỳ',r.period],['Dòng nhập xuất',r.sourceMovements],['Dòng chưa tính',r.heldMovements],['Có ngoại lệ chưa gán mã',r.unassigned?'Có':'Không'],['Mã chênh kiểm kê',r.differences],['Thứ tự cùng ngày','Theo dòng Excel của tệp nhập xuất, không suy giờ hoặc tự xếp nhập trước xuất. Rà chứng từ nếu chưa rõ thứ tự.'],['Phạm vi','Chỉ số lượng một kho, không tính giá vốn. Tồn tính không xác nhận việc khóa sổ.']]]
 ];
 function exportTables(r){
  const numeric=(value,location)=>{
