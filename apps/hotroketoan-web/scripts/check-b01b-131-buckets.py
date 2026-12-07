@@ -1,4 +1,4 @@
-"""Independent check of four TT133 B01b-DNN 2025 indicators, not a filing template."""
+"""Independent check of four TK131 or TK331 TT133 B01b-DNN 2025 indicators, not a filing template."""
 from argparse import ArgumentParser
 from collections import defaultdict
 from datetime import date
@@ -21,36 +21,55 @@ H={
 }
 
 
+SUPPLIER_SCOPE={**SCOPE,"case131Only":False,"case331Only":True}
+del SUPPLIER_SCOPE["case131Only"]
+SUPPLIER_CODE={("DR","short"):"132",("DR","long"):"212",("CR","short"):"411",("CR","long"):"421"}
+SUPPLIER_H={
+    "SoDu331":("snapshot","supplier","side","balanceVND","ledgerRef"),
+    "KyHan331":("snapshot","supplier","side","ref","dueDate","amountVND","nature","contractEvidence"),
+    "ChiTieu":H["ChiTieu"],
+}
+
+
 def key(at,customer,side):
     if at not in SNAPSHOTS or side not in ("DR","CR"):
         raise ValueError("Sai ngày chốt hoặc bên Nợ/Có")
     return at,common.identifier(customer),side
 
 
-def check(ledger,maturity,report,out):
+def check(ledger,maturity,report,out,*,account="131"):
+    if account=="131":
+        scope,code,headers=SCOPE,CODE,H
+        natures={"DR":"TRADE_RECEIVABLE","CR":"CUSTOMER_ADVANCE"}
+    elif account=="331":
+        scope,code,headers=SUPPLIER_SCOPE,SUPPLIER_CODE,SUPPLIER_H
+        natures={"DR":"SUPPLIER_ADVANCE","CR":"TRADE_PAYABLE"}
+    else:
+        raise ValueError("TK ngoài phạm vi")
+    ledger_sheet,maturity_sheet,_=headers
     if out.suffix.lower()!=".xlsx" or out.exists() or out.is_symlink():
         raise ValueError("Chọn tên XLSX mới, không ghi đè")
-    parts=[reader.read_source(p,(n,),headers=H,required=SCOPE)
-           for p,n in zip((ledger,maturity,report),H)]
+    parts=[reader.read_source(p,(n,),headers=headers,required=scope)
+           for p,n in zip((ledger,maturity,report),headers)]
     for k in ("entity","cashScope"):
         if len({p[0][k] for p in parts})!=1:
             raise ValueError("Sai đơn vị hoặc phạm vi")
     if len({p[0]["ref"] for p in parts})!=3 or len({p[1] for p in parts})!=3:
         raise ValueError("Ba nguồn phải riêng")
     balance,customer_snap={},set()
-    for row in parts[0][2]["SoDu131"]:
+    for row in parts[0][2][ledger_sheet]:
         k=key(*(c.value for c in row[:3]))
         if k[:2] in customer_snap:
-            raise ValueError("Trùng khách hàng/kỳ hoặc hai bên Nợ/Có cho cùng khách ngoài phạm vi")
+            raise ValueError("Trùng đối tượng/kỳ hoặc hai bên Nợ/Có cho cùng đối tượng ngoài phạm vi")
         customer_snap.add(k[:2])
         balance[k]=(common.money(row[3]),common.identifier(row[4].value))
     if {k[0] for k in balance}!=set(SNAPSHOTS):
         raise ValueError("Thiếu sổ đối chứng đầu năm hoặc cuối năm")
     totals=defaultdict(int)
-    buckets={(s,b):0 for s in SNAPSHOTS for b in CODE.values()}
+    buckets={(s,b):0 for s in SNAPSHOTS for b in code.values()}
     detail=[]
     seen=set()
-    for row in parts[1][2]["KyHan131"]:
+    for row in parts[1][2][maturity_sheet]:
         k=key(*(c.value for c in row[:3]))
         ref=common.identifier(row[3].value)
         due=row[4].value
@@ -64,36 +83,36 @@ def check(ledger,maturity,report,out):
             date_ok=False
         if not date_ok:
             raise ValueError("Ngày hợp đồng chưa có hoặc không đúng ISO")
-        if nature!=("TRADE_RECEIVABLE" if k[2]=="DR" else "CUSTOMER_ADVANCE"):
-            raise ValueError("Bản chất không phải phải thu bán hàng hoặc khách ứng trước")
+        if nature!=natures[k[2]]:
+            raise ValueError("Bản chất không phù hợp số dư chi tiết và tài khoản")
         amount=common.money(row[5])
         seen.add((k[0],ref))
         totals[k]+=amount
-        bucket=CODE[k[2],"short" if due<=SNAPSHOTS[k[0]] else "long"]
+        bucket=code[k[2],"short" if due<=SNAPSHOTS[k[0]] else "long"]
         buckets[k[0],bucket]+=amount
         detail.append((*k,ref,due,amount,nature,proof,balance[k][1],bucket))
     if set(totals)!=set(balance) or any(totals[k]!=v[0] for k,v in balance.items()):
-        raise ValueError("Không khớp sổ và kỳ hạn theo đúng khách, ngày và bên Nợ/Có")
+        raise ValueError("Không khớp sổ và kỳ hạn theo đúng đối tượng, ngày và bên Nợ/Có")
     declared={}
-    for code,closing,opening in parts[2][2]["ChiTieu"]:
-        if code.value not in CODE.values() or code.value in declared:
+    for indicator,closing,opening in parts[2][2]["ChiTieu"]:
+        if indicator.value not in code.values() or indicator.value in declared:
             raise ValueError("Sai mã B01b hoặc chỉ tiêu bị trùng")
-        declared[code.value]=(common.money(closing,0),common.money(opening,0))
-    if set(declared)!=set(CODE.values()):
+        declared[indicator.value]=(common.money(closing,0),common.money(opening,0))
+    if set(declared)!=set(code.values()):
         raise ValueError("Thiếu chỉ tiêu; số 0 cũng cần được ghi")
-    expected={b:(buckets["2025-12-31",b],buckets["2024-12-31",b]) for b in CODE.values()}
+    expected={b:(buckets["2025-12-31",b],buckets["2024-12-31",b]) for b in code.values()}
     for b,(closing,opening) in expected.items():
         if declared[b]!=(closing,opening) or max(closing,opening)>common.MAX:
             raise ValueError(f"B01b [{b}] cuối/đầu kỳ khai {declared[b]}, đối chứng {(closing,opening)} VND")
     w=Workbook()
     ws=w.active
     ws.title="SoatXet"
-    ws.append(("B01b-DNN TT133 2025 | Riêng 4 chỉ tiêu từ TK131 | Không phải mẫu nộp",))
+    ws.append((f"B01b-DNN TT133 2025 | Riêng 4 chỉ tiêu từ TK{account} | Không phải mẫu nộp",))
     ws.append(("Chỉ tiêu","Cuối kỳ bản soát","Cuối kỳ đối chứng","Đầu kỳ bản soát","Đầu kỳ đối chứng"))
     for b,(closing,opening) in expected.items():
         ws.append((b,declared[b][0],closing,declared[b][1],opening))
     ws=w.create_sheet("DauVet")
-    ws.append((*H["KyHan131"],"Sổ chi tiết","Chỉ tiêu"))
+    ws.append((*headers[maturity_sheet],"Sổ chi tiết","Chỉ tiêu"))
     for row in detail:
         ws.append(row)
     ws=w.create_sheet("Nguon")
@@ -110,8 +129,9 @@ if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for k in ("ledger","maturity","report","out"):
         p.add_argument(k,type=Path)
+    p.add_argument("--account",choices=("131","331"),default="131")
     a=p.parse_args()
     try:
-        check(a.ledger,a.maturity,a.report,a.out)
+        check(a.ledger,a.maturity,a.report,a.out,account=a.account)
     except (ValueError,OSError,BadZipFile,InvalidFileException) as e:
         p.exit(2,f"Chưa đạt: {e}\n")
