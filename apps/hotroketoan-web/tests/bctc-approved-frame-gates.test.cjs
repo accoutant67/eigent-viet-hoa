@@ -46,3 +46,26 @@ for(const when of ['đầu kỳ','cuối kỳ']){
   assert.throws(()=>frame.guard(actual),new RegExp('CĐKT 156.*'+when));
  });
 }
+
+test('equal sales/admin contamination cannot pass a fixed KQKD frame with unchanged PAT',()=>{
+ const s=source.input(), control=engine.build(source.input());
+ s.journal.push({id:'CT-TEST-KQKD',date:'2025-12-22',phase:'regular',flow:null,cashCode:null,legs:[
+  {account:'6422',side:'D',amount:'1'},{account:'511',side:'C',amount:'1'}]});
+ for(const [id,accounts] of [['KC01',['511','911']],['KC02',['911','6422']]])
+  for(const leg of s.journal.find(x=>x.id===id).legs)
+   if(accounts.includes(leg.account))leg.amount=(BigInt(leg.amount)+1n).toString();
+ const r=engine.build(s);
+ assert.equal(r.ok,true);
+ assert.deepEqual(r.totals,control.totals);
+ assert.deepEqual(r.cash,control.cash);
+ assert.equal(r.income.sales,1200000001n);
+ assert.equal(r.income.admin,400000001n);
+ assert.equal(r.income.pat,360000000n);
+ assert.equal(r.income.gross,850000001n);
+ assert.throws(()=>frame.guard(r),/KQKD 511/);
+});
+
+test('matching account movements do not excuse edited result [01] passed to the frame',()=>{
+ const r=engine.build(source.input());
+ assert.throws(()=>frame.guard({...r,income:{...r.income,sales:1200000001n}}),/KQKD sales/);
+});

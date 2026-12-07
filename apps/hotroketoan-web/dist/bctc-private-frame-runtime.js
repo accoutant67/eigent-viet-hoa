@@ -19,6 +19,11 @@ const FrameReports=(()=>{
  // KQKD in this exact frame only has reviewed inputs 01, 11, 25 and 51.
  // Independent movement matters: equal finance income and cost leave PAT unchanged.
  const mappedIncome={'511':'sales','632':'cost','6422':'admin','821':'incomeTax'};
+ // Exact volumes for this fixed reviewed synthetic fixture, after closing.
+ const incomeGrossProof={'511':[1200000000n,1200000000n],'632':[350000000n,350000000n],
+  '6422':[400000000n,400000000n],'821':[90000000n,90000000n]};
+ const incomeIndicatorProof={sales:1200000000n,netSales:1200000000n,cost:350000000n,
+  gross:850000000n,admin:400000000n,operating:450000000n,pretax:450000000n,tax:90000000n,pat:360000000n};
  const incomeKinds=new Set(['sales','deductions','cost','financeIncome','financeCost','selling','admin','otherIncome','otherCost','incomeTax']);
  // Independent cash-leg control of the exact synthetic bundle, not a rule for other entities.
  const cashProof={
@@ -64,6 +69,9 @@ const FrameReports=(()=>{
    if(Object.hasOwn(mappedIncome,a.id)&&a.kind!==mappedIncome[a.id])throw Error('Sai nhóm tài khoản '+a.id+' so với ánh xạ KQKD.');
    if(incomeKinds.has(a.kind)){
     if(typeof a.d!=='bigint'||typeof a.c!=='bigint'||a.d<0n||a.c<0n)throw Error('Thiếu phát sinh đối chứng KQKD của tài khoản '+a.id+'.');
+    const verifiedAmounts=incomeGrossProof[a.id];
+    if(verifiedAmounts&&(a.d!==verifiedAmounts[0]||a.c!==verifiedAmounts[1]))
+     throw Error('KQKD '+a.id+' chưa khớp phát sinh Nợ/Có với bộ đối chứng.');
     if(!Object.hasOwn(mappedIncome,a.id)&&(a.d!==0n||a.c!==0n))throw Error('Tài khoản '+a.id+' có phát sinh chưa có vị trí KQKD đã đối chiếu; không bù trừ hoặc bỏ qua.');
    }
    if(Object.hasOwn(balanceProof,a.id)){
@@ -75,6 +83,8 @@ const FrameReports=(()=>{
    } else if(a.opening!==0n||a.ending!==0n)throw Error('Tài khoản '+a.id+' có số dư chưa có vị trí đã đối chiếu; không bù trừ hoặc bỏ qua.');
   }
   if([...Object.keys(balanceProof),...Object.keys(mappedIncome)].some(k=>!ids.has(k)))throw Error('Thiếu tài khoản đưa vào ba khung.');
+  for(const [k,val] of Object.entries(incomeIndicatorProof))
+   if(r.income?.[k]!==val)throw Error('KQKD '+k+' chưa khớp chỉ tiêu đối chứng.');
   guardCash(r);
  }
  function inputSlots(id,r){
