@@ -1,7 +1,7 @@
 'use strict';
 // Synthetic TT80 Q1/2025 read-only comparison, not an HTKK exporter.
 const VatQ12025=(()=>{
- const fields=[['22','[22] Còn khấu trừ kỳ trước'],['23','[23] Giá trị mua vào'],['24','[24] Thuế mua vào'],['25','[25] Thuế đủ điều kiện khấu trừ'],['26','[26] Doanh thu không chịu thuế'],['29','[29] Doanh thu 0%'],['30','[30] Doanh thu 5%'],['31','[31] Thuế 5% thực tế'],['base8','Doanh thu 8%'],['vat8','Thuế 8% thực tế'],['base10','Doanh thu 10%'],['vat10','Thuế 10% thực tế'],['32a','[32a] Doanh thu theo chỉ tiêu 32a'],['annexBase','Mục II Phụ lục IV: doanh thu 8% cột (3)'],['annexCut','Mục II Phụ lục IV: thuế được giảm cột (4)']];
+ const fields=[['22','[22] Còn khấu trừ kỳ trước'],['23','[23] Giá trị mua vào'],['24','[24] Thuế mua vào'],['25','[25] Thuế đủ điều kiện khấu trừ'],['26','[26] Doanh thu không chịu thuế'],['29','[29] Doanh thu 0%'],['30','[30] Doanh thu 5%'],['31','[31] Thuế 5% thực tế'],['base8','Doanh thu 8%'],['vat8','Thuế 8% thực tế'],['base10','Doanh thu 10%'],['vat10','Thuế 10% thực tế'],['32a','[32a] Doanh thu theo chỉ tiêu 32a'],['annexBase','Mục II Phụ lục IV [07]: doanh thu giảm, tổng cột (3)'],['annexCut','Mục II Phụ lục IV [08]: tiền thuế được giảm, tổng cột (6)']];
  function check(raw,scope){
   const errors=[], s={};
   for(const [k,label] of fields){
@@ -13,7 +13,7 @@ const VatQ12025=(()=>{
   if(errors.length)return {ok:false,errors};
   if(s.base8===0n)errors.push('Bản thử này dành cho bộ giả có nhóm giảm thuế 8%.');
   if(s.annexBase!==s.base8)errors.push('Doanh thu 8% lệch tổng cột (3) Mục II Phụ lục IV.');
-  if(s.annexCut*100n!==s.base8*2n)errors.push('Tiền được giảm lệch cột (4) trong phạm vi số thử không làm tròn.');
+  if(s.annexCut*100n!==s.base8*2n)errors.push('Tiền được giảm lệch [08] (tổng cột 6) trong phạm vi số thử không làm tròn.');
   if(s.vat8*100n!==s.base8*8n||s.vat10*10n!==s.base10||s['31']*20n!==s['30'])errors.push('Thuế thực tế không khớp ca giả số nguyên, không làm tròn của nhóm 5/8/10%; chưa xử lý trường hợp khác.');
   if(s['25']>s['24'])errors.push('[25] vượt [24].');
   const summary=Object.fromEntries(Object.keys(s).filter(k=>/^\d/.test(k)).map(k=>[k,s[k]]));

@@ -13,7 +13,7 @@ const GuidedTT80=(()=>{
   ['base10','Doanh thu chịu thuế suất 10%'],['tax10','Tiền thuế thực tế nhóm 10%'],
   ['32a','Doanh thu bán ra không tính thuế [32a]']
  ];
- const annex=[['annexBase','Mục II cột (3): doanh thu bán ra được giảm thuế'],['annexCut','Mục II cột (4): tiền thuế được giảm']];
+ const annex=[['annexBase','Mục II [07] (tổng cột 3): doanh thu bán ra được giảm thuế'],['annexCut','Mục II [08] (tổng cột 6): tiền thuế GTGT được giảm']];
  const rows=[
   ['Thuế được khấu trừ từ kỳ trước',null,'22'],
   ['I. Giá trị và thuế của hàng hóa, dịch vụ mua vào','23','24'],
@@ -75,7 +75,7 @@ const GuidedTT80=(()=>{
   if(previewOnly){
    if(raw.reduced!==true)return {message:'Xác nhận căn cứ nhóm 8% và Phụ lục IV của đúng kỳ.'};
    if(s.annexBase!==s.base8||s.annexCut*100n!==s.base8*2n||s.tax8*100n!==s.base8*8n)
-    return {message:'Doanh thu hoặc thuế nhóm 8% lệch Phụ lục IV. Trường hợp cần làm tròn theo từng dòng chưa được kiểm.'};
+    return {message:'Nhóm 8% không khớp Phụ lục IV: đối chiếu doanh thu [07] và tiền thuế được giảm [08]. Cột (4) là thuế suất trước giảm, không phải tiền. Trường hợp làm tròn theo từng dòng chưa được kiểm.'};
   }
   const summary=Object.fromEntries(Object.entries(s).filter(([k])=>/^\d/.test(k)));
   summary['32']=s.base8+s.base10;summary['33']=s.tax8+s.tax10;
