@@ -124,7 +124,7 @@ const B01aHtkkXlsx=(()=>{
    differences:checks.filter(c=>!c.ok).length,bank:'NOT_CHECKED',
    statementCash:'[110] là tổng tiền và tương đương tiền, không phải số dư một ngân hàng.'};
  }
- async function decode(file,{expectedTaxId,expectedClosingDate,readB03Direct=false},helpers){
+ async function decode(file,{expectedTaxId,expectedClosingDate,readB03Direct=false,readB02=false},helpers){
   if(!file||!/^.+\.xlsx$/i.test(file.name)||!file.size||file.size>maxima)
    throw Error('Chỉ đọc bản Excel .xlsx, tối đa 5 MiB. Tệp .xls chưa được hỗ trợ ở đây.');
   const bytes=await file.arrayBuffer();
@@ -201,6 +201,11 @@ const B01aHtkkXlsx=(()=>{
   const records=await readPart(path);
   const header=['G7','G8','J3'].some(c=>records.get(c)?.f)?await readPart(part('Header',false)):null;
   const result=formatCheck(records,{expectedTaxId,expectedClosingDate,name:file.name,path,header});
+  if(readB02){
+   const b02=await readPart(part('01-1',true));
+   const b02Header=['E4','E5','F3'].some(c=>b02.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
+   result.b02=B02DnnHtkkXlsx.compare(b02,result,b02Header);
+  }
   if(readB03Direct){
    const p=part('01-2',true);
    const b03=await readPart(p);

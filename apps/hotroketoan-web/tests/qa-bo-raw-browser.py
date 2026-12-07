@@ -90,11 +90,11 @@ try:
     page.on('request',lambda r:outside.append(r.url) if not r.url.startswith(url+'/') else None)
     page.goto(url+'/kiem-bo-raw.html')
     f=lambda x:page.locator('#raw-'+x)
-    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False,cls=False,full=False):
+    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False,cls=False,full=False,b02=False):
       f('b01').set_input_files([])
       f('b01').set_input_files(d/bfile);f('nkc').set_input_files(j);f('evidence').set_input_files(cases[mode])
       expect(f('save')).to_be_disabled()
-      expect(f('confirm')).not_to_be_checked();f('with-b03').set_checked(b03)
+      expect(f('confirm')).not_to_be_checked();f('with-b03').set_checked(b03);f('with-b02').set_checked(b02)
       if cls or f('with-class').is_checked():
         tab=page.get_by_text('Đối chiếu thêm mã dòng tiền B03 (tùy chọn)',exact=True)
         if not f('with-class').is_visible():tab.click()
@@ -176,9 +176,30 @@ try:
     verify('class-omit','Chưa đủ căn cứ',bfile='b03-class-ok.xlsx',b03=True,cls=True,full=True,out=False)
     for label,error in [('class-key','khóa sao kê'),('class-dir','chiều giao dịch'),('class-dup','bị lặp'),('class-number','PhanLoaiB03!D2')]:
       verify(label,error,bfile='b03-class-ok.xlsx',b03=True,cls=True,out=False)
+    w=verify('base','Không thấy sai lệch',bfile='b02-good.xlsx',b02=True)
+    checks=list(w['B02CongThuc'].values)[1:]
+    assert len(checks)==12 and all(r[0]=='Khớp' for r in checks)
+    assert [r[2] for r in checks]==[96*m,31*m,21*m,-6*m,15*m,17*m,75*m,5*m,-m,-3*m,-4*m,-4*m]
+    source=list(w['B02Nguon'].values)[1:]
+    assert [r[0] for r in source]==['01','02','10','11','20','21','22','23','24','30','31','32','40','50','51','60']
+    assert source[-1][2:]==(17*m,-4*m,'01-1!J37','01-1!K37')
+    assert w['B02Nguon']['C17'].data_type=='n'
+    w.close()
+    f('with-b02').uncheck();expect(f('save')).to_be_disabled()
+    w=verify('base','Có 1 sai lệch',bfile='b02-prior-one.xlsx',b02=True)
+    failures=[r for r in list(w['B02CongThuc'].values)[1:] if r[0]=='Cần rà']
+    assert failures==[('Cần rà','Năm trước · Kiểm tổng [60]',-4*m+1,-4*m,1,'01-1!K37 | 01-1!K35 | 01-1!K36')];w.close()
+    w=verify('base','Có 1 sai lệch',bfile='b02-interest-twice.xlsx',b02=True)
+    failures=[r for r in list(w['B02CongThuc'].values)[1:] if r[0]=='Cần rà']
+    assert len(failures)==1 and '[30]' in failures[0][1] and failures[0][4]==-m;w.close()
+    for scenario,at in [('wrong-formula','J31'),('input-formula','J22'),('uncached','J24'),('date','K28'),('bad-mst','E5'),
+                        ('duplicate','H38'),('wrong-label','H29'),('wrong-currency','J19'),('stale-year','F3'),('absent','sheet HTKK 01-1'),('hidden','sheet HTKK 01-1')]:
+      verify('base',at,bfile='b02-'+scenario+'.xlsx',b02=True,out=False)
+    w=verify('base','Không thấy sai lệch',bfile='b02-prior-one.xlsx',b02=False)
+    assert 'B02CongThuc' not in w.sheetnames;w.close()
     assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
     assert not outside and not faults,(outside,faults)
     browser.close()
-    print('37 Chromium cases including 11 classification checks, 19 actual exports plus blank reopened; no network.')
+    print('Prior 37-case suite plus 15 B02 scenarios; Excel outputs reopened; no network.')
 finally:
     srv.shutdown();srv.server_close()

@@ -51,6 +51,29 @@ function copy(mode){
    if(mode==='b03-badformula')a.R65.f='R62+R63';
    if(mode==='b03-indirect')w.Sheets['01-2']=w.Sheets['01-3'];
  }
+ if(mode.startsWith('b02-')){
+   const b=w.Sheets['01-1'],h=w.Sheets.Header;
+   const setB=(addr,v)=>{b[addr]={...b[addr],v,t:typeof v==='number'?'n':'s'};};
+   setB('E4','ĐƠN VỊ TEST GIẢ LẬP');setB('E5','0123456701');setB('F3','Năm 2025');
+   h.V48={t:'n',v:mode==='b02-stale-year'?2024:2025};h.M2.v=' ';
+   // Independent amounts from the approved two-year paper oracle. Amounts in VND.
+   const amounts={J:[100,4,96,65,31,3,2,1,11,21,0,6,-6,15,-2,17],K:[80,5,75,70,5,0,2,1,4,-1,1,4,-3,-4,0,-4]};
+   for(const [col,items] of Object.entries(amounts))items.forEach((v,n)=>setB(col+(22+n),v*1e6));
+   if(mode==='b02-prior-one')setB('K37',-4e6+1);
+   if(mode==='b02-interest-twice'){
+    setB('J31',20e6);setB('J35',14e6);setB('J37',16e6);
+   }
+   if(mode==='b02-wrong-formula')b.J31.f='J26+J27-J28-J29-J30';
+   if(mode==='b02-input-formula')b.J22.f='100000000';
+   if(mode==='b02-uncached')delete b.J24.v;
+   if(mode==='b02-date')b.K28.z='dd/mm/yyyy';
+   if(mode==='b02-bad-mst'){setB('E5','0123456700');delete b.E5.f;}
+   if(mode==='b02-duplicate')setB('H38',60);
+   if(mode==='b02-wrong-label')setB('C29','Chi phí khác');
+   if(mode==='b02-wrong-currency')setB('J19','Đơn vị tiền: Nghìn đồng');
+   if(mode==='b02-absent')w.SheetNames=w.SheetNames.filter(n=>n!=='01-1');
+   if(mode==='b02-hidden')w.Workbook.Sheets[w.SheetNames.indexOf('01-1')].Hidden=1;
+ }
  if(mode==='offset'){
    set('R66',665000001);set('R87',665000001);
  }
@@ -72,5 +95,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

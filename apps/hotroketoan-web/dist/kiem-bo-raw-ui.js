@@ -7,6 +7,7 @@
  function clear(){epoch++;current=null;save.disabled=true;run.disabled=false;result.replaceChildren();status.textContent='Chưa kiểm.';}
  labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;$('class-full').checked=false;clear();}));
  confirmed.addEventListener('change',clear);
+ $('with-b02').addEventListener('change',clear);
  $('with-b03').addEventListener('change',()=>{$('with-class').checked=false;$('class-full').checked=false;clear();});
  $('with-class').addEventListener('change',()=>{$('class-full').checked=false;clear();});
  $('class-full').addEventListener('change',clear);
@@ -81,7 +82,7 @@
   run.disabled=true;status.textContent='Đang đọc Excel tại thiết bị…';
   try{
    const [ev,j]=await Promise.all([bankRead(input[2]),journalRead(input[1])]);
-   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay,readB03Direct:$('with-b03').checked},
+   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay,readB03Direct:$('with-b03').checked,readB02:$('with-b02').checked},
     {...VatInput,numberFormats:XLSX.SSF.get_table(),isDateFormat:XLSX.SSF.is_date});
    if(at!==epoch)return;
    const x=r.compare(b,j,ev);
@@ -90,15 +91,17 @@
     x.count+=x.classified.results.filter(q=>q.missing).length;
    }
    if(b.b03)x.count+=b.b03.differences;
+   if(b.b02)x.count+=b.b02.differences;
    status.textContent=x.count?'Có '+x.count+' sai lệch hoặc dòng thiếu căn cứ.':'Không thấy sai lệch trong các phép kiểm này.';
    result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
    table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
    if(b.b03)table('B03 trực tiếp: công thức và nối tiền với B01a',sums,b.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
+   if(b.b02)table('B02: kiểm công thức năm nay và năm trước, chưa so với sổ',sums,b.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
    table('Kiểm số dư và phát sinh ngân hàng',sums,x.checks.map(sumRow));
    if(x.classified) table('Kiểm theo chứng từ đã phân loại: [01], [02], [03] năm nay',classCols,x.classified.results.map(clsRow));
    const misses=x.rows.filter(z=>!z.ok), display=misses.length?misses:x.rows;
    if(display.length)table('Dòng giao dịch đã kiểm · xem tối đa 25 dòng',movement,display.slice(0,25).map(trace));
-   result.append(mk('p','[110] là tổng tiền toàn đơn vị, không dùng cho một tài khoản. Chưa kiểm B02/B09. '+(x.classified?'Chỉ kiểm phân loại ba mã được chọn; không chứng nhận các mã khác hoặc bộ BCTC.':'Chưa kiểm phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.')));
+   result.append(mk('p','[110] là tổng tiền toàn đơn vị, không dùng cho một tài khoản. Chưa đối chiếu số B02 với sổ, chưa kiểm B09. '+(x.classified?'Chỉ kiểm phân loại ba mã được chọn; không chứng nhận các mã khác hoặc bộ BCTC.':'Chưa kiểm phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.')));
    current=x;save.disabled=false;
   }catch(e){if(at===epoch)status.textContent='Chưa kiểm được: '+e.message;}
   finally{if(at===epoch)run.disabled=false;}
@@ -110,7 +113,10 @@
    PhamVi:[['Trường','Giá trị'],...Object.entries(x.scope).filter(([k])=>k!=='loc'),
     ['B01a',x.b01.source+' / '+x.b01.sheet],['Nhật ký',x.source.journal],['Căn cứ ngân hàng',x.source.bank],
     ['Giới hạn','Không xác nhận toàn bộ BCTC hay phân loại dòng tiền; không dùng [110] cho một tài khoản, không ký/nộp.']],
-   B01a:[sums,...x.b01.checks.map(b01Row)],...x.b01.b03?{B03TrucTiep:[sums,...x.b01.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))]}:{},NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)],
+   B01a:[sums,...x.b01.checks.map(b01Row)],
+   ...x.b01.b02?{B02CongThuc:[sums,...x.b01.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))],
+    B02Nguon:[['Chỉ tiêu','Tên chỉ tiêu','Năm nay','Năm trước','Ô năm nay','Ô năm trước'],
+     ...Object.values(x.b01.b02.amounts).sort((a,b)=>a.currentCell.localeCompare(b.currentCell)).map(q=>[q.code,q.label,q.current,q.prior,'01-1!'+q.currentCell,'01-1!'+q.priorCell])]}:{},...x.b01.b03?{B03TrucTiep:[sums,...x.b01.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))]}:{},NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)],
    ...(x.classified?{B03PhanLoai:[classCols,...x.classified.results.map(clsRow)],VungCanCu:[clsTrace,...x.classified.results.flatMap(y=>y.trace.map(clsDetail)),...x.classified.excluded.map(clsDetail)]}:{})
   });}catch(e){status.textContent='Chưa xuất được: '+e.message;}
  };
