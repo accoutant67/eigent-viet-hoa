@@ -29,8 +29,10 @@
    result=x;
    for(const [dir,name] of [['MUA','Đầu vào'],['BAN','Đầu ra']]){
     const t=x.totals[dir];$('summary').append(row('p',name+': '+t.count+' hóa đơn · trước thuế '+L.bigfmt(t.base)+' VND · thuế trên XML '+L.bigfmt(t.tax)+' VND'));
+    const groups=x.buckets.filter(g=>g.dir===dir);
+    if(groups.length)$('summary').append(row('p',groups.map(g=>g.code+': '+L.bigfmt(g.base)+' trước thuế / '+L.bigfmt(g.tax)+' thuế VND').join(' · ')));
    }
-   $('status').textContent=(x.coverage==='TAM_TINH'?'Tạm tính':'Khớp danh sách đối chứng')+' · '+x.missing.length+' thiếu XML · '+x.problems.length+' dòng cần rà · '+x.repeats+' bản lặp cùng nội dung.';
+   $('status').textContent=(x.coverage==='TAM_TINH'?'Tạm tính':'Khớp danh sách đối chứng')+' · '+x.missing.length+' thiếu XML · '+x.problems.length+' dòng cần rà · '+x.repeats+' bản lặp cùng nội dung. '+(x.rateProblems.length?x.rateProblems.length+' hóa đơn chưa được cộng theo nhóm thuế; xem sheet Nhóm cần rà (NhomCanRa).':'Nhóm thuế là số ghi trên các XML đã đọc, chưa dùng để kê khai.');
    $('download').disabled=false;
   }catch(e){if(gen===revision)$('status').textContent=e.message;}
   finally{if(gen===revision)$('run').disabled=false;}

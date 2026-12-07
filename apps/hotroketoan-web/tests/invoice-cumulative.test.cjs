@@ -39,3 +39,48 @@ test('300 records in seven batches, one repeat, exact separate totals',()=>{
  const x=L.review(scope,prev);assert.equal(x.records.length,300);assert.equal(x.totals.BAN.base,1500000n);
  assert.equal(x.totals.MUA.base,1500000n);
 });
+
+const groups=(entries,lineCodes=entries.map(g=>g[0]))=>JSON.stringify({
+ codes:[...new Set([...entries.map(g=>g[0]),...lineCodes])],incomplete:false,lineCodes,
+ groups:entries.map(([code,base,tax])=>({code,declared:code,base,tax}))
+});
+const mixed=(no,rateEvidence,extra={})=>draft(no,{tien_hang:'6000000',tien_thue:'510000',tong:'6510000',rateEvidence,...extra});
+const three=[['5%','1000000','50000'],['8%','2000000','160000'],['10%','3000000','300000']];
+test('one invoice can contribute to each declared group without tripling the document total',()=>{
+ const a=mixed('7',groups(three)), x=L.review(scope,[a,{...a,source:'copy.xml'}]);
+ assert.equal(x.totals.BAN.count,1);assert.equal(x.repeats,1);
+ assert.equal(x.totals.BAN.tax,51000000n); assert.equal(x.rateProblems.length,0);
+ assert.deepEqual(L.workbook(x).NhomMaGoc.slice(1),[
+  ['BAN','5%',1,1000000,50000],['BAN','8%',1,2000000,160000],['BAN','10%',1,3000000,300000]
+ ]);
+ assert.equal(x.taxReady,false);
+});
+test('group base or tax differs by one VND, duplicated rate or mismatched evidence: no partial split',()=>{
+ const scenarios=[
+  groups([three[0],three[1],['10%','3000001','300000']]),
+  groups([three[0],three[1],['10%','3000000','299999']]),
+  groups([...three,['10%','0','0']]),
+  groups(three,['5%','10%']),
+  '{"codes":["5%","8%","10%"],"incomplete":false,"groups":[],"lineCodes":["5%","8%","10%"]}'
+ ];
+ for(const ev of scenarios){
+  const x=L.review(scope,[mixed('7',ev)]);
+  assert.equal(x.totals.BAN.tax,51000000n);assert.equal(x.rateProblems.length,1);
+  assert.equal(x.buckets.length,0);assert.equal(x.taxReady,false);
+ }
+});
+test('preserve 0%, KCT and buyer/seller directions without inferring tax eligibility',()=>{
+ const rates=[['0%','100','0'],['KCT','100','0']];
+ const sell=draft('1',{tien_hang:'200',tong:'200',rateEvidence:groups(rates)});
+ const buy={...sell,source:'buy.xml',sha:'2'.padStart(64,'0'),mst_ban:'0000000003',mst_mua:'0000000001'};
+ const x=L.review(scope,[sell,buy]);
+ assert.deepEqual(x.buckets.map(b=>[b.dir,b.code]),[['BAN','0%'],['BAN','KCT'],['MUA','0%'],['MUA','KCT']]);
+ assert.equal(x.taxReady,false);
+});
+test('changed rate summaries cannot be imported back as raw evidence',()=>{
+ const a=mixed('7',groups(three)), x=L.review(scope,[a]), result=L.workbook(x);
+ result.NhomMaGoc[1][4]=999;
+ const sheets=Object.entries(result).map(([name,rows])=>({name,rows}));
+ const y=L.review(scope,L.reopen(sheets,scope));
+ assert.equal(L.workbook(y).NhomMaGoc[1][4],50000);
+});

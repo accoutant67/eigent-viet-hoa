@@ -13,6 +13,28 @@ const InvoiceCumulative=(()=>{
  const norm=x=>clean(x).replace(/-/g,'');
  const limit=5000, fileLimit=2*1024*1024, batchLimit=40*1024*1024;
  const bigfmt=v=>{const n=v/100n,f=v%100n;return n.toString()+(f?'.'+f.toString().padStart(2,'0'):'');};
+ const excelAmount=v=>v<=999999999999999n?Number(v)/100:bigfmt(v);
+ function splitRate(vat, totals){
+  const groupList=vat.groups;
+  if(!Array.isArray(groupList)||!groupList.length||groupList.length>codes.size)
+   return {error:'Thiếu bảng tiền theo từng thuế suất trên XML.'};
+  const seen=new Set(),parts=[];
+  for(const g of groupList){
+   if(!g||!codes.has(g.code)||g.declared!==g.code||seen.has(g.code))
+    return {error:'Có nhóm thuế suất thiếu mã gốc hoặc trùng.'};
+   const base=I.money(g.base),tax=I.money(g.tax);
+   if(base===null||tax===null||(g.code==='0%'&&tax!==0n))
+    return {error:'Số tiền nhóm thuế chưa hợp lệ.'};
+   seen.add(g.code);parts.push({code:g.code,base,tax});
+  }
+  if(!Array.isArray(vat.lineCodes)||vat.codes.length!==seen.size||new Set(vat.codes).size!==seen.size||
+     vat.codes.some(k=>!seen.has(k))||
+     (vat.lineCodes.length&&(new Set(vat.lineCodes).size!==seen.size||vat.lineCodes.some(k=>!seen.has(k)))))
+   return {error:'Mã thuế suất ở chi tiết và bảng tổng XML không khớp.'};
+  if(parts.reduce((s,g)=>s+g.base,0n)!==totals[0]||parts.reduce((s,g)=>s+g.tax,0n)!==totals[1])
+   return {error:'Cộng các nhóm không khớp tiền hàng hoặc tiền thuế trên XML.'};
+  return {parts};
+ }
  function scope(mstValue,period){
   const value=clean(mstValue), time=clean(period).toUpperCase();if(!mst.test(value))throw Error('Nhập MST đơn vị gồm 10 hoặc 13 chữ số.');
   I.period(time);
@@ -70,7 +92,7 @@ const InvoiceCumulative=(()=>{
    }
   }
   const totals={MUA:{base:0n,tax:0n,gross:0n,count:0},BAN:{base:0n,tax:0n,gross:0n,count:0}};
-  const buckets=new Map(), state=[], admitted=new Set();
+  const buckets=new Map(), rateProblems=[], state=[], admitted=new Set();
   let repeats=0;
   for(const [k,group] of grouped){
    const r=group[0], info=manifestMap.get(k);
@@ -93,13 +115,17 @@ const InvoiceCumulative=(()=>{
    if(hold){problems.push({r,reason:hold});continue;}
    admitted.add(k);state.push({r,dir,key:k,copies:group.length-1,codes:vat.codes});
    const t=totals[dir];t.count++;[t.base,t.tax,t.gross]=[t.base+values[0],t.tax+values[1],t.gross+values[2]];
-   if(vat.codes.length===1){const code=vat.codes[0], id=JSON.stringify([dir,code]), b=buckets.get(id)??{dir,code,base:0n,tax:0n,count:0};
-     b.base+=values[0];b.tax+=values[1];b.count++;buckets.set(id,b);}
+   const split=splitRate(vat,values);
+   if(split.error){rateProblems.push({r,reason:split.error});continue;}
+   for(const {code,base,tax} of split.parts){
+    const id=JSON.stringify([dir,code]), b=buckets.get(id)??{dir,code,base:0n,tax:0n,count:0};
+    b.base+=base;b.tax+=tax;b.count++;buckets.set(id,b);
+   }
   }
   const missing=[...manifestMap].filter(([k])=>!grouped.has(k)).map(([key,o])=>({key,dir:o.chieu}));
   const unmatched=[...manifestMap].filter(([k])=>grouped.has(k)&&!admitted.has(k)).length;
   const coverage=manifest&&missing.length===0&&unmatched===0&&problems.length===0?'KHOP_DANH_SACH_DOI_CHUNG':'TAM_TINH';
-  return {scope:curr,coverage,taxReady:false,repeats,totals,buckets:[...buckets.values()],missing,unmatched,problems,admitted:state,records:[...names.values()].map(x=>x.r)};
+  return {scope:curr,coverage,taxReady:false,repeats,totals,buckets:[...buckets.values()],rateProblems,missing,unmatched,problems,admitted:state,records:[...names.values()].map(x=>x.r)};
  }
  function readManifest(sheet){
   if(!Array.isArray(sheet)||JSON.stringify(sheet[0])!==JSON.stringify(indexCols))throw Error('Excel danh sách chưa đúng khung đối chứng.');
@@ -128,8 +154,9 @@ const InvoiceCumulative=(()=>{
    TongHop:[['Tình trạng',x.coverage],['Phạm vi','TỔNG SOÁT XÉT, KHÔNG DÙNG ĐỂ NỘP TỜ KHAI'],
     ['Chiều','Số hóa đơn','Tiền trước thuế VND','Thuế trên XML VND','Tổng tiền VND'],
     ...Object.entries(x.totals).map(([k,r])=>[k,r.count,bigfmt(r.base),bigfmt(r.tax),bigfmt(r.gross)])],
-   NhomMaGoc:addhead(['Chiều','Mã thuế XML','Số hóa đơn đơn nhóm','Tiền trước thuế VND','Thuế VND'],
-    x.buckets.map(b=>[b.dir,b.code,b.count,bigfmt(b.base),bigfmt(b.tax)])),
+   NhomMaGoc:addhead(['Chiều','Mã thuế XML','Số hóa đơn có nhóm này','Tiền trước thuế VND','Thuế VND'],
+    x.buckets.map(b=>[b.dir,b.code,b.count,excelAmount(b.base),excelAmount(b.tax)])),
+   NhomCanRa:addhead(['Tệp','Số','MST bên bán','Lý do không cộng theo nhóm'],x.rateProblems.map(p=>[p.r.source,p.r.so,p.r.mst_ban,p.reason])),
    CanRa:addhead(['Tệp','Số','MST bên bán','Lý do'],x.problems.map(p=>[p.r.source,p.r.so,p.r.mst_ban,p.reason])),
    ThieuXML:addhead(['Định danh trong danh sách','Chiều'],x.missing.map(r=>[r.key,r.dir]))
   };
