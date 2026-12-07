@@ -58,7 +58,7 @@ const VatLedger=(()=>{
     if(!Object.values(o).some(Boolean))throw Error(sh.name+' dòng '+(n+1)+': có dữ liệu ngoài các cột hóa đơn.');
     o.ngay=date(o.ngay,sh.date1904,sh.excel);o.ct_hang=code(o.ct_hang);o.ct_thue=code(o.ct_thue);
     if(['normal','hoa don goc','binh thuong'].includes(key(o.trang_thai)))o.trang_thai='NORMAL';
-    entries.push({...o,declaredRate:rateCol>=0?s(r[rateCol]):'',ref:(refCol>=0&&s(r[refCol]))||(side?side+' · ':'')+sh.name+':'+(n+1),expectedDir:side});
+    entries.push({...o,declaredRate:rateCol>=0?(sh.exactFive?.[n]?.includes(rateCol)?'5%':s(r[rateCol])):'',ref:(refCol>=0&&s(r[refCol]))||(side?side+' · ':'')+sh.name+':'+(n+1),expectedDir:side});
    }
    found.push(entries);
   }
@@ -73,7 +73,7 @@ const VatLedger=(()=>{
  function convert(sheets){
   const required=['ChiTieu','Mua vào','Bán ra','PhamVi'];
   if(sheets.length!==required.length||required.some(n=>sheets.filter(sh=>sh.name===n).length!==1))throw Error('Chọn đúng Excel bảng kê 01/GTGT do trang này tạo.');
-  const rows=n=>sheets.find(sh=>sh.name===n).rows;
+  const sheet=n=>sheets.find(sh=>sh.name===n), rows=n=>sheet(n).rows;
   const meta=rows('PhamVi'), val=k=>{
    const found=meta.filter(r=>r[0]===k);
    if(found.length!==1)throw Error('Excel thiếu hoặc trùng mục '+k+'.');
@@ -82,7 +82,7 @@ const VatLedger=(()=>{
   if(val('Định dạng')!=='SKILL_01GTGT_LEDGER_V1')throw Error('Không nhận diện được định dạng bảng kê 01/GTGT.');
   const fields=rows('ChiTieu').slice(1), byCode=new Map(fields.map(r=>[s(r[0]),s(r[2])]));
   if(fields.length!==V.order.length||byCode.size!==V.order.length||!V.order.every(k=>byCode.has(k)))throw Error('Bảng chỉ tiêu đã thiếu, bị lặp hoặc đổi mã.');
-  const {x}=review([{sheets:[{name:'Mua vào',rows:rows('Mua vào')}],side:'Mua'},{sheets:[{name:'Bán ra',rows:rows('Bán ra')}],side:'Bán'}],{
+  const {x}=review([{sheets:[sheet('Mua vào')],side:'Mua'},{sheets:[sheet('Bán ra')],side:'Bán'}],{
    version:val('Mẫu đối chiếu'),period:val('Kỳ'),taxpayer:val('MST'),opening:byCode.get('22'),deductible:byCode.get('25'),scope:true
   },true);
   if(!x.complete)throw Error('Excel có ngoại lệ: '+x.errors[0].ref+' · '+x.errors[0].reason);
