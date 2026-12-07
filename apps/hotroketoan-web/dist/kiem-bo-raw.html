@@ -3,7 +3,7 @@
 <title>Đối chiếu tệp B01a, Nhật ký chung và sao kê · Skill Kế Toán</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/kiem-bctc.css?v=20261207a">
 <script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/b01a-htkk-xlsx.js?v=20261207a" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=20261207" defer></script><script src="/kiem-bo-raw-ui.js?v=20261207" defer></script></head>
+<script src="/b03-direct-htkk-xlsx.js?v=20261207" defer></script><script src="/b01a-htkk-xlsx.js?v=20261207b" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=20261207" defer></script><script src="/kiem-bo-raw-ui.js?v=20261207b" defer></script></head>
 <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT BCTC</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
 <main>
 <section class="hero htkk-hero"><div><p class="eyebrow">BẢN KIỂM TRA PHẠM VI HẸP</p><h1>Đối chiếu B01a, Nhật ký chung và sao kê</h1><p>Giữ nguyên bố cục B01a và S03a đúng mẫu; chỉ cần chuẩn hóa một workbook căn cứ ngân hàng. Không sửa tài liệu gốc, không gửi dữ liệu lên máy chủ.</p></div></section>
@@ -11,7 +11,7 @@
 <h2>Chọn ba Excel .xlsx</h2>
 <p>Chỉ hỗ trợ B01a-DNN giữ bố cục HTKK 5.8.6, S03a-DNN TT133 một sheet/một trang đầy đủ, một năm dương lịch và một tài khoản ngân hàng VND có TK112 chi tiết. Không dùng tổng tiền [110] làm số dư một tài khoản.</p>
 <div class="check-fields">
-<div><label for="raw-b01"><b>1. B01a, giữ sheet 01</b></label><input id="raw-b01" type="file" accept=".xlsx"></div>
+<div><label for="raw-b01"><b>1. B01a, giữ sheet 01</b></label><input id="raw-b01" type="file" accept=".xlsx"><label><input type="checkbox" id="raw-with-b03"> Kiểm thêm B03-DNN trực tiếp (sheet 01-2 cùng workbook)</label></div>
 <div><label for="raw-nkc"><b>2. Nhật ký chung S03a</b></label><input id="raw-nkc" type="file" accept=".xlsx"></div>
 <div><label for="raw-evidence"><b>3. Excel căn cứ ngân hàng</b></label><input id="raw-evidence" type="file" accept=".xlsx"><button type="button" class="action alt" id="raw-blank">Tải mẫu Excel căn cứ trống</button></div>
 </div>

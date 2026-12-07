@@ -24,6 +24,28 @@ function copy(mode){
       [68,liab],[69,liab],[79,equity1+equity2],[80,equity1],[86,equity2],[87,liab+equity1+equity2]])set(col+r,v);
   }
  }
+ if(mode.startsWith('b03-')){
+   const a=w.Sheets['01-2'],h=w.Sheets.Header;
+   const b=(r,v)=>{a[r]={...a[r],v,t:typeof v==='number'?'n':'s'};};
+   b('G5','ĐƠN VỊ TEST GIẢ LẬP');b('G6','0123456701');b('I4','Năm 2025');
+   h.V48={t:'n',v:mode==='b03-stale-year'?2024:2025};h.M2.v=' ';
+   // Separate entity cash scope: 120m → 195m, BANK ONLY 100m → 155m.
+   // 70-15-8-2-3 = 42, -25+4 = -21, 64-10 = 54, sum 75.
+   const estimates={40:70,41:-15,42:-8,43:-2,44:-3,45:0,46:0,47:42,49:-25,50:0,51:0,52:0,53:4,54:-21,
+    56:0,57:0,58:64,59:-10,60:0,61:54,62:75,63:120,64:0,65:195};
+   for(const [r,v] of Object.entries(estimates)){b('R'+r,v*1e6);b('W'+r,0);}
+   for(const [r,v] of [[40,20],[41,-15],[47,5],[62,5],[63,115],[65,120]])b('W'+r,v*1e6);
+   if(mode==='b03-uncached')delete a.R47.v;
+   if(mode==='b03-cross-groups'){b('R41',-25e6);b('R49',-15e6);}
+   if(mode==='b03-same-group'){b('R41',-16e6);b('R42',-7e6);}
+   if(mode==='b03-b01') {b('R63',121e6);b('R65',196e6);}
+   if(mode==='b03-prior')b('W65',120e6+1);
+   if(mode==='b03-sign')b('R41',15e6);
+   if(mode==='b03-id'){b('G6','0123456700');delete a.G6.f;}
+   if(mode==='b03-date')a.R41.z='dd/mm/yyyy';
+   if(mode==='b03-badformula')a.R65.f='R62+R63';
+   if(mode==='b03-indirect')w.Sheets['01-2']=w.Sheets['01-3'];
+ }
  if(mode==='offset'){
    set('R66',665000001);set('R87',665000001);
  }
@@ -45,5 +67,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child'])
+for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

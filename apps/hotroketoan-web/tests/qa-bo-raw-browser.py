@@ -81,10 +81,11 @@ try:
     page.on('request',lambda r:outside.append(r.url) if not r.url.startswith(url+'/') else None)
     page.goto(url+'/kiem-bo-raw.html')
     f=lambda x:page.locator('#raw-'+x)
-    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True):
+    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False):
+      f('b01').set_input_files([])
       f('b01').set_input_files(d/bfile);f('nkc').set_input_files(j);f('evidence').set_input_files(cases[mode])
       expect(f('save')).to_be_disabled()
-      expect(f('confirm')).not_to_be_checked();f('confirm').check();f('run').click()
+      expect(f('confirm')).not_to_be_checked();f('with-b03').set_checked(b03);f('confirm').check();f('run').click()
       expect(f('status')).to_contain_text(note)
       if not out:
         expect(f('save')).to_be_disabled();return None
@@ -115,9 +116,32 @@ try:
     w=load_workbook(BytesIO(w.value.path().read_bytes()),read_only=True)
     assert all(len(list(s.values))==1 for s in w)
     w.close()
+    w=verify('base','Không thấy sai lệch',bfile='b03-good.xlsx',b03=True)
+    a=list(w['B03TrucTiep'].values)
+    assert len(a)==13 and a[1][2:4]==(42*m,42*m),a
+    assert a[2][2:4]==(-21*m,-21*m) and a[3][2:4]==(54*m,54*m)
+    assert a[5][2:4]==(195*m,195*m) and a[6][2:4]==(120*m,120*m)
+    assert a[7][2:4]==(195*m,195*m) and all(r[0]=='Khớp' for r in a[1:])
+    assert w['NganHang']['C2'].value==155*m;w.close()
+    for mode,ndiff in [('cross-groups',2),('b01',2),('prior',1)]:
+      w=verify('base',f'Có {ndiff} sai lệch',bfile='b03-'+mode+'.xlsx',b03=True)
+      hold=[r for r in list(w['B03TrucTiep'].values)[1:] if r[0]=='Cần rà']
+      assert len(hold)==ndiff,hold
+      if mode=='cross-groups':assert '20' in hold[0][1] and '30' in hold[1][1]
+      if mode=='prior':assert 'Năm trước' in hold[0][1] and hold[0][4]==1
+      w.close()
+    w=verify('base','Không thấy sai lệch',bfile='b03-same-group.xlsx',b03=True)
+    assert 'phân loại' in f('result').inner_text() and 'phân loại' in w['PhamVi']['B11'].value
+    w.close()
+    for mode,error in [('id','không khớp B01a'),('stale-year','I4'),('date','R41'),('badformula','R65'),
+                        ('indirect','B2'),('uncached','R47')]:
+      verify('base',error,bfile='b03-'+mode+'.xlsx',b03=True,out=False)
+    w=verify('base','Không thấy sai lệch',bfile='b03-sign.xlsx',b03=False)
+    assert 'B03TrucTiep' not in w.sheetnames;w.close()
+    verify('base','sai dấu',bfile='b03-sign.xlsx',b03=True,out=False)
     assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
     assert not outside and not faults,(outside,faults)
     browser.close()
-    print('13 Chromium raw/normalized XLSX cases, 8 actual exports plus blank reopened; no network.')
+    print('26 Chromium cases including 13 B03 checks, 14 actual exports plus blank reopened; no network.')
 finally:
     srv.shutdown();srv.server_close()

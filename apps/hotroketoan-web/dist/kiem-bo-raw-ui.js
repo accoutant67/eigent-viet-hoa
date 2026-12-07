@@ -7,6 +7,7 @@
  function clear(){epoch++;current=null;save.disabled=true;run.disabled=false;result.replaceChildren();status.textContent='Chưa kiểm.';}
  labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;clear();}));
  confirmed.addEventListener('change',clear);
+ $('with-b03').addEventListener('change',clear);
  async function loaded(file){
   if(!file||!/\.xlsx$/i.test(file.name)||!file.size||file.size>5*1024*1024)
     throw Error('Mỗi nguồn cần một Excel .xlsx, không rỗng, tối đa 5 MiB.');
@@ -74,17 +75,19 @@
   run.disabled=true;status.textContent='Đang đọc Excel tại thiết bị…';
   try{
    const [ev,j]=await Promise.all([bankRead(input[2]),journalRead(input[1])]);
-   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay},
+   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay,readB03Direct:$('with-b03').checked},
     {...VatInput,numberFormats:XLSX.SSF.get_table(),isDateFormat:XLSX.SSF.is_date});
    if(at!==epoch)return;
    const x=r.compare(b,j,ev);
+   if(b.b03)x.count+=b.b03.differences;
    status.textContent=x.count?'Có '+x.count+' sai lệch hoặc dòng thiếu căn cứ.':'Không thấy sai lệch trong các phép kiểm này.';
    result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
    table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
+   if(b.b03)table('B03 trực tiếp: công thức và nối tiền với B01a',sums,b.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
    table('Kiểm số dư và phát sinh ngân hàng',sums,x.checks.map(sumRow));
    const misses=x.rows.filter(z=>!z.ok), display=misses.length?misses:x.rows;
    if(display.length)table('Dòng giao dịch đã kiểm · xem tối đa 25 dòng',movement,display.slice(0,25).map(trace));
-   result.append(mk('p','[110] chỉ là tổng tiền và tương đương tiền của B01a; không đối chiếu với một tài khoản. Không kiểm B02/B03/B09.'));
+   result.append(mk('p','[110] chỉ là tổng tiền và tương đương tiền của B01a; không đối chiếu với một tài khoản. Chưa kiểm B02/B09 hay phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.'));
    current=x;save.disabled=false;
   }catch(e){if(at===epoch)status.textContent='Chưa kiểm được: '+e.message;}
   finally{if(at===epoch)run.disabled=false;}
@@ -95,8 +98,8 @@
   try{XlsxWorkflow.save('soat-xet-bo-nguon-'+x.scope.den_ngay+'.xlsx',{
    PhamVi:[['Trường','Giá trị'],...Object.entries(x.scope).filter(([k])=>k!=='loc'),
     ['B01a',x.b01.source+' / '+x.b01.sheet],['Nhật ký',x.source.journal],['Căn cứ ngân hàng',x.source.bank],
-    ['Giới hạn','Không xác nhận toàn bộ BCTC. Không dùng [110] cho một tài khoản, không ký/nộp.']],
-   B01a:[sums,...x.b01.checks.map(b01Row)],NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)]
+    ['Giới hạn','Không xác nhận toàn bộ BCTC hay phân loại dòng tiền; không dùng [110] cho một tài khoản, không ký/nộp.']],
+   B01a:[sums,...x.b01.checks.map(b01Row)],...x.b01.b03?{B03TrucTiep:[sums,...x.b01.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))]}:{},NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)]
   });}catch(e){status.textContent='Chưa xuất được: '+e.message;}
  };
  $('blank').onclick=()=>{
