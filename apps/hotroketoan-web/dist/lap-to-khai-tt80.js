@@ -53,7 +53,10 @@ const GuidedTT80=(()=>{
   if(!['2025-03','2025-Q1'].includes(raw.period))return {message:'Chọn kỳ tháng 03/2025 hoặc quý I/2025.'};
   if(raw.noActivity===true)return noActivity(raw);
   for(const [k,label] of [...buy,...sell,...(previewOnly?annex:[])]){
-   if(!isAmount(raw[k]))missing.push(label);
+   if(!isAmount(raw[k])){
+    if(String(raw[k]??'').trim())return {message:label+': nhập một số nguyên VND không âm, tối đa 15 chữ số; không lấy phần đầu của dữ liệu dán.'};
+    missing.push(label);
+   }
    else s[k]=BigInt(raw[k]);
   }
   if(missing.length)return {message:'Chưa đủ dữ liệu yêu cầu: '+missing[0]+'. Ô trống không phải số 0.'};
@@ -80,11 +83,12 @@ const GuidedTT80=(()=>{
   summary['28']=summary['31']+summary['33'];summary['34']=summary['26']+summary['27'];summary['35']=summary['28'];
   summary['36']=summary['35']-summary['25'];
   if(!(summary['23']||summary['34']))return {message:'Không phát sinh mua/bán: cần xử lý riêng chỉ tiêu [21].'};
-  if(Object.values(summary).some(v=>v>limit||v< -limit))return {message:'Tổng vượt giới hạn 15 chữ số của Excel.'};
   if(raw.scope===true){
    const net=summary['36']-summary['22'];
    summary['40a']=summary['40']=net>0n?net:0n;summary['41']=summary['43']=net<0n?-net:0n;
   }
+  const oversized=Object.entries(summary).find(([,v])=>v>limit||v< -limit);
+  if(oversized)return {message:'Chỉ tiêu ['+oversized[0]+'] vượt giới hạn 15 chữ số của Excel. Không xuất tệp và không tự làm tròn.'};
   return {version:'TT80',period:raw.period,complete:raw.scope===true,previewOnly,errors:[],
    summary:Object.fromEntries(Object.entries(summary).map(([k,v])=>[k,Number(v)])),
    message:raw.scope!==true?'Đã ráp số vào khung. Xác nhận phạm vi để xem [40]/[43].'
@@ -106,7 +110,7 @@ if(typeof document!=='undefined')(()=>{
  for(const [section,fields] of [['buy',GuidedTT80.buy],['sell',GuidedTT80.sell],['annex-fields',GuidedTT80.annex]]){
   for(const [key,label] of fields){
    const l=make('label',label),i=make('input');
-   i.name=key;i.inputMode='numeric';i.autocomplete='off';i.maxLength=15;l.append(i);get(section).append(l);
+   i.name=key;i.inputMode='numeric';i.autocomplete='off';l.append(i);get(section).append(l);
   }
  }
  const nf=new Intl.NumberFormat('vi-VN');

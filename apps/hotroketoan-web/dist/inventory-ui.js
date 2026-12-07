@@ -36,6 +36,8 @@
   for(let i=head+1;i<rows.length;i++)for(const c of qtyCols){
    if(!clean(rows[i][c]))continue;
    const address=XLSX.utils.encode_cell({r:i,c}), cell=native[address];
+   if(cell?.t==='n'&&typeof cell.z==='string'&&/%/.test(cell.z.replace(/"[^"]*"|\\.|_.|\*./g,'')))
+    throw Error(label+' · ô Excel '+address+': cột số lượng đang có định dạng phần trăm. Xác minh số lượng gốc và nhập vào bản sao; không chỉ đổi định dạng.');
    if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
     throw Error(label+' · ô Excel '+address+': cột số lượng đang có định dạng ngày/giờ. Xác minh lại số gốc và nhập vào bản sao; không chỉ đổi định dạng.');
   }
