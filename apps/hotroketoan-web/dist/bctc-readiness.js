@@ -51,6 +51,21 @@ const BctcReadiness=(()=>{
       increase<0n||decrease<0n||(k==='capital'&&(open<0n||close<0n))||open+increase-decrease!==close){
     issue('B09_EQUITY_MOVEMENT','Số dư đầu + tăng − giảm không khớp cuối hoặc thiếu bằng chứng ở ['+code+'].');return;
    }
+   if(k==='retained'&&proof.retainedOnlyClosing!==undefined){
+    // TT133 B01a [417] is TK 421. Only compare directly to B02 [60]
+    // when independent evidence rules out distributions, adjustments and other movements.
+    const bridge=proof.retainedOnlyClosing, identity=x=>x.normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase();
+    const refs=[proof.ref,row.ref,financial?.ref,parts.B01?.ref,parts.B02?.ref,parts.B09?.ref]
+     .filter(x=>typeof x==='string').map(identity);
+    const posted=exact(bridge?.posted);
+    if(bridge?.reviewed!==true||bridge.onlyProfitLossPosting!==true||!matches(bridge.scope)||
+       !nonblank(bridge.ref,240)||refs.includes(identity(bridge.ref))||posted===null){
+     issue('B09_RETAINED_CLOSING_EVIDENCE','Cần chứng từ kết chuyển riêng cùng phạm vi, đã rà và xác nhận TK 421 không có biến động khác.');
+    }else if(!nz(exact(parts.B02?.profitAfterTax),posted)||
+       increase!==(posted>0n?posted:0n)||decrease!==(posted<0n?-posted:0n)){
+     issue('B09_RETAINED_CLOSING_MISMATCH','Lãi/lỗ B02 [60], phát sinh và bút toán kết chuyển đã soát vào B01a [417] chưa khớp.');
+    }
+   }
    equity.open+=open;equity.close+=close;
    for(const [period,number] of [['Open',open],['Close',close]]){
     const key=stem+period;
