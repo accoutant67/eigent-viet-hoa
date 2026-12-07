@@ -113,14 +113,9 @@ if(typeof document!=='undefined')(()=>{
    i.name=key;i.inputMode='numeric';i.autocomplete='off';l.append(i);get(section).append(l);
   }
  }
- const automatic=period=>period==='2025-Q1';
+ const frameQuery=period=>({workflow:'to-khai',authority:'HTKK',form:'01/GTGT',regime:'TT80',nativeVersion:'2.8.3',periodKind:'quarter',period,filing:'initial',format:'xlsx'});
+ const automatic=period=>Boolean(VerifiedAccountingFrames.find(frameQuery(period)));
  const canExport=r=>r.complete&&!r.previewOnly&&!r.noActivity&&(automatic(r.period)||file.files.length===1);
- async function assignedWorksheet(){
-  const response=await fetch('/htkk-templates/01-gtgt-tt80-842-283-q1-2025.xlsx',{credentials:'omit',redirect:'error'});
-  if(!response.ok)throw Error('Không tải được khung 01/GTGT Quý I/2025. Chưa xuất tờ khai; thử lại sau.');
-  const buf=await response.arrayBuffer();
-  return {name:'01-gtgt-tt80-842-283-q1-2025.xlsx',size:buf.byteLength,arrayBuffer:async()=>buf};
- }
  const nf=new Intl.NumberFormat('vi-VN');
  let latest, generation=0, busy=false, selectedPeriod='';
  function display(){
@@ -184,7 +179,7 @@ if(typeof document!=='undefined')(()=>{
   busy=true;exp.disabled=true;const g=generation,result=latest;
   expStatus.textContent='Đang kiểm mẫu trắng và điền các ô đầu vào…';
   try{
-   const out=automatic(result.period)?await VatTemplate.fillVerifiedQuarter(await assignedWorksheet(),result):await VatTemplate.fill(file.files[0],result);
+   const out=automatic(result.period)?await VatTemplate.fillVerifiedQuarter(await VerifiedAccountingFrames.load(frameQuery(result.period)),result):await VatTemplate.fill(file.files[0],result);
    if(g!==generation)return;
    const u=URL.createObjectURL(new Blob([out.bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
    const a=make('a');a.href=u;a.download='01-GTGT-TT80-'+result.period+'-BAN-DOI-CHIEU.xlsx';
