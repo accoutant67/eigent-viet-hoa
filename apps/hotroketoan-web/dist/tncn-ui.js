@@ -36,11 +36,19 @@
    .find(r=>TncnCore.header.every(k=>r.includes(k)));
   const cols=TncnCore.amountColumns.map(k=>[k,head?.indexOf(k)??-1]);
   if(cols.some(([,c])=>c<0))throw Error('Không đối chiếu được cột tiền trên Excel.');
-  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:true,cellFormula:false});
   const sheet=book.Sheets[modelName];
   if(!sheet||book.SheetNames.length!==1)throw Error('Không đối chiếu được kiểu ô của Excel.');
   for(const row of rows){
    if(row.fileError)continue;
+   const keyAddress=XLSX.utils.encode_cell({r:row.line-1,c:head.indexOf('ma_bang_luong')});
+   const codeCell=sheet[keyAddress], display=codeCell?.w;
+   // Excel numeric zero padding is evidence of ambiguity, not authorization to rewrite a source key.
+   if(codeCell?.t==='n'&&typeof display==='string'&&/^0\d{1,99}$/.test(display)&&
+    /^\d{1,15}$/.test(row.ma_bang_luong)&&display!==row.ma_bang_luong&&
+    display.replace(/^0+(?=\d)/,'')===row.ma_bang_luong){
+     row.maskedPayrollCode={address:keyAddress,display};
+   }
    for(const [k,c] of cols){
     if(!row[k])continue;
     const address=XLSX.utils.encode_cell({r:row.line-1,c}),cell=sheet[address];

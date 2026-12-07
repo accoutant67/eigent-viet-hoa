@@ -80,6 +80,10 @@ const B03DirectHtkkXlsx=(()=>{
     for(const r of [40,41,42])labels[code(r)]={amount:amount[r],cell:loc([col+r])};
     add('[60] B03 = [110] đầu năm B01a',period,amount[63],b01.amounts['110'].opening,loc(['R63'])+' | '+b01.path+'!W40');
     add('[70] B03 = [110] cuối năm B01a',period,amount[65],b01.amounts['110'].closing,loc(['R65'])+' | '+b01.path+'!R40');
+   }else{
+    // A continuity discrepancy calls for a reviewed bridge; no amount is rewritten.
+    add('[70] B03 năm trước đối chiếu [110] đầu năm B01a (rà điều chỉnh nếu lệch)',
+     period,amount[65],b01.amounts['110'].opening,loc(['W65'])+' | '+b01.path+'!W40');
    }
   }
   return {checks,labels,differences:checks.filter(c=>!c.ok).length,path,classificationVerified:false};

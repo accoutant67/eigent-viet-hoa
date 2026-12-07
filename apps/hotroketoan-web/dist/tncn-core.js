@@ -34,7 +34,8 @@ const TncnCore=(()=>{
   year=clean(year);
   if(!/^20\d{2}$/.test(year))throw Error('Nhập năm cần đối chiếu (YYYY).');
   if(!rows.length||rows.length>20000)throw Error('Cần từ 1 đến 20.000 dòng.');
-  const person=new Map(), groups=new Map(), sameRecord=new Map();
+  const person=new Map(), groups=new Map(), sameRecord=new Map(), uncertainKeys=new Map();
+  const keyFor=(r,code)=>JSON.stringify([r.thang,r.cccd,code.normalize('NFC').toLocaleUpperCase('vi')]);
   const ledger=rows.map(r=>{
    const d={...r,flags:[]};
    const flag=(code,msg)=>d.flags.push({code,msg});
@@ -45,6 +46,9 @@ const TncnCore=(()=>{
    if(!id)flag('CCCD','CCCD phải đúng 12 chữ số; không tự bổ sung số 0.');
    if(!d.ho_ten)flag('TEN','Thiếu họ tên đã xác minh.');
    if(!d.ma_bang_luong||d.ma_bang_luong.length>100)flag('MA','Thiếu hoặc sai mã bảng lương.');
+   const mask=d.maskedPayrollCode;
+   if(mask)flag('MA_DINH_DANG','Mã bảng lương · ô Excel '+mask.address+' lưu mã '+d.ma_bang_luong+
+    ' nhưng hiển thị '+mask.display+'. Kiểm mã gốc và nhập dưới dạng văn bản.');
    for(const [k,o,msg] of moneyFields){
     const badCell=d.nativeAmountDateCells?.[k];
     if(badCell){
@@ -63,9 +67,15 @@ const TncnCore=(()=>{
     if(!person.has(d.cccd))person.set(d.cccd,[]);
     person.get(d.cccd).push(d);
     if(d.ma_bang_luong){
-     const k=JSON.stringify([d.thang,d.cccd,d.ma_bang_luong.normalize('NFC').toLocaleUpperCase('vi')]);
-     if(!sameRecord.has(k))sameRecord.set(k,[]);
-     sameRecord.get(k).push(d);
+     const k=keyFor(d,d.ma_bang_luong);
+     if(mask){
+      for(const candidate of [k,keyFor(d,mask.display)]){
+       if(!uncertainKeys.has(candidate))uncertainKeys.set(candidate,d);
+      }
+     }else{
+      if(!sameRecord.has(k))sameRecord.set(k,[]);
+      sameRecord.get(k).push(d);
+     }
     }
    }
    return d;
@@ -74,6 +84,8 @@ const TncnCore=(()=>{
    for(const r of g)r.flags.push({code:'XUNG_DOT_TEN',msg:'Cùng CCCD nhưng nhiều họ tên trong nguồn của năm.'});
   for(const g of sameRecord.values())if(g.length>1)
    for(const r of g)r.flags.push({code:'TRUNG',msg:'Trùng tháng, CCCD và mã bảng lương; giữ cả nhóm để rà.'});
+  for(const [k,d] of uncertainKeys)for(const r of sameRecord.get(k)??[])
+   r.flags.push({code:'MA_MO_HO',msg:'Cùng tháng, CCCD và một cách đọc mã với dòng cần rà: '+d.source+' · ô Excel '+d.maskedPayrollCode.address+'. Chưa cộng.'});
   for(const d of ledger)if(!d.flags.length){
    const id=d.cccd;
    if(!groups.has(id))groups.set(id,{year,cccd:id,name:d.ho_ten,taxable:0n,withheld:0n,net:0n,count:0,netCount:0,hasHeld:0,months:new Set()});
