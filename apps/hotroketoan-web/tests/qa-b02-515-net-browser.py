@@ -81,18 +81,23 @@ def bank(d,name,mode='base'):
           for year,code,value in [('2025','23',3*m),('2024','23',0),('2025','24',11*m),('2024','24',4*m)]:
              if mode=='ledger-642-missing' and year=='2024' and code=='24':continue
              t.append(['0123456701',year,'TT133','VND',code,value,'FAKE-'+code+'-'+year,'KT1'])
-       if mode.startswith(('ledger-635','ledger-515')):
+       if mode.startswith(('ledger-635','ledger-515','ledger-711')):
           for year,code,value in [('2025','23',3*m),('2024','23',0),('2025','24',11*m),('2024','24',4*m),('2025','22',10*m),('2024','22',2*m)]:
              if mode=='ledger-635-missing' and year=='2024' and code=='22':continue
              if mode=='ledger-635-negative' and year=='2025' and code=='22':value=-value
              t.append(['0123456701',year,'TT133','VND',code,value,'FAKE-'+code+'-'+year,'KT1'])
-       if mode.startswith('ledger-515'):
+       if mode.startswith(('ledger-515','ledger-711')):
           if mode == 'ledger-515-only':
              t.delete_rows(12,2)
           for year,value in [('2025',3*m),('2024',0)]:
              if mode=='ledger-515-missing' and year=='2024':continue
              if mode=='ledger-515-negative' and year=='2025':value=-value
              t.append(['0123456701',year,'TT133','VND','21',value,'FAKE-515-'+year,'KT1'])
+       if mode.startswith('ledger-711'):
+          for year,value in [('2025',5*m),('2024',m)]:
+             if mode=='ledger-711-missing' and year=='2024':continue
+             if mode=='ledger-711-negative' and year=='2025':value=-value
+             t.append(['0123456701',year,'TT133','VND','31',value,'FAKE-711-'+year,'KT1'])
        if mode=='ledger-year':t['B2']='2026'
        if mode=='ledger-mst':t['A2']='0123456700'
        if mode=='ledger-duplicate':t['E3']='01'
@@ -119,7 +124,7 @@ try:
     wrong=nkc(d,'wrongJournal',unit='ĐƠN VỊ KHÁC')
     nofoot=nkc(d,'withoutFooter',footer=False)
     unbalanced=nkc(d,'halfVoucher',imbalance=True)
-    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier','ledger-good','ledger-missing','ledger-year','ledger-mst','ledger-duplicate','ledger-date','ledger-zero','ledger-empty-value','ledger-formula','ledger-hidden','ledger-interest','ledger-interest-missing','ledger-642','ledger-642-missing','ledger-635','ledger-635-missing','ledger-635-negative','ledger-515','ledger-515-only','ledger-515-missing','ledger-515-negative')}
+    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier','ledger-good','ledger-missing','ledger-year','ledger-mst','ledger-duplicate','ledger-date','ledger-zero','ledger-empty-value','ledger-formula','ledger-hidden','ledger-interest','ledger-interest-missing','ledger-642','ledger-642-missing','ledger-635','ledger-635-missing','ledger-635-negative','ledger-515','ledger-515-only','ledger-515-missing','ledger-515-negative','ledger-711','ledger-711-missing','ledger-711-negative')}
     browser=p.chromium.launch(executable_path=str(chrome.resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':840})
     faults=[];outside=[]
@@ -194,8 +199,18 @@ try:
        assert w['B02Nguon']['C17'].value==5*m; w.close()
     verify('ledger-515-missing','[21] thì cần số từ sổ đã rà của cả hai năm',bfile='b02-642-reviewed.xlsx',b02=True,ledger=True,out=False)
     verify('ledger-515-negative','[21] âm ngoài phạm vi',bfile='b02-642-reviewed.xlsx',b02=True,ledger=True,out=False)
+    for bfile,expected in [('b02-other-reviewed.xlsx',[]),('b02-other-shifted.xlsx',[('Cần rà','2025 · B02 [31]',15*m,5*m,10*m,'01-1!J32 · SoDoiChieuB02!16 (FAKE-711-2025; KT1)')])]:
+       w=verify('ledger-711','Có 1 sai lệch' if expected else 'Không thấy sai lệch',bfile=bfile,b02=True,ledger=True)
+       data=list(w['B02DoiChieuSo'].values)[1:]
+       assert len(data)==20 and [r for r in data if r[0]=='Cần rà']==expected,data
+       assert len(list(w['B02CongThuc'].values))==13 and all(r[0]=='Khớp' for r in list(w['B02CongThuc'].values)[1:])
+       assert w['B02Nguon']['C17'].value==5*m; w.close()
+    w=verify('ledger-515','Không thấy sai lệch',bfile='b02-other-shifted.xlsx',b02=True,ledger=True)
+    assert len(list(w['B02DoiChieuSo'].values))==19;w.close()
+    verify('ledger-711-missing','[31] thì cần số từ sổ đã rà của cả hai năm',bfile='b02-other-reviewed.xlsx',b02=True,ledger=True,out=False)
+    verify('ledger-711-negative','[31] âm ngoài phạm vi',bfile='b02-other-reviewed.xlsx',b02=True,ledger=True,out=False)
     assert not faults and not outside,(faults,outside)
-    print('17 Chromium scenarios, 11 real XLSX downloads reopened: J27/J28/J29/J30 mismatches traced, missing/unsupported scopes held.')
+    print('22 Chromium scenarios, 14 real XLSX downloads reopened: J27/J28/J29/J30/J32 mismatches traced, missing/unsupported scopes held.')
     browser.close()
 finally:
   srv.shutdown()
