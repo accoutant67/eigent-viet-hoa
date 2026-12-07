@@ -17,6 +17,7 @@ const VatLedger=(()=>{
   ct_hang:['Chỉ tiêu tiền hàng','Mã chỉ tiêu tiền hàng'],
   ct_thue:['Chỉ tiêu thuế','Mã chỉ tiêu thuế']
  };
+ const rateColumns=new Set(['thue suat','thue suat gtgt']);
  const keys=Object.fromEntries(V.header.map(h=>[h,new Set([h,...aliases[h]].map(key))]));
  function date(x,date1904,excel){
   if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;
@@ -41,21 +42,23 @@ const VatLedger=(()=>{
     const missing=V.header.filter(k=>!cols[k].length);
     if(missing.length)throw Error(sh.name+' dòng '+(i+1)+': thiếu cột '+missing.join(', ')+'. Dùng bảng mẫu bên dưới.');
     if(V.header.some(k=>cols[k].length!==1))throw Error(sh.name+' dòng '+(i+1)+': cột hóa đơn bị lặp.');
-    candidates.push({i,cols});
+    const srcRates=h.flatMap((v,j)=>rateColumns.has(v)?[j]:[]);
+    if(srcRates.length>1)throw Error(sh.name+' dòng '+(i+1)+': lặp cột thuế suất nguồn; chỉ giữ một cột.');
+    candidates.push({i,cols,rateCol:srcRates[0]??-1});
    }
    if(candidates.length>1)throw Error(sh.name+': có nhiều tiêu đề bảng hóa đơn. Giữ một bảng mỗi sheet.');
    if(!candidates.length){
     if(sh.rows.some(r=>r.some(v=>s(v))))throw Error(sh.name+': có dữ liệu nhưng không nhận diện được bảng hóa đơn. Kiểm tra đúng sheet và tiêu đề.');
     continue;
    }
-   const {i,cols}=candidates[0], entries=[], refCol=restoreRefs?sh.rows[i].indexOf('Dòng nguồn'):-1;
+   const {i,cols,rateCol}=candidates[0], entries=[], refCol=restoreRefs?sh.rows[i].indexOf('Dòng nguồn'):-1;
    for(let n=i+1;n<sh.rows.length;n++){
     const r=sh.rows[n];if(!r.some(v=>s(v)))continue;
     const o=Object.fromEntries(V.header.map(k=>[k,s(r[cols[k][0]])]));
     if(!Object.values(o).some(Boolean))throw Error(sh.name+' dòng '+(n+1)+': có dữ liệu ngoài các cột hóa đơn.');
     o.ngay=date(o.ngay,sh.date1904,sh.excel);o.ct_hang=code(o.ct_hang);o.ct_thue=code(o.ct_thue);
     if(['normal','hoa don goc','binh thuong'].includes(key(o.trang_thai)))o.trang_thai='NORMAL';
-    entries.push({...o,ref:(refCol>=0&&s(r[refCol]))||(side?side+' · ':'')+sh.name+':'+(n+1),expectedDir:side});
+    entries.push({...o,declaredRate:rateCol>=0?s(r[rateCol]):'',ref:(refCol>=0&&s(r[refCol]))||(side?side+' · ':'')+sh.name+':'+(n+1),expectedDir:side});
    }
    found.push(entries);
   }

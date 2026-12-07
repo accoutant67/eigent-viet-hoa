@@ -63,6 +63,7 @@ const VatDraft=(()=>{
   summary['22']=opening;summary['25']=deductible;
   for(const r of lines){
    const e=[];
+   const declaredRate=norm(r.declaredRate);
    const day=norm(r.ngay), series=norm(r.ky_hieu), no=norm(r.so), sell=norm(r.mst_ban), buy=norm(r.mst_mua), code=norm(r.ct_hang), taxCode=norm(r.ct_thue);
    const owner=idkey(mst), sellOwn=idkey(sell)===owner,buyOwn=idkey(buy)===owner;
    const dir=sellOwn!==buyOwn?(sellOwn?'Bán':'Mua'):'';
@@ -83,8 +84,11 @@ const VatDraft=(()=>{
    }catch(x){e.push(x.message);}
    if(!allowed.includes(code)||map[code]!==taxCode)e.push('Cặp mã chỉ tiêu không hỗ trợ; xem tệp mẫu');
    if(dir==='Mua'&&!['23','23a'].includes(code)||dir==='Bán'&&['23','23a'].includes(code))e.push('Chỉ tiêu không khớp chiều mua/bán');
+   if(ver==='TT80'&&dir==='Bán'&&/^5(?:[.,]0+)?\s*%$/u.test(declaredRate)&&(code!=='30'||taxCode!=='31'))
+    e.push('Thuế suất nguồn ghi 5%; cặp mã 01/GTGT TT80 phải là [30]/[31]. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
+   if(declaredRate.length>64)e.push('Thuế suất nguồn vượt 64 ký tự; kiểm chứng từ trước khi so tiếp.');
    if(!taxCode&&vat>0)e.push('Có thuế nhưng không có chỉ tiêu thuế');
-   checked.push({ref:r.ref,day,series,no,sell,buy,dir,key,code,taxCode,net,vat,gross,e});
+   checked.push({ref:r.ref,day,series,no,sell,buy,dir,key,code,taxCode,net,vat,gross,declaredRate,e});
   }
   const accepted=[],errors=[];
   for(const r of checked){
@@ -154,7 +158,11 @@ const VatDraft=(()=>{
  function xlsx(x){
   if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
   assertExportPrecision(x);
-  const ledger=(dir)=>[[...header,'Dòng nguồn'],...x.rows.filter(r=>r.dir===dir).map(r=>[r.day,r.no,r.series,r.sell,r.buy,'NORMAL',r.net,r.vat,r.gross,r.code,r.taxCode,r.ref])];
+  const ledger=(dir)=>{
+   const set=x.rows.filter(r=>r.dir===dir), hasRate=set.some(r=>r.declaredRate);
+   return [[...header,'Dòng nguồn',...(hasRate?['Thuế suất GTGT']:[])],...set.map(r=>
+    [r.day,r.no,r.series,r.sell,r.buy,'NORMAL',r.net,r.vat,r.gross,r.code,r.taxCode,r.ref,...(hasRate?[r.declaredRate]:[])])];
+  };
   return workbook({
    'ChiTieu':[['Mã chỉ tiêu','Diễn giải','VND (dự thảo)','Trạng thái'],...order.map(k=>[k,labels[k],x.summary[k],x.summary[k]===null?'Chưa xác nhận':'Soát xét'])],
    'Mua vào':ledger('Mua'),'Bán ra':ledger('Bán'),

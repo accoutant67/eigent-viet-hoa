@@ -97,7 +97,9 @@
    if(tick!==rev)return;
    const {x,sourceRows}=VatLedger.review(sources,options);
    if(x.complete&&!file&&!isSample){
-    const merged=VatDraft.workbook({'Bảng kê đã gộp':[VatDraft.header,...sourceRows.map(r=>VatDraft.header.map(k=>r[k]))]});
+    const combinedRate=sourceRows.some(r=>r.declaredRate);
+    const merged=VatDraft.workbook({'Bảng kê đã gộp':[[...VatDraft.header,...(combinedRate?['Thuế suất GTGT']:[])],
+     ...sourceRows.map(r=>[...VatDraft.header.map(k=>r[k]),...(combinedRate?[r.declaredRate]:[])])]});
     savedSource=new File([merged],'01GTGT_HAI_BANG_DA_GOP.xlsx',{type:xlsxType});
    }
    last=x.complete?x:null;draw(x);f('status').textContent=x.complete?'Đã điền bảng kê. Kiểm chỉ tiêu rồi xác nhận để tải.':'Đã rà dữ liệu; cần xử lý ngoại lệ trước.';
