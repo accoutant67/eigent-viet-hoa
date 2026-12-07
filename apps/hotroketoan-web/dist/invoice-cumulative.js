@@ -13,7 +13,7 @@ const InvoiceCumulative=(()=>{
  const norm=x=>clean(x).replace(/-/g,'');
  const limit=5000, fileLimit=2*1024*1024, batchLimit=40*1024*1024;
  const bigfmt=v=>{const n=v/100n,f=v%100n;return n.toString()+(f?'.'+f.toString().padStart(2,'0'):'');};
- const excelAmount=v=>v<=999999999999999n?Number(v)/100:bigfmt(v);
+ const excelAmount=v=>v%100n===0n&&v<=999999999999999n?Number(v)/100:bigfmt(v);
  function splitRate(vat, totals){
   const groupList=vat.groups;
   if(!Array.isArray(groupList)||!groupList.length||groupList.length>codes.size)

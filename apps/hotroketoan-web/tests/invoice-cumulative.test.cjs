@@ -96,3 +96,17 @@ test('the same XML hash cannot be resumed as two different invoices after an Exc
  assert.equal(legal.totals.BAN.base,40010000n);
  assert.equal(legal.repeats,1);
 });
+test('fractional source totals reach Excel as exact text and later integer totals as numbers',()=>{
+ const frac=draft('42',{tien_hang:'100.25',tien_thue:'5.01',tong:'105.26',rateEvidence:groups([['5%','100.25','5.01']])});
+ const integer=draft('43',{tien_hang:'99.75',tien_thue:'4.99',tong:'104.74',rateEvidence:groups([['5%','99.75','4.99']])});
+ const x=L.workbook(L.review(scope,[frac]));
+ const y=L.workbook(L.review(scope,[...L.reopen(Object.entries(x).map(([name,rows])=>({name,rows})),scope),integer]));
+ assert.deepEqual(x.NhomMaGoc[1].slice(3,5),['100.25','5.01']);
+ assert.deepEqual(y.NhomMaGoc[1].slice(3,5),[200,10]);
+ const serialize=require('../dist/xlsx-workflow.js');
+ const fake={
+   utils:{book_new:()=>({}),aoa_to_sheet:r=>r,book_append_sheet:(b,r,n)=>{b[n]=r;}}
+ };
+ assert.equal(serialize.workbook(x,fake).NhomMaGoc[1][3],'100.25');
+ assert.equal(serialize.workbook(y,fake).NhomMaGoc[1][4],10);
+});
