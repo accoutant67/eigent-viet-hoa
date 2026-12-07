@@ -45,6 +45,8 @@ async function load(kind,file){
     const raw=String(row[j]??'').trim(),ref=XLSX.utils.encode_cell({r:i,c:j}),native=t[ref];
     if(raw&&texts.has(k)&&(native?.t!=='s'||typeof native.v!=='string'||native.v.trim()!==raw))
       throw Error(labels[kind]+' · '+sh.name+'!'+ref+': lưu mã hoặc ngày theo mẫu dưới dạng Văn bản; không dùng định dạng hiển thị để thay giá trị gốc.');
+    if(raw&&numeric.has(k)&&native?.t==='n'&&typeof native.z==='string'&&/%/.test(native.z.replace(/"[^"]*"|\\.|_.|\*./g,'')))
+      throw Error(labels[kind]+' · '+sh.name+'!'+ref+': ô phần trăm không phải số tiền VND; đối chiếu lại chứng từ gốc.');
     if(raw&&numeric.has(k)&&native?.t==='n'&&typeof native.z==='string'&&XLSX.SSF.is_date(native.z))
       throw Error(labels[kind]+' · '+sh.name+'!'+ref+': ô ngày/giờ không phải số tiền.');
    });
