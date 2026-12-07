@@ -4,6 +4,12 @@ const PayrollReconcile = (() => {
  const money = Object.freeze(['basePay','benefits','insurance','withholdingTax','otherWithholdings','declaredNet']);
  const fields = Object.freeze([...money,'gross','deductions','computedNet','difference']);
  const text = value => typeof value === 'string' ? value.trim() : '';
+ // Reserve exact aggregate labels only. Compare on a copy; preserve the source ID.
+ const aggregateLabels=new Set(['tong','tong cong','cong','tong phu','total','subtotal','sub total','grand total']);
+ function aggregateLabel(id){
+  return aggregateLabels.has(id.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+   .replace(/\s+/g,' ').replace(/:$/,'').trim().toLowerCase());
+ }
  const validPeriod = value => /^20\d{2}-(0[1-9]|1[0-2])$/.test(value);
  function parseVnd(value) {
   if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
@@ -19,6 +25,7 @@ const PayrollReconcile = (() => {
    const employeeId = text(row?.employeeId), rowPeriod = text(row?.period);
    const issues=[];
    if (!employeeId) issues.push('Thiếu mã nhân viên dạng văn bản.');
+   else if(aggregateLabel(employeeId)) issues.push('Nhãn giống dòng tổng, không tính vào lương nhân viên. Kiểm tra lại cột mã nhân viên.');
    if (!validPeriod(rowPeriod)) issues.push('Thiếu kỳ từng dòng hoặc kỳ sai YYYY-MM.');
    else if(rowPeriod!==period) issues.push('Kỳ dòng không khớp kỳ đang đối chiếu.');
    const amounts={};

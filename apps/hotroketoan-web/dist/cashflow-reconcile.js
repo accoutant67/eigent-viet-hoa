@@ -30,7 +30,7 @@ function reconcile(input){
  if(errors.length)return {ok:false,errors};
 
  const totals=Object.fromEntries(classes.map(k=>[k,{in:0n,out:0n,net:0n}]));
- const excluded={noncash:0,internal:0},internal=new Map(),seen=new Set(),audit=[],actual=new Map();
+ const excluded={noncash:0,internal:0},internal=new Map(),paired=new Map(),seen=new Set(),audit=[],actual=new Map();
  for(const [i,r] of rows.entries()){
   const line=i+1;
   if(!r||!validId(r.id)){add(line,'BAD_ID','Thiếu mã dòng nguồn duy nhất.');continue;}
@@ -73,11 +73,14 @@ function reconcile(input){
    continue;
   }
   excluded.internal+=2;
+  paired.set(id(a.id),id(b.id));
+  paired.set(id(b.id),id(a.id));
   for(const leg of legs)audit.push({line:leg.line,id:leg.id,category:'internal',date:leg.date,evidenceRef:leg.evidenceRef,transferId:transfer,included:false});
  }
  if(errors.length)return {ok:false,errors};
  // An independently reviewed register catches offsetting omissions even when ending cash matches.
  const register=input.register;
+ let transferPairsVerified=false;
  if(register!==undefined){
   if(!register||register.approved!==true||!validId(register.sourceRef)||
      [id(input.sourceRef),id(b01.sourceRef)].includes(id(register.sourceRef))||
@@ -85,12 +88,19 @@ function reconcile(input){
      register.cashScopeRef!==input.cashScopeRef||!Array.isArray(register.rows)||register.rows.length>10000){
    add(0,'CASH_REGISTER_SCOPE','Sổ tiền phải được duyệt, dùng nguồn riêng và khớp kỳ, đơn vị tiền, phạm vi.');
   }else{
-   const expected=new Set();
+   const expected=new Set(), proofPairs=new Map();
    const scopeClasses=register.categoriesReviewed!==undefined||register.classificationRef!==undefined||
       register.rows.some(r=>r?.category!==undefined);
    if(scopeClasses&&(register.categoriesReviewed!==true||!validId(register.classificationRef)||
       [id(input.sourceRef),id(b01.sourceRef),id(register.sourceRef)].includes(id(register.classificationRef))))
     add(0,'CASH_CLASS_SOURCE','Cần đối chứng phân loại đã duyệt từ chứng từ riêng, không dùng chung mã với sổ tiền, bộ tổng hợp hoặc B01.');
+   const proofScope=register.transferPairsReviewed!==undefined||register.transferProofRef!==undefined||
+      register.rows.some(r=>r?.transferGroup!==undefined);
+   const proofReady=proofScope&&register.transferPairsReviewed===true&&scopeClasses&&
+      register.categoriesReviewed===true&&validId(register.transferProofRef)&&
+      ![input.sourceRef,b01.sourceRef,register.sourceRef,register.classificationRef].map(id).includes(id(register.transferProofRef));
+   if(proofScope&&!proofReady)
+    add(0,'TRANSFER_PROOF_SOURCE','Cần chứng từ ghép chuyển tiền đã duyệt, dùng mã riêng với các nguồn soát xét.');
    for(const [i,r] of register.rows.entries()){
     const key=id(r?.id), n=amount(r?.amount);
     if(!validId(r?.id)||!validId(r?.cashAccount)||!date(r?.date)||r.date<scope.start||r.date>scope.end||
@@ -101,6 +111,16 @@ function reconcile(input){
     if(scopeClasses&&!cashCategories.has(r.category)){
      add(i+1,'CASH_CLASS_INCOMPLETE','Thiếu nhóm lưu chuyển đã đối chứng ở dòng: '+r.id+'.');
     }
+    if(proofReady&&r.category==='internal'){
+     if(!validId(r.transferGroup))add(i+1,'TRANSFER_PROOF_MISSING','Thiếu mã chứng từ ghép hai chân chuyển tiền: '+r.id+'.');
+     else{
+      const grp=id(r.transferGroup);
+      if(!proofPairs.has(grp))proofPairs.set(grp,[]);
+      proofPairs.get(grp).push({key,line:i+1,date:r.date,direction:r.direction,account:id(r.cashAccount),n});
+     }
+    }else if(proofReady&&r.transferGroup!==undefined){
+     add(i+1,'TRANSFER_PROOF_EXTRA','Chứng từ ghép chuyển nội bộ không được gắn vào khoản thanh toán bên ngoài.');
+    }
     const row=actual.get(key);
     if(!row)add(i+1,'CASH_REGISTER_MISSING','Thiếu dòng sổ tiền: '+r.id+'.');
     else if(row.date!==r.date||row.account!==id(r.cashAccount)||row.direction!==r.direction||row.n!==n)
@@ -109,12 +129,23 @@ function reconcile(input){
      add(row.line,'CASH_CLASS_MISMATCH','Nhóm lưu chuyển không khớp chứng từ phân loại độc lập ở dòng: '+r.id+'.');
    }
    for(const [key,r] of actual)if(!expected.has(key))add(r.line,'CASH_REGISTER_EXTRA','Dòng tiền không có trong sổ đối chiếu.');
+   if(proofReady){
+    for(const group of proofPairs.values()){
+     const [a,b]=group;
+     if(group.length!==2||a.date!==b.date||a.direction===b.direction||a.account===b.account||a.n!==b.n){
+      add(a.line,'TRANSFER_PROOF_SCOPE','Chỉ kiểm được hai chân cùng ngày, cùng số tiền, đối chiều và khác tài khoản.');
+     }else if(paired.get(a.key)!==b.key||paired.get(b.key)!==a.key){
+      add(a.line,'TRANSFER_PROOF_MISMATCH','Hai chân được ghép khác với chứng từ đối chứng, không được loại trừ như cặp đã xác nhận.');
+     }
+    }
+    transferPairsVerified=paired.size>0&&errors.length===0;
+   }
   }
  }
  const movement=classes.reduce((n,k)=>n+totals[k].net,0n);
  const calculatedClosing=opening+movement,difference=closing-calculatedClosing;
  if(difference!==0n)add(0,'UNBALANCED_B01','Số dư tính lại không khớp B01. Không tự tạo dòng cân đối.');
- return {ok:errors.length===0,registerVerified:register!==undefined&&errors.length===0,errors,opening,closing,calculatedClosing,difference,movement,totals,excluded,
+ return {ok:errors.length===0,registerVerified:register!==undefined&&errors.length===0,transferPairsVerified:transferPairsVerified&&errors.length===0,errors,opening,closing,calculatedClosing,difference,movement,totals,excluded,
   evidence:{movement:input.sourceRef,b01:b01.sourceRef,cashScopeRef:input.cashScopeRef},audit:audit.sort((a,b)=>a.line-b.line)};
 }
 return {classes,reconcile};
