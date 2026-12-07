@@ -3,7 +3,7 @@
 <title>Đối chiếu tệp B01a, Nhật ký chung và sao kê · Skill Kế Toán</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/kiem-bctc.css?v=20261207a">
 <script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/b03-direct-htkk-xlsx.js?v=20261207c" defer></script><script src="/b01a-htkk-xlsx.js?v=20261207b" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=20261207c" defer></script><script src="/kiem-bo-raw-ui.js?v=20261207c" defer></script></head>
+<script src="/b03-direct-htkk-xlsx.js?v=20261207c" defer></script><script src="/b01a-htkk-xlsx.js?v=20261207b" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=20261207d" defer></script><script src="/kiem-bo-raw-ui.js?v=20261207c" defer></script></head>
 <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT BCTC</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
 <main>
 <section class="hero htkk-hero"><div><p class="eyebrow">BẢN KIỂM TRA PHẠM VI HẸP</p><h1>Đối chiếu B01a, Nhật ký chung và sao kê</h1><p>Giữ nguyên bố cục B01a và S03a đúng mẫu; chỉ cần chuẩn hóa một workbook căn cứ ngân hàng. Không sửa tài liệu gốc, không gửi dữ liệu lên máy chủ.</p></div></section>
@@ -24,7 +24,7 @@
 <details><summary>Đối chiếu thêm mã dòng tiền B03 (tùy chọn)</summary>
 <p><label><input id="raw-with-class" type="checkbox"> Đọc PhanLoaiB03 trong Excel căn cứ (chọn cùng B03 trực tiếp); tải mẫu trống sau khi bật để thấy cột.</label></p>
 <p>Chỉ so [01] thu bán hàng, [02] chi nhà cung cấp hàng hóa/dịch vụ và [03] chi người lao động từ chứng từ đã rà. Dùng mã gốc dạng văn bản, không đoán từ diễn giải. Khoản không thuộc ba chỉ tiêu ghi NGOAI_PHAM_VI sau khi so chứng từ. Không tự loại chuyển nội bộ khi chưa có hai đầu hoặc suy mã từ tài khoản.</p>
-<p><label><input id="raw-class-full" type="checkbox"> Tôi đã kiểm toàn kỳ: cả ba chỉ tiêu không có phát sinh từ quỹ, tiền đang chuyển, tài khoản khác hay khoản cần phân bổ; nguồn đưa vào bao phủ toàn bộ cả ba chỉ tiêu.</label> Nếu chưa đủ căn cứ, để trống: chỉ cộng phần đã ghép, không báo khớp hoặc chênh toàn đơn vị.</p></details>
+<p><label><input id="raw-class-full" type="checkbox"> Tôi đã kiểm toàn kỳ: cả ba chỉ tiêu không có phát sinh từ quỹ, tiền đang chuyển, tài khoản khác hay khoản cần phân bổ; nguồn đưa vào bao phủ toàn bộ cả ba chỉ tiêu.</label> Nếu còn dòng NGOAI_PHAM_VI hoặc chưa đủ căn cứ, để trống: chỉ cộng phần đã ghép, không báo khớp hoặc chênh toàn đơn vị.</p></details>
 <p><label><input id="raw-confirm" type="checkbox"> Tôi xác nhận ba nguồn đầy đủ trong phạm vi trên, số dư lấy độc lập và khóa ghép đã so theo chứng từ.</label></p>
 <button type="button" id="raw-run" class="action">Chạy đối chiếu</button>
 </section>

@@ -59,7 +59,7 @@ def bank(d,name,mode='base'):
        t=w.create_sheet('PhanLoaiB03')
        t.append(['ma_sao_ke','dong_nhat_ky','so_chung_tu','ma_b03','tham_chieu_chung_tu','nguoi_ra_soat'])
        t.append(['0007',10,'00042','01','THU-1','KS1'])
-       t.append(['7',13,'42' if mode!='class-key' else '00042','02','NCC-2','KS1'])
+       t.append(['7',13,'42' if mode!='class-key' else '00042','NGOAI_PHAM_VI' if mode=='class-excluded-supplier' else '02','NCC-2','KS1'])
        if mode!='class-omit':
         t.append(['P-02',15,'00043','NGOAI_PHAM_VI' if mode=='class-other' else '01' if mode=='class-dir' else '03','LUONG-3','KS1'])
        if mode=='class-dup':t.append(['P-02',15,'00043','03','LUONG-3','KS1'])
@@ -82,7 +82,7 @@ try:
     wrong=nkc(d,'wrongJournal',unit='ĐƠN VỊ KHÁC')
     nofoot=nkc(d,'withoutFooter',footer=False)
     unbalanced=nkc(d,'halfVoucher',imbalance=True)
-    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other')}
+    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier')}
     browser=p.chromium.launch(executable_path=str(chrome.resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':840})
     faults=[];outside=[]
@@ -166,12 +166,19 @@ try:
     assert all(l[0]=='Một phần, không kết luận' and l[4] is None for l in lines) and lines[2][3] is None;w.close()
     w=verify('class-other','Không thấy sai lệch',bfile='b03-class-ok.xlsx',b03=True,cls=True)
     assert list(w['VungCanCu'].values)[-1][4]=='NGOAI_PHAM_VI';w.close()
+    w=verify('class-excluded-supplier','Không thấy sai lệch',bfile='b03-class-excluded-swap.xlsx',b03=True,cls=True)
+    lines=list(w['B03PhanLoai'].values)[1:]
+    assert lines[1][0]=='Một phần, không kết luận' and lines[1][3:5]==(None,None)
+    assert all(l[0]=='Khớp' for l in list(w['B03TrucTiep'].values)[1:])
+    assert any(l[4]=='NGOAI_PHAM_VI' and l[7]==-11*m for l in list(w['VungCanCu'].values)[1:]);w.close()
+    verify('class-excluded-supplier','không xác nhận đối chứng đầy đủ',bfile='b03-class-excluded-swap.xlsx',
+           b03=True,cls=True,full=True,out=False)
     verify('class-omit','Chưa đủ căn cứ',bfile='b03-class-ok.xlsx',b03=True,cls=True,full=True,out=False)
     for label,error in [('class-key','khóa sao kê'),('class-dir','chiều giao dịch'),('class-dup','bị lặp'),('class-number','PhanLoaiB03!D2')]:
       verify(label,error,bfile='b03-class-ok.xlsx',b03=True,cls=True,out=False)
     assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
     assert not outside and not faults,(outside,faults)
     browser.close()
-    print('35 Chromium cases including 9 classification checks, 18 actual exports plus blank reopened; no network.')
+    print('37 Chromium cases including 11 classification checks, 19 actual exports plus blank reopened; no network.')
 finally:
     srv.shutdown();srv.server_close()

@@ -126,6 +126,8 @@ const RawBundle=(()=>{
     value:m.bank.sum*(keys[code]==='RA'?-1n:1n)});
   }
   if(!usedBank.size)throw Error('PhanLoaiB03 chưa có dòng đã đối chứng.');
+  if(complete&&excluded.length)
+   throw Error(excluded[0].sheet+': không xác nhận đối chứng đầy đủ khi còn dòng NGOAI_PHAM_VI. Bỏ xác nhận toàn kỳ để xem phần đã đối chứng và giữ vết chứng từ.');
   if(complete&&(matched.count!==0||usedBank.size!==okSource.size))
    throw Error('Chưa đủ căn cứ để đối chiếu tổng ba mã: phải ghép, phân loại toàn bộ giao dịch trong phạm vi và xử lý sai lệch B01a/ngân hàng.');
   for(const [code,a] of Object.entries(results)){
