@@ -106,7 +106,7 @@ const InvoiceCumulative=(()=>{
    const different=group.some(x=>x.sha!==r.sha||keys.some(k=>k!=='source'&&x[k]!==r[k]));
    if(different){for(const row of group)problems.push({r:row,reason:'Cùng mã hóa đơn nhưng khác XML hoặc trường nguồn.'});continue;}
    repeats+=group.length-1;
-   const ourSell=norm(r.mst_ban)===curr.taxpayer, ourBuy=norm(r.mst_mua)===curr.taxpayer;
+   const ourSell=norm(r.mst_ban)===curr.taxpayer, ourBuy=mst.test(r.mst_mua)&&norm(r.mst_mua)===curr.taxpayer;
    const dir=ourSell!==ourBuy?(ourSell?'BAN':'MUA'):'';
    const values=[r.tien_hang,r.tien_thue,r.tong].map(I.money);
    let vat;

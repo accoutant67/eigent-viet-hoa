@@ -110,3 +110,30 @@ test('fractional source totals reach Excel as exact text and later integer total
  assert.equal(serialize.workbook(x,fake).NhomMaGoc[1][3],'100.25');
  assert.equal(serialize.workbook(y,fake).NhomMaGoc[1][4],10);
 });
+
+test('resumed Q4 purchase needs a well-formed buyer MST before hyphen normalization',()=>{
+ const incoming=(no,day,buyer,amount)=>draft(no,{ngay:day,mst_ban:'0000000002',mst_mua:buyer,
+  tien_hang:amount,tong:amount,rateEvidence:groups([['0%',amount,'0']])});
+ const ready=L.review(scope,[incoming('401','2026-10-01','0000000001','500000')]);
+ const start=L.reopen(Object.entries(L.workbook(ready)).map(([name,rows])=>({name,rows})),scope);
+ const result=L.review(scope,[...start,
+  incoming('402','2026-12-31','00000-00001','400000'),
+  incoming('403','2027-01-01','0000000001','800000'),
+  incoming('404','2026-12-31','0000000009','700000')]);
+ assert.deepEqual(result.totals.MUA,{base:50000000n,tax:0n,gross:50000000n,count:1});
+ assert.equal(result.problems.length,3);
+ assert.match(result.problems.find(p=>p.r.so==='402').reason,/MST/);
+ assert.deepEqual(L.workbook(result).TongHop[3],['MUA',1,'500000','0','500000']);
+ assert.equal(result.taxReady,false);
+});
+
+test('valid branch spellings match exactly; blank or foreign buyer does not block seller scope',()=>{
+ const x=L.review(L.scope('0000000001-001','2026-Q4'),[
+  draft('411',{mst_ban:'0000000002',mst_mua:'0000000001-001'}),
+  draft('412',{mst_ban:'0000000002',mst_mua:'0000000001001'}),
+  draft('413',{mst_ban:'0000000002',mst_mua:'0000000001'})
+ ]);
+ assert.equal(x.totals.MUA.count,2);assert.equal(x.problems.length,1);
+ const y=L.review(scope,[draft('414',{mst_mua:''}),draft('415',{mst_mua:'FOREIGN-789'}),draft('416',{mst_mua:'0000000001'})]);
+ assert.equal(y.totals.BAN.count,2);assert.equal(y.problems.length,1);
+});
