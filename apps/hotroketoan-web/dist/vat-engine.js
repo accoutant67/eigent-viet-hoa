@@ -88,6 +88,8 @@ const VatDraft=(()=>{
     e.push('Thuế suất nguồn ghi 5%; cặp mã 01/GTGT TT80 phải là [30]/[31]. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
    if(ver==='TT80'&&dir==='Bán'&&/^0(?:[.,]0+)?\s*%$/u.test(declaredRate)&&(code!=='29'||taxCode!==''))
     e.push('Thuế suất nguồn ghi 0%; 01/GTGT TT80 dùng [29], không điền mã thuế. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
+   if(ver==='TT80'&&dir==='Bán'&&/^10(?:[.,]0+)?\s*%$/u.test(declaredRate)&&(code!=='32'||taxCode!=='33'))
+    e.push('Thuế suất nguồn ghi 10%; 01/GTGT TT80 dùng [32]/[33]. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
    if(declaredRate.length>64)e.push('Thuế suất nguồn vượt 64 ký tự; kiểm chứng từ trước khi so tiếp.');
    if(!taxCode&&vat>0)e.push('Có thuế nhưng không có chỉ tiêu thuế');
    checked.push({ref:r.ref,day,series,no,sell,buy,dir,key,code,taxCode,net,vat,gross,declaredRate,e});
