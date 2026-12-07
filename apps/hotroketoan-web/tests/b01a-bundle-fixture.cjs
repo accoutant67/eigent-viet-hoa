@@ -35,6 +35,10 @@ function copy(mode){
     56:0,57:0,58:64,59:-10,60:0,61:54,62:75,63:120,64:0,65:195};
    for(const [r,v] of Object.entries(estimates)){b('R'+r,v*1e6);b('W'+r,0);}
    for(const [r,v] of [[40,20],[41,-15],[47,5],[62,5],[63,115],[65,120]])b('W'+r,v*1e6);
+   if(mode.startsWith('b03-class-')){
+    b('R41',-11e6);b('R42',-4e6);b('R46',-8e6);
+    if(mode==='b03-class-swap'){b('R41',-12e6);b('R42',-3e6);}
+   }
    if(mode==='b03-uncached')delete a.R47.v;
    if(mode==='b03-cross-groups'){b('R41',-25e6);b('R49',-15e6);}
    if(mode==='b03-same-group'){b('R41',-16e6);b('R42',-7e6);}
@@ -67,5 +71,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect'].map(x=>'b03-'+x)])
+for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

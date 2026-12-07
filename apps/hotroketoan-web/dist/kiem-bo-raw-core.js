@@ -1,6 +1,7 @@
 'use strict';
 /* One account, three sources. Exact evidence mapping only; no automatic matching or posting. */
 const RawBundle=(()=>{
+ const classCols=['ma_sao_ke','dong_nhat_ky','so_chung_tu','ma_b03','tham_chieu_chung_tu','nguoi_ra_soat'];
  const specs={
   PhamVi:['mst','tu_ngay','den_ngay','tien_te','ma_tai_khoan','tk_nhat_ky'],
   SoDu:['dau_ky_sao_ke','cuoi_ky_sao_ke','dau_ky_so','cuoi_ky_so'],
@@ -16,12 +17,13 @@ const RawBundle=(()=>{
  };
  const pair=(x,y)=>JSON.stringify([x,y]);
  function evidence(book){
-  const names=Object.keys(specs);
+  const names=Object.keys(specs), cls='PhanLoaiB03', withClass=Array.isArray(book)&&book.some(s=>s.name===cls);
+  if(withClass)names.push(cls);
   if(!Array.isArray(book)||book.length!==names.length||names.some(n=>book.filter(s=>s.name===n).length!==1))
-   throw Error('Excel căn cứ cần đúng bốn sheet: '+names.join(', ')+'.');
+   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03 (tùy chọn).');
   const parsed={};
   for(const sh of book){
-   const cols=specs[sh.name], rows=sh.rows;
+   const cols=specs[sh.name]??classCols, rows=sh.rows;
    if(rows.length>10001||!rows[0]||rows[0].length!==cols.length||!cols.every((k,i)=>val(rows[0][i])===k))
     throw Error(sh.name+': tiêu đề, vị trí cột hoặc số dòng không đúng khung.');
    parsed[sh.name]=rows.slice(1).flatMap((row,i)=>{
@@ -37,7 +39,7 @@ const RawBundle=(()=>{
    !id.test(s.ma_tai_khoan)||!/^112[0-9A-Za-z./-]{1,32}$/.test(s.tk_nhat_ky))
    throw Error('PhamVi: yêu cầu cùng MST, năm dương lịch trọn kỳ, VND, mã ngân hàng và tài khoản sổ chi tiết dưới 112.');
   if(parsed.SoDu.length!==1)throw Error('SoDu cần một dòng số dư đầy đủ, lấy sao kê và sổ kế toán từ hai nguồn độc lập.');
-  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu};
+  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null};
  }
  function compare(b01, journal, e){
   const {scope:s,balances:z,bank,links}=e,year=s.den_ngay.slice(0,4);
@@ -99,6 +101,40 @@ const RawBundle=(()=>{
   return {scope:s,b01,checks,rows,count:rows.filter(x=>!x.ok).length+checks.filter(x=>!x.ok).length+b01.differences,
    values:positions,source:{journal:journal.name+'/'+journal.sheet,bank:e.name},fullBctcValidated:false};
  }
- return {specs,evidence,compare};
+ function classification(b03,matched,records,complete){
+  const keys={'01':'VAO','02':'RA','03':'RA'}, result=[], excluded=[];
+  if(!b03||!records)throw Error('Cần chọn B03 trực tiếp và có sheet PhanLoaiB03 để so phân loại.');
+  const okSource=new Map(matched.rows.filter(x=>x.ok).map(x=>[x.code,x]));
+  const usedBank=new Set(),results=Object.fromEntries(Object.keys(keys).map(k=>[k,{amount:0n,refs:[]}]));
+  for(const z of records){
+   const [k,d,v,code,ref,who]=classCols.map(c=>z[c]);
+   const m=okSource.get(k);
+   if(!m||m.mapping.dong_nhat_ky!==d||m.journal.chung_tu!==v||usedBank.has(k))
+    throw Error(z.loc+': khóa sao kê/dòng Nhật ký/số chứng từ lệch, chưa khớp hoặc bị lặp.');
+   if(!id.test(ref)||!id.test(who)||!(Object.hasOwn(keys,code)||code==='NGOAI_PHAM_VI'))
+    throw Error(z.loc+': cần mã 01/02/03/NGOAI_PHAM_VI, tham chiếu chứng từ và mã người rà soát.');
+   usedBank.add(k);
+   if(code==='NGOAI_PHAM_VI'){
+    excluded.push({sheet:z.loc,bank:k,journal:m.journal.loc,voucher:v,code,reference:ref,reviewedBy:who,
+     value:m.bank.sum*(m.bank.chieu==='RA'?-1n:1n)});
+    continue;
+   }
+   if(m.bank.chieu!==keys[code])throw Error(z.loc+': chiều giao dịch không khớp chỉ tiêu ['+code+'].');
+   const part=results[code];
+   part.amount+=m.bank.sum*(keys[code]==='RA'?-1n:1n);
+   part.refs.push({sheet:z.loc,bank:k,journal:m.journal.loc,voucher:v,code,reference:ref,reviewedBy:who,
+    value:m.bank.sum*(keys[code]==='RA'?-1n:1n)});
+  }
+  if(!usedBank.size)throw Error('PhanLoaiB03 chưa có dòng đã đối chứng.');
+  if(complete&&(matched.count!==0||usedBank.size!==okSource.size))
+   throw Error('Chưa đủ căn cứ để đối chiếu tổng ba mã: phải ghép, phân loại toàn bộ giao dịch trong phạm vi và xử lý sai lệch B01a/ngân hàng.');
+  for(const [code,a] of Object.entries(results)){
+   const b=b03.labels[code], delta=complete?b.amount-a.amount:null;
+   result.push({code,reported:b.amount,covered:complete||a.refs.length?a.amount:null,observed:complete?delta:null,cell:b.cell,
+    complete,trace:a.refs,missing:complete&&delta!==0n});
+  }
+  return {results:result,excluded};
+ }
+ return {specs,classCols,evidence,compare,classification};
 })();
 if(typeof module!=='undefined')module.exports=RawBundle;

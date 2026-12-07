@@ -55,6 +55,15 @@ def bank(d,name,mode='base'):
     else:
         lk.append(['7',13,'42'])
         if mode!='missing':lk.append(['P-02',15,'00043'])
+    if mode.startswith('class-'):
+       t=w.create_sheet('PhanLoaiB03')
+       t.append(['ma_sao_ke','dong_nhat_ky','so_chung_tu','ma_b03','tham_chieu_chung_tu','nguoi_ra_soat'])
+       t.append(['0007',10,'00042','01','THU-1','KS1'])
+       t.append(['7',13,'42' if mode!='class-key' else '00042','02','NCC-2','KS1'])
+       if mode!='class-omit':
+        t.append(['P-02',15,'00043','NGOAI_PHAM_VI' if mode=='class-other' else '01' if mode=='class-dir' else '03','LUONG-3','KS1'])
+       if mode=='class-dup':t.append(['P-02',15,'00043','03','LUONG-3','KS1'])
+       if mode=='class-number':t['D2']=1;t['D2'].number_format='00'
     f=d/(name+'.xlsx');w.save(f);return f
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -73,7 +82,7 @@ try:
     wrong=nkc(d,'wrongJournal',unit='ĐƠN VỊ KHÁC')
     nofoot=nkc(d,'withoutFooter',footer=False)
     unbalanced=nkc(d,'halfVoucher',imbalance=True)
-    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked')}
+    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other')}
     browser=p.chromium.launch(executable_path=str(chrome.resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':840})
     faults=[];outside=[]
@@ -81,11 +90,16 @@ try:
     page.on('request',lambda r:outside.append(r.url) if not r.url.startswith(url+'/') else None)
     page.goto(url+'/kiem-bo-raw.html')
     f=lambda x:page.locator('#raw-'+x)
-    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False):
+    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False,cls=False,full=False):
       f('b01').set_input_files([])
       f('b01').set_input_files(d/bfile);f('nkc').set_input_files(j);f('evidence').set_input_files(cases[mode])
       expect(f('save')).to_be_disabled()
-      expect(f('confirm')).not_to_be_checked();f('with-b03').set_checked(b03);f('confirm').check();f('run').click()
+      expect(f('confirm')).not_to_be_checked();f('with-b03').set_checked(b03)
+      if cls or f('with-class').is_checked():
+        tab=page.get_by_text('Đối chiếu thêm mã dòng tiền B03 (tùy chọn)',exact=True)
+        if not f('with-class').is_visible():tab.click()
+        f('with-class').set_checked(cls);f('class-full').set_checked(full)
+      f('confirm').check();f('run').click()
       expect(f('status')).to_contain_text(note)
       if not out:
         expect(f('save')).to_be_disabled();return None
@@ -139,9 +153,25 @@ try:
     w=verify('base','Không thấy sai lệch',bfile='b03-sign.xlsx',b03=False)
     assert 'B03TrucTiep' not in w.sheetnames;w.close()
     verify('base','sai dấu',bfile='b03-sign.xlsx',b03=True,out=False)
+    w=verify('class-good','Không thấy sai lệch',bfile='b03-class-ok.xlsx',b03=True,cls=True,full=True)
+    lines=list(w['B03PhanLoai'].values)[1:];assert [(l[1],l[2],l[3],l[4]) for l in lines]==[
+      ('01',70*m,70*m,0),('02',-11*m,-11*m,0),('03',-4*m,-4*m,0)]
+    assert w['VungCanCu']['D2'].value=='00042' and w['VungCanCu']['E2'].value=='01'; w.close()
+    w=verify('class-good','Có 2 sai lệch',bfile='b03-class-swap.xlsx',b03=True,cls=True,full=True)
+    lines=list(w['B03PhanLoai'].values)[1:]
+    assert [(l[1],l[4],l[5].split('!')[1]) for l in lines if l[0]=='Cần rà']==[('02',-m,'R41'),('03',m,'R42')]
+    assert all(l[0]=='Khớp' for l in list(w['B03TrucTiep'].values)[1:]);w.close()
+    w=verify('class-omit','Không thấy sai lệch',bfile='b03-class-swap.xlsx',b03=True,cls=True)
+    lines=list(w['B03PhanLoai'].values)[1:]
+    assert all(l[0]=='Một phần, không kết luận' and l[4] is None for l in lines) and lines[2][3] is None;w.close()
+    w=verify('class-other','Không thấy sai lệch',bfile='b03-class-ok.xlsx',b03=True,cls=True)
+    assert list(w['VungCanCu'].values)[-1][4]=='NGOAI_PHAM_VI';w.close()
+    verify('class-omit','Chưa đủ căn cứ',bfile='b03-class-ok.xlsx',b03=True,cls=True,full=True,out=False)
+    for label,error in [('class-key','khóa sao kê'),('class-dir','chiều giao dịch'),('class-dup','bị lặp'),('class-number','PhanLoaiB03!D2')]:
+      verify(label,error,bfile='b03-class-ok.xlsx',b03=True,cls=True,out=False)
     assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
     assert not outside and not faults,(outside,faults)
     browser.close()
-    print('26 Chromium cases including 13 B03 checks, 14 actual exports plus blank reopened; no network.')
+    print('35 Chromium cases including 9 classification checks, 18 actual exports plus blank reopened; no network.')
 finally:
     srv.shutdown();srv.server_close()

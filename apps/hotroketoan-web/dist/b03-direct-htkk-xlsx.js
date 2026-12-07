@@ -56,7 +56,7 @@ const B03DirectHtkkXlsx=(()=>{
    if(codes.has(code)&&rows[Number(addr.slice(1))]?.[0]!==code)
     throw Error('B03 trực tiếp: trùng mã ['+code+'] tại '+addr+'.');
   }
-  const checks=[], code=r=>rows[r][0], loc=refs=>refs.map(ref=>path+'!'+ref).join(' | ');
+  const labels={}, checks=[], code=r=>rows[r][0], loc=refs=>refs.map(ref=>path+'!'+ref).join(' | ');
   function add(name,period,observed,expected,source){
    checks.push({name,period,observed,expected,delta:observed-expected,ok:observed===expected,source});
   }
@@ -76,11 +76,12 @@ const B03DirectHtkkXlsx=(()=>{
    for(const [r,children] of Object.entries(parts))
     add('Kiểm tổng ['+code(r)+']',period,amount[r],children.reduce((v,j)=>v+amount[j],0n),loc([col+r,...children.map(j=>col+j)]));
    if(col==='R'){
+    for(const r of [40,41,42])labels[code(r)]={amount:amount[r],cell:loc([col+r])};
     add('[60] B03 = [110] đầu năm B01a',period,amount[63],b01.amounts['110'].opening,loc(['R63'])+' | '+b01.path+'!W40');
     add('[70] B03 = [110] cuối năm B01a',period,amount[65],b01.amounts['110'].closing,loc(['R65'])+' | '+b01.path+'!R40');
    }
   }
-  return {checks,differences:checks.filter(c=>!c.ok).length,path,classificationVerified:false};
+  return {checks,labels,differences:checks.filter(c=>!c.ok).length,path,classificationVerified:false};
  }
  return {compare,rows,markers};
 })();

@@ -5,9 +5,11 @@
  const mk=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
  const pretty=x=>typeof x==='bigint'?fmt.format(x):x??'';
  function clear(){epoch++;current=null;save.disabled=true;run.disabled=false;result.replaceChildren();status.textContent='Chưa kiểm.';}
- labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;clear();}));
+ labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;$('class-full').checked=false;clear();}));
  confirmed.addEventListener('change',clear);
- $('with-b03').addEventListener('change',clear);
+ $('with-b03').addEventListener('change',()=>{$('with-class').checked=false;$('class-full').checked=false;clear();});
+ $('with-class').addEventListener('change',()=>{$('class-full').checked=false;clear();});
+ $('class-full').addEventListener('change',clear);
  async function loaded(file){
   if(!file||!/\.xlsx$/i.test(file.name)||!file.size||file.size>5*1024*1024)
     throw Error('Mỗi nguồn cần một Excel .xlsx, không rỗng, tối đa 5 MiB.');
@@ -23,7 +25,7 @@
  async function bankRead(file){
   const data=await loaded(file), found=r.evidence(data.tables);
   for(const sh of data.tables){
-   const t=data.native.Sheets[sh.name], cols=r.specs[sh.name];
+   const t=data.native.Sheets[sh.name], cols=r.specs[sh.name]??r.classCols;
    if(!t)throw Error('Không kiểm được kiểu dữ liệu của sheet '+sh.name+'.');
    for(let i=1;i<sh.rows.length;i++){
     const row=sh.rows[i];
@@ -58,6 +60,10 @@
  const movement=['Trạng thái','Mã sao kê','Lý do','Sheet/dòng sao kê','Ngày sao kê','Chiều sao kê','Tiền sao kê','Sheet/dòng Nhật ký','Số chứng từ','Ngày ghi sổ','Chiều sổ','Tiền trong sổ','Dòng ghép'];
  const sumRow=x=>[x.ok?'Khớp':'Cần rà',x.name,x.observed,x.expected,x.delta,x.source];
  const b01Row=x=>sumRow({...x,name:x.period+' · '+x.name,source:x.source.join(' | ')});
+ const classCols=['Trạng thái','Chỉ tiêu','Năm nay trên B03','Tổng có căn cứ','Chênh lệch','Ô B03'];
+ const clsRow=x=>[x.complete?(x.missing?'Cần rà':'Khớp trong phạm vi đã xác nhận'):'Một phần, không kết luận',x.code,x.reported,x.covered,x.observed,x.cell];
+ const clsTrace=['Dòng nguồn','Mã sao kê','Dòng nhật ký','Số chứng từ','Chỉ tiêu','Tham chiếu','Mã người rà','Số có dấu'];
+ const clsDetail=x=>[x.sheet,x.bank,x.journal,x.voucher,x.code,x.reference,x.reviewedBy,x.value];
  const trace=x=>[x.ok?'Khớp':'Cần rà',x.code,x.reason,x.bank?.loc??'',x.bank?.ngay??'',x.bank?.chieu??'',x.bank?.sum??'',
    x.journal?.loc??'',x.journal?.chung_tu??'',x.journal?.ngay??'',x.journal?.dir??'',x.journal?.sum??'',x.mapping?.loc??''];
  function table(title,head,rows){
@@ -79,15 +85,20 @@
     {...VatInput,numberFormats:XLSX.SSF.get_table(),isDateFormat:XLSX.SSF.is_date});
    if(at!==epoch)return;
    const x=r.compare(b,j,ev);
+   if($('with-class').checked){
+    x.classified=r.classification(b.b03,x,ev.classified,$('class-full').checked);
+    x.count+=x.classified.results.filter(q=>q.missing).length;
+   }
    if(b.b03)x.count+=b.b03.differences;
    status.textContent=x.count?'Có '+x.count+' sai lệch hoặc dòng thiếu căn cứ.':'Không thấy sai lệch trong các phép kiểm này.';
    result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
    table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
    if(b.b03)table('B03 trực tiếp: công thức và nối tiền với B01a',sums,b.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
    table('Kiểm số dư và phát sinh ngân hàng',sums,x.checks.map(sumRow));
+   if(x.classified) table('Kiểm theo chứng từ đã phân loại: [01], [02], [03] năm nay',classCols,x.classified.results.map(clsRow));
    const misses=x.rows.filter(z=>!z.ok), display=misses.length?misses:x.rows;
    if(display.length)table('Dòng giao dịch đã kiểm · xem tối đa 25 dòng',movement,display.slice(0,25).map(trace));
-   result.append(mk('p','[110] chỉ là tổng tiền và tương đương tiền của B01a; không đối chiếu với một tài khoản. Chưa kiểm B02/B09 hay phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.'));
+   result.append(mk('p','[110] là tổng tiền toàn đơn vị, không dùng cho một tài khoản. Chưa kiểm B02/B09. '+(x.classified?'Chỉ kiểm phân loại ba mã được chọn; không chứng nhận các mã khác hoặc bộ BCTC.':'Chưa kiểm phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.')));
    current=x;save.disabled=false;
   }catch(e){if(at===epoch)status.textContent='Chưa kiểm được: '+e.message;}
   finally{if(at===epoch)run.disabled=false;}
@@ -99,11 +110,12 @@
    PhamVi:[['Trường','Giá trị'],...Object.entries(x.scope).filter(([k])=>k!=='loc'),
     ['B01a',x.b01.source+' / '+x.b01.sheet],['Nhật ký',x.source.journal],['Căn cứ ngân hàng',x.source.bank],
     ['Giới hạn','Không xác nhận toàn bộ BCTC hay phân loại dòng tiền; không dùng [110] cho một tài khoản, không ký/nộp.']],
-   B01a:[sums,...x.b01.checks.map(b01Row)],...x.b01.b03?{B03TrucTiep:[sums,...x.b01.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))]}:{},NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)]
+   B01a:[sums,...x.b01.checks.map(b01Row)],...x.b01.b03?{B03TrucTiep:[sums,...x.b01.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))]}:{},NganHang:[sums,...x.checks.map(sumRow)],GiaoDich:[movement,...x.rows.map(trace)],
+   ...(x.classified?{B03PhanLoai:[classCols,...x.classified.results.map(clsRow)],VungCanCu:[clsTrace,...x.classified.results.flatMap(y=>y.trace.map(clsDetail)),...x.classified.excluded.map(clsDetail)]}:{})
   });}catch(e){status.textContent='Chưa xuất được: '+e.message;}
  };
  $('blank').onclick=()=>{
-  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries(r.specs).map(([k,h])=>[k,[h]])));}
+  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries({...r.specs,...($('with-class').checked?{PhanLoaiB03:r.classCols}:{})}).map(([k,h])=>[k,[h]])));}
   catch(e){status.textContent='Chưa tải được mẫu: '+e.message;}
  };
 })();
