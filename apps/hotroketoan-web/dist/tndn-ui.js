@@ -37,7 +37,7 @@
    }
   }
  }
- async function readNativeAmounts(file){
+ async function readNativeColumns(file){
   let raw, modelName;
   const reader={zipReader:VatInput.zipReader,async getSheets(checked){
    raw=await checked.arrayBuffer();
@@ -48,12 +48,21 @@
   // fromRows counts actual row numbers even when header is preceded by title or blank lines.
   const head=parsed.find(r=>TndnCore.header.every(k=>r.some(v=>String(v??'').trim().toLowerCase()===k)));
   const amountCol=head?.findIndex(v=>String(v??'').trim().toLowerCase()==='so_tien')??-1;
-  if(amountCol<0)throw Error('Không đối chiếu được cột số tiền trên Excel.');
-  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const idCol=head?.findIndex(v=>String(v??'').trim().toLowerCase()==='ma_ban_ghi')??-1;
+  if(amountCol<0||idCol<0)throw Error('Không đối chiếu được cột mã bản ghi và số tiền trên Excel.');
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:true});
   const sheet=book.Sheets[modelName];
   if(!sheet||book.SheetNames.length!==1)throw Error('Không đối chiếu được kiểu ô của tệp.');
   for(const row of rows){
-   if(row.fileError||!row.so_tien)continue;
+   if(row.fileError)continue;
+   if(row.ma_ban_ghi){
+    const idAddress=XLSX.utils.encode_cell({r:row.line-1,c:idCol}),id=sheet[idAddress];
+    if(!id||id.f||id.t!=='s'||typeof id.v!=='string'||id.v.trim()!==row.ma_ban_ghi){
+     row.fileError='Ô '+idAddress+' (ma_ban_ghi) phải là Văn bản, không dùng ô số hoặc công thức. Đối chiếu mã gốc và gõ lại, giữ số 0 đầu.';
+     continue;
+    }
+   }
+   if(!row.so_tien)continue;
    const address=XLSX.utils.encode_cell({r:row.line-1,c:amountCol}), cell=sheet[address];
    if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
     row.fileError='Ô '+address+' của cột số tiền có định dạng ngày/giờ. Xác minh và nhập lại số gốc; không chỉ đổi định dạng ô.';
@@ -69,7 +78,7 @@
    const rows=[];
    for(const f of a){
     try{
-     rows.push(...await readNativeAmounts(f));
+     rows.push(...await readNativeColumns(f));
     } catch(e){rows.push({source:f.name,line:0,fileError:e.message||'Không đọc được tệp'});}
     if(generation!==seq)return;
     if(rows.length>20000)throw Error('Vượt 20.000 dòng; chia thành nhiều đợt.');
