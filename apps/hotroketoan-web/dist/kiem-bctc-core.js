@@ -101,6 +101,9 @@ function examine(data){
  for(let i=0;i<2;i++){
   const title=i===0?'đầu kỳ':'cuối kỳ';
   diff('Tài sản = Nợ phải trả + Vốn chủ sở hữu · '+title,debit('TAI_SAN',i),debit('NO_PHAI_TRA',i)+debit('VON_CHU',i),src('TAI_SAN','NO_PHAI_TRA','VON_CHU'));
+  const allCash=debit('TIEN_VA_TUONG_DUONG',i), assets=debit('TAI_SAN',i);
+  checks.push({label:'Rà tiền và tương đương vượt tổng tài sản · '+title,actual:allCash,expected:assets,
+   delta:allCash>assets?allCash-assets:0n,source:src('TIEN_VA_TUONG_DUONG','TAI_SAN'),ok:allCash<=assets});
   guard('Tổng tiền và tương đương không thấp hơn khoản tiền gửi riêng · '+title,debit('TIEN_VA_TUONG_DUONG',i)>=bookBank[i],src('TIEN_VA_TUONG_DUONG','TIEN_GUI_TK_KIEM'));
   diff('Tiền gửi BCTC khớp sao kê · '+title,bookBank[i],i===0?start:end,bookBank[2]+' | '+bal.loc);
  }
