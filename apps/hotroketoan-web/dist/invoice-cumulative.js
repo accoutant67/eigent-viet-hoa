@@ -68,7 +68,8 @@ const InvoiceCumulative=(()=>{
  function review(sc, records, manifest=null){
   if(!Array.isArray(records)||records.length>limit)throw Error('Sổ lũy kế tối đa 5.000 hồ sơ.');
   const curr=scope(sc.taxpayer,sc.period), inPeriod=I.period(curr.period);
-  const names=new Map(), grouped=new Map(), problems=[];
+  const names=new Map(), byDigest=new Map(), grouped=new Map(), problems=[];
+  const digestFields=keys.filter(k=>k!=='source'&&k!=='sha');
   for(const source of records){
    const r=safe(source);
    const seenKey=JSON.stringify([r.source,r.sha]), sig=JSON.stringify(r);
@@ -76,6 +77,12 @@ const InvoiceCumulative=(()=>{
     if(names.get(seenKey).sig!==sig)throw Error('Dòng lũy kế bị sửa hoặc mâu thuẫn với dấu XML.');
     continue;
    }
+   // One XML byte sequence must not resolve to different records after resuming from Excel.
+   // The stored digest is not a signature; this only detects contradictions in this run.
+   const digestRecord=byDigest.get(r.sha);
+   if(digestRecord&&digestFields.some(k=>digestRecord[k]!==r[k]))
+    throw Error('Hai dòng cùng dấu XML nhưng khác dữ liệu: '+digestRecord.source+' và '+r.source+'. Kiểm tra lại bảng lũy kế và XML gốc.');
+   if(!digestRecord)byDigest.set(r.sha,r);
    names.set(seenKey,{r,sig});
    const k=r.error?'':identity(r);
    if(!k){problems.push({r,reason:r.error||'Thiếu mã định danh/model hóa đơn.'});continue;}

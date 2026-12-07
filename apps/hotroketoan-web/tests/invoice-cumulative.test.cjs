@@ -3,7 +3,7 @@ const {test}=require('node:test'), assert=require('node:assert/strict');
 const L=require('../dist/invoice-cumulative.js');
 const scope=L.scope('0000000001','2026-Q4');
 const draft=(no,extra={})=>({
- source:'a-'+no+'.xml', sha:no.padStart(64,'0'), ngay:'2026-10-01',so:no,ky_hieu:'C26TAA',mau_so:'1',
+ source:'a-'+no+'.xml', sha:require('node:crypto').createHash('sha256').update(no).digest('hex'), ngay:'2026-10-01',so:no,ky_hieu:'C26TAA',mau_so:'1',
  mst_ban:'0000000001',mst_mua:'0000000002',tien_te:'VND',tien_hang:'100',tien_thue:'0',tong:'100',
  rateEvidence:'{"codes":["0%"],"incomplete":false}',error:'',...extra
 });
@@ -83,4 +83,16 @@ test('changed rate summaries cannot be imported back as raw evidence',()=>{
  const sheets=Object.entries(result).map(([name,rows])=>({name,rows}));
  const y=L.review(scope,L.reopen(sheets,scope));
  assert.equal(L.workbook(y).NhomMaGoc[1][4],50000);
+});
+test('the same XML hash cannot be resumed as two different invoices after an Excel edit',()=>{
+ const source=draft('7',{tien_hang:'400000',tong:'400000'});
+ // Keep original digest, but edit the saved row to a different invoice number and filename.
+ const changed={...source,so:'8',source:'renamed.xml'};
+ assert.throws(()=>L.review(scope,[changed,source]),/cùng dấu XML nhưng khác dữ liệu/);
+ assert.throws(()=>L.review(scope,[source,changed]),/cùng dấu XML nhưng khác dữ liệu/);
+ const copy={...source,source:'renamed.xml'};
+ const legal=L.review(scope,[source,copy,draft('8')]);
+ assert.equal(legal.totals.BAN.count,2);
+ assert.equal(legal.totals.BAN.base,40010000n);
+ assert.equal(legal.repeats,1);
 });

@@ -14,3 +14,18 @@ Bản thử soát xét, không phát hành. Chọn MST, tháng/quý; đọc nhi�
 - Excel ghi ô số thật cho tiền nhóm trong miền tối đa 15 chữ số tính cả phần lẻ; số vượt miền ghi chuỗi để không mất chính xác. Hai bảng kết quả được tính lại từ nhật ký, không đọc ô tổng hoặc nhóm đã bị chỉnh khi nạp lại. Sổ lũy kế chưa có xác thực chống sửa dữ liệu; giữ và so XML gốc khi dùng thực tế.
 - Ca giả lập: ngày trước nhóm 0% gồm 400.000; ngày sau một tệp gồm 1.000.000/50.000 ở 5%, 2.000.000/160.000 ở 8%, 3.000.000/300.000 ở 10%. Tổng 2 hóa đơn, 6.400.000 trước thuế, 510.000 thuế. Mở Excel tải từ Chromium bằng openpyxl, kiểm kiểu số và nạp lại không đổi. Đổi một nhóm giảm 1 đồng trong khi tổng XML vẫn như cũ: cách ly toàn bộ các nhóm của hóa đơn, không sửa số. Chưa biết đầu vào nào được khấu trừ; không sinh tờ khai hay XML HTKK.
 - Tham chiếu phạm vi mã: [hướng dẫn của Cục Thuế về TT91 và Quyết định 1233/QĐ-CT](https://thuathienhue.gdt.gov.vn/wps/wcm/connect/83ec90bf-459e-4407-9ab6-1a5ca5572013/7813.pdf?MOD=AJPERES#page=2). Luồng chỉ so chứng từ, không xác minh đủ điều kiện 8% hoặc tự dùng khung TT80/TT89. Không lấy số liệu thật hay template có dữ liệu thật làm fixture.
+
+## Kiểm lại khi nạp sổ từ đợt trước
+
+Ca giả lập 07/12: dòng bán 400.000 đồng ghi sai số hóa đơn sau khi mở sổ Excel; XML gốc tải lại bằng tên khác. Bản trước cộng cả hai dòng (800.000 đồng). Bản sửa từ chối xuất sổ cho đến khi xử lý hai dòng cùng dấu SHA-256 nhưng khác dữ liệu. Đổi tên XML mà không đổi dữ liệu vẫn chỉ tính một lần; hai hóa đơn khác thực sự vẫn cộng riêng. Dấu lưu trong Excel chỉ giúp phát hiện mâu thuẫn trong một lượt, không chứng minh sổ Excel chưa bị sửa hoặc XML hợp lệ.
+
+Chạy kiểm thử từ thư mục ứng dụng, với Chromium và các gói Python Playwright/openpyxl đã cài:
+
+```sh
+node --test tests/invoice-cumulative.test.cjs
+python -m http.server 48917 --bind 127.0.0.1 --directory dist
+# Trong terminal khác:
+CHROMIUM_PATH=/path/to/chromium python scripts/qa-invoice-cumulative-reopen.py http://127.0.0.1:48917
+```
+
+Kiểm thử trình duyệt di động 390 px mở lại nhiều Excel đã tải, chạy đợt 2, thử mã còn thiếu, khác công ty, cùng XML đặt tên mới, thuế theo nhóm và sổ bị sửa. Không gửi dữ liệu ra ngoài máy thử.
