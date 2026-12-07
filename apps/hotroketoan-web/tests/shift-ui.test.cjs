@@ -34,8 +34,8 @@ test('shift Excel → table → workbook preserves identifiers and physical rows
   upload('files',workbook([['ma_nv','ngay','bat_dau','ket_thuc'],['007','2026-12-30','22:00','02:00'],[],['009','2026-12-31','08:00','11:00'],['009','2026-12-31','10:00','12:00']]));
   await $('run').onclick();$('save').click();
   const s=XLSX.read(last()).Sheets;
-  a.match($('status').textContent,/1 cặp trùng · 0 dòng nhập sai/);a.equal(s.DoiChieu.A2.v,'007');a.equal(s.DoiChieu.B2.v,240);a.equal(s.DoiChieu.C2.v,120);
-  a.equal(s.DoiChieu.B3.v,'');a.equal(s.CanRa.A2.v,'4 và 5');a.equal(s.CanRa.C2.v,'Trùng 60 phút');
+  a.match($('status').textContent,/1 cảnh báo trùng ca \(không liệt kê mọi cặp\) · 0 dòng nhập sai/);a.equal(s.DoiChieu.A2.v,'007');a.equal(s.DoiChieu.B2.v,240);a.equal(s.DoiChieu.C2.v,120);
+  a.equal(s.DoiChieu.B3.v,'');a.equal(s.CanRa.A2.v,'4 và 5');a.equal(s.CanRa.C2.v,'Trùng 60 phút (cặp cảnh báo, danh sách không đầy đủ)');
   upload('files',Buffer.from('legacy,text'),'legacy.csv');await $('run').onclick();
   a.match($('status').textContent,/Excel/);a.equal($('save').disabled,true);
  }finally{close();}

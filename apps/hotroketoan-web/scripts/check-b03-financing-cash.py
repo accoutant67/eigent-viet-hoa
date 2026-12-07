@@ -28,7 +28,7 @@ CODES = ("20", "30", "31", "32", "33", "34", "35", "40", "50", "60", "61", "70")
 MAX = shared.MAX
 
 
-def read_source(path, names):
+def read_source(path, names, *, headers=HEADERS, required=None):
     if path.suffix.lower() != ".xlsx" or not path.is_file() or path.stat().st_size > 5_000_000:
         raise ValueError("Chỉ nhận XLSX tối đa 5 MB")
     data = path.read_bytes()
@@ -45,7 +45,8 @@ def read_source(path, names):
             if not isinstance(key.value, str) or key.value in meta:
                 raise ValueError("Sai hoặc trùng khóa phạm vi")
             meta[key.value] = value
-        required = {**shared.SCOPE, "financingOnly": True}
+        if required is None:
+            required = {**shared.SCOPE, "financingOnly": True}
         extras = {"entity", "cashScope", "ref"}
         if set(meta) != set(required) | extras or any(
             type(meta[k].value) is not type(v) or meta[k].value != v for k, v in required.items()
@@ -54,7 +55,7 @@ def read_source(path, names):
         for key in extras:
             shared.identifier(meta[key].value)
         return {k: cell.value for k, cell in meta.items()}, sha256(data).hexdigest(), {
-            n: list(shared.table(wb[n], HEADERS[n])) for n in names
+            n: list(shared.table(wb[n], headers[n])) for n in names
         }
     finally:
         wb.close()

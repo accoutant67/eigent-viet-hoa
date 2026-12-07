@@ -1,0 +1,6 @@
+# 09:00 ICT 07/12/2026 · Ca trùng: cảnh báo mẫu, không phải tổng số cặp
+Bản web công khai 3 blob xác minh HTML `8e044ae3ffcbfe006c927fe990fc84afd1f0923d`, core `4c1ac37c5b66c314e7b5e6d029f6b8191eba4dd0`, UI `a4cffbf73e8b29ad7cd10a620eb018bc63af10e7`. Tải đúng các tài nguyên và chạy lại tĩnh bằng Chromium 390 px, có nhập, tải và mở lại XLSX bằng openpyxl. Đối chứng ban đầu riêng qua engine và Excel OOXML.
+
+Ngày nghỉ người dùng chọn 31/12/2026. Mã 001, dòng 2/3/4: 08–12, 09–11, 10–13. Có 3 cặp giao nhau: 2&3=120, 2&4=120 và 3&4=60 phút. Bộ dò hiện xuất hai dòng làm bằng chứng, giữ đúng 001 để rà, B2 trống. Bản đang chạy ghi “2 cặp trùng” có thể bị đọc là tổng số; sheet CanRa cũng không nói hai dòng này là trích. Nhân viên không liên quan 002, dòng 5 từ 13–14, DoiChieu B3=C3=60.
+
+Ứng viên chỉ chỉnh nhãn trên màn hình và trong CanRa, không đổi phép tính, thuật toán dò hoặc trạng thái nhân viên. Hai cặp sẽ ghi là cảnh báo và không phải tất cả cặp. Sau khi sửa đầu vào còn một ca của 001, nút tải cũ được hủy và kết quả mới có B2=C2=240, CanRa chỉ tiêu đề. Chạy `python scripts/qa-shifts-overlap-sample.py <chromium> <static root replay> dist` (thư mục replay có bản tải của shifts.html, stylesheet và bốn script phụ thuộc). Cả hai lượt dùng tệp giả tạo tại chỗ. Chưa phát hành; đây không phải lỗi cộng phút hoặc tính lương.
