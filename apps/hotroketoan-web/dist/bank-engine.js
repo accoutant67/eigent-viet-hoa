@@ -109,6 +109,19 @@ function report(r,csv){
   for(const row of rows)out.push([i+1,statuses[g.status],g.ref,side,row.line,row.id,row.amount]);
  return csv?csv(out):out;
 }
+function traceReport(r,sources){
+ if(!r.ok)throw Error('Có dòng nguồn lỗi. Sửa trước khi xuất.');
+ const out=[['nhom','nguon','tep_excel','sheet','dong_excel','o_tham_chieu','tham_chieu_goc','tham_chieu_doi_chieu']];
+ for(const [i,g] of r.groups.entries())for(const [side,rows] of [['SAO_KE',g.bank],['HOA_DON',g.invoices]]){
+  const source=sources[side];
+  for(const row of rows){
+   const origin=source?.references.get(row.line);
+   if(!origin||normalize(origin.value)!==g.ref)throw Error('Không đối chiếu được tham chiếu với ô Excel gốc; chưa xuất báo cáo.');
+   out.push([i+1,side,source.file,source.sheet,row.line,origin.address,origin.value,g.ref]);
+  }
+ }
+ return out;
+}
 const samples={
  bank:[['GD01',' ck  001 ','700000'],['GD02','CK002','400000'],['GD03','CK003','200000'],['GD04','CK003','100000'],['GD05','CK004','30000'],['GD06','CK005','130000'],['GD07','','5000']],
  invoices:[['HD01','CK 001','700000'],['HD02','CK002','500000'],['HD03','CK003','300000'],['HD06','CK005','120000'],['HD08','CK006','90000'],['HD09','','20000']]
@@ -166,6 +179,6 @@ function checkBalance(text,csv,opening,closing){
  const difference=end-calculated;
  return {ok:difference===0n,count,errors,start,end,calculated,difference,totals};
 }
-return {headers,statuses,excelSchema,parse,reconcile,report,samples,balanceHeaders,balanceSample,checkBalance};
+return {headers,statuses,excelSchema,parse,reconcile,report,traceReport,samples,balanceHeaders,balanceSample,checkBalance};
 })();
 if(typeof module!=='undefined')module.exports=BankReconcile;

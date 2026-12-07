@@ -24,15 +24,20 @@ async function excelRows(file,source,side){
  const top=side==='balance'?rows.findIndex(r=>r.some(v=>String(v??'').trim())):null;
  const schema=side==='balance'?{top,names:(rows[top]??[]).map(v=>String(v??'').trim().toLowerCase())}:L.excelSchema(rows,source,side);
  const ids=(side==='balance'?['id']:['id','tham_chieu']).map(k=>[k,schema.names.indexOf(k)]);
- if(ids.some(([,i])=>i<0))return rows; // Ordinary validator provides exact schema error.
  const amountCol=schema.names.indexOf('so_tien');
- if(amountCol<0)return rows;
+ if(ids.some(([,i])=>i<0)||amountCol<0){
+  if(side==='balance')return rows; // Ordinary validator provides exact schema error.
+  throw Error(source+': không đối chiếu được cột nguồn của Excel.');
+ }
  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
  const sheet=book.Sheets[name];
  if(!sheet||book.SheetNames.length!==1)throw Error(source+': không đối chiếu được kiểu ô của Excel.');
+ const references=new Map();
  for(let i=schema.top+1;i<rows.length;i++)for(const [field,c] of ids){
-  const value=String(rows[i][c]??'').trim();if(!value)continue;
-  const cell=sheet[XLSX.utils.encode_cell({r:i,c})];
+  const address=XLSX.utils.encode_cell({r:i,c}),cell=sheet[address];
+  const value=String(rows[i][c]??'').trim();
+  if(field==='tham_chieu')references.set(i+1,{address,value:cell?.t==='s'?cell.v:''});
+  if(!value)continue;
   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==value)
    throw Error(source+' · dòng Excel '+(i+1)+': '+field+' cần là Văn bản. Đối chiếu lại mã gốc, gồm số 0 đầu; chỉ đổi định dạng không khôi phục mã.');
  }
@@ -50,7 +55,7 @@ async function excelRows(file,source,side){
      /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(units))
    throw Error(source+' · ô Excel '+address+': so_tien có định dạng phần trăm hoặc ngoại tệ. Đối chiếu VND từ chứng từ; không tự đổi đơn vị hoặc quy đổi tỷ giá.');
  }
- return rows;
+ return side==='balance'?rows:{rows,source:{file:file.name,sheet:name,references}};
 }
 function draw(r){
  const target=$('bank-result');
@@ -74,7 +79,11 @@ $('bank-run').onclick=async()=>{
  if(!confirm.checked){$('bank-status').textContent='Xác nhận cùng kỳ và phạm vi nguồn trước khi đối soát.';return;}
  try{
   const data=sample?[[L.headers,...L.samples.bank],[L.headers,...L.samples.invoices]]:await Promise.all(periodIds.map((id,i)=>excelRows(files[id],i?'Hóa đơn':'Sao kê',i?'invoice':'bank')));
-  if(token!==rev)return;result=L.reconcile(L.parse(data[0],null,'Sao kê','bank'), L.parse(data[1],null,'Hóa đơn','invoice'));draw(result);
+  if(token!==rev)return;
+  result=L.reconcile(L.parse(sample?data[0]:data[0].rows,null,'Sao kê','bank'),
+    L.parse(sample?data[1]:data[1].rows,null,'Hóa đơn','invoice'));
+  if(!sample&&result.ok)result.trace=L.traceReport(result,{SAO_KE:data[0].source,HOA_DON:data[1].source});
+  draw(result);
  }catch(e){if(token===rev)$('bank-status').textContent=e.message;}
 };
 function download(name,sheet,rows,status=$('bank-status')){try{spread.save(name,{[sheet]:rows});}catch(e){status.textContent=e.message;}}
@@ -85,6 +94,7 @@ out.onclick=()=>{
  if(!result?.ok||!confirm.checked)return;
  try{
   const sheets={'Doi chieu':L.report(result)};
+  if(result.trace)sheets['Truy vet']=result.trace;
   if(sample)sheets['Pham vi']=[['Phạm vi'],[demoLabel]];
   spread.save(sample?'doi_soat_thu_tien_gia_lap.xlsx':'doi_soat_thu_tien_soat_xet.xlsx',sheets);
  }catch(e){$('bank-status').textContent=e.message;}
