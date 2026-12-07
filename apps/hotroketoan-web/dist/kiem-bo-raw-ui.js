@@ -112,12 +112,12 @@
    if(b.b03)table('B03 trực tiếp: công thức và nối tiền với B01a',sums,b.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
    if(x.fx)table('Chỉ tiêu [61] B03: so với số đánh giá lại từ sổ đã rà',sums,fxRows(x.fx));
    if(b.b02)table('B02: kiểm công thức năm nay và năm trước',sums,b.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
-   if(x.b02Ledger)table('B02: so 5 chỉ tiêu với số từ sổ đã rà (hai năm)',sums,x.b02Ledger.map(sumRow));
+   if(x.b02Ledger)table('B02: so '+(x.b02Ledger.length/2)+' chỉ tiêu với số từ sổ đã rà (hai năm)',sums,x.b02Ledger.map(sumRow));
    table('Kiểm số dư và phát sinh ngân hàng',sums,x.checks.map(sumRow));
    if(x.classified) table('Kiểm theo chứng từ đã phân loại: [01], [02], [03] năm nay',classCols,x.classified.results.map(clsRow));
    const misses=x.rows.filter(z=>!z.ok), display=misses.length?misses:x.rows;
    if(display.length)table('Dòng giao dịch đã kiểm · xem tối đa 25 dòng',movement,display.slice(0,25).map(trace));
-   result.append(mk('p','[110] là tổng tiền toàn đơn vị, không dùng cho một tài khoản. Chưa kiểm B09. '+(x.b02Ledger?'B02 chỉ so 5 mã với số liệu sổ đã rà do bạn cung cấp, không đọc Sổ Cái gốc. ':'Chưa đối chiếu B02 với sổ. ')+(x.classified?'Chỉ kiểm phân loại ba mã được chọn; không chứng nhận các mã khác hoặc bộ BCTC.':'Chưa kiểm phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.')));
+   result.append(mk('p','[110] là tổng tiền toàn đơn vị, không dùng cho một tài khoản. Chưa kiểm B09. '+(x.b02Ledger?'B02 chỉ so '+(x.b02Ledger.length/2)+' mã với số liệu sổ đã rà do bạn cung cấp, không đọc Sổ Cái gốc. ':'Chưa đối chiếu B02 với sổ. ')+(x.classified?'Chỉ kiểm phân loại ba mã được chọn; không chứng nhận các mã khác hoặc bộ BCTC.':'Chưa kiểm phân loại dòng tiền theo chứng từ. B03 chỉ kiểm khi được chọn.')));
    current=x;save.disabled=false;
   }catch(e){if(at===epoch)status.textContent='Chưa kiểm được: '+e.message;}
   finally{if(at===epoch)run.disabled=false;}
