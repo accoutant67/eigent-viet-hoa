@@ -15,6 +15,8 @@ const InvoiceCore=(()=>{
  function tabular(rows,source){
   const top=rows.findIndex(a=>fields.every(f=>a.some(x=>clean(x).toLowerCase()===f)));
   if(top<0)throw Error('Không tìm thấy tiêu đề Excel theo mẫu.');
+  const skipped=rows.slice(0,top).findIndex(r=>r.filter(x=>clean(x)).length>1);
+  if(skipped>=0)throw Error('Có dữ liệu ở dòng '+(skipped+1)+' trước tiêu đề Excel; không bỏ qua dòng nguồn. Đặt toàn bộ hóa đơn bên dưới tiêu đề rồi kiểm lại.');
   const heads=rows[top].map(x=>clean(x).toLowerCase());
   if(fields.some(f=>heads.filter(x=>x===f).length!==1))throw Error('Excel có tiêu đề bị trùng.');
   const optional=['mst_mua','tien_te'];

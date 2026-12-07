@@ -1,0 +1,5 @@
+# Kiểm hóa đơn Excel: không bỏ qua dữ liệu trước hàng tiêu đề
+
+08/12/2026 ICT. Đây là soát bố cục đầu vào, không phải kiểm hợp lệ pháp lý hay lấy dữ liệu trên cổng. Với Excel đúng tên cột, cũ bỏ qua mọi dòng trước tiêu đề. Một hóa đơn 1.050.000 đồng phía trên và một hóa đơn 210.000 đồng phía dưới khiến kết quả cũ chỉ có 210.000 đồng và không có cảnh báo. Bản vá báo tên tệp và số dòng đầu tiên có nhiều ô không trống phía trên tiêu đề, không đưa số tiền một phần của tệp đó vào báo cáo. Tệp khác hợp lệ trong cùng lượt vẫn có thể soát. Dòng tiêu đề phụ một ô, kể cả không ở cột A, vẫn được nhận; dữ liệu đúng bố cục đọc đủ hai dòng, tổng 1.260.000 đồng. Dòng ghi chú nhiều ô cũng yêu cầu chỉnh bố cục để tránh bỏ sót; không tự phân loại ghi chú để bỏ qua.
+
+Chạy `python tests/qa-invoice-preheader.py <dist> <chromium> [baseline]` với dữ liệu giả, 390 px, mở lại tệp Excel xuất để kiểm báo lỗi hoặc đúng số. 5 ca qua trên bản vá hẹp và bản nháp. Tệp kiểm thử không nằm trong bản công khai. Chưa cập nhật web chính; không thay đổi ba phân hệ đã chốt.
