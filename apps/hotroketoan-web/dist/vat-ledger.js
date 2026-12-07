@@ -58,7 +58,7 @@ const VatLedger=(()=>{
     if(!Object.values(o).some(Boolean))throw Error(sh.name+' dòng '+(n+1)+': có dữ liệu ngoài các cột hóa đơn.');
     o.ngay=date(o.ngay,sh.date1904,sh.excel);o.ct_hang=code(o.ct_hang);o.ct_thue=code(o.ct_thue);
     if(['normal','hoa don goc','binh thuong'].includes(key(o.trang_thai)))o.trang_thai='NORMAL';
-    entries.push({...o,declaredRate:rateCol>=0?(sh.exactFive?.[n]?.includes(rateCol)?'5%':s(r[rateCol])):'',ref:(refCol>=0&&s(r[refCol]))||(side?side+' · ':'')+sh.name+':'+(n+1),expectedDir:side});
+    entries.push({...o,declaredRate:rateCol>=0?(sh.exactFive?.[n]?.includes(rateCol)?'5%':sh.exactZero?.[n]?.includes(rateCol)?'0%':s(r[rateCol])):'',ref:(refCol>=0&&s(r[refCol]))||(side?side+' · ':'')+sh.name+':'+(n+1),expectedDir:side});
    }
    found.push(entries);
   }
