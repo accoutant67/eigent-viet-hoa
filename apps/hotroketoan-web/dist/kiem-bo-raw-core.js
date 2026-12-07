@@ -160,24 +160,25 @@ const RawBundle=(()=>{
  }
  function ledgerB02(b02,scope,records){
   if(!b02||!Array.isArray(records))throw Error('Cần chọn B02 và có sheet '+b02Sheet+' từ hai năm sổ đã rà.');
-  const now=scope.den_ngay.slice(0,4), prior=String(Number(now)-1), years=[now,prior], baseCodes=['01','02','11'], codes=[...baseCodes,'23'];
+  const now=scope.den_ngay.slice(0,4), prior=String(Number(now)-1), years=[now,prior], baseCodes=['01','02','11'], optionalCodes=['23','24'], codes=[...baseCodes,...optionalCodes];
   const rows=new Map();
   for(const z of records){
    const k=pair(z.nam,z.ma_b02);
    if(z.mst!==scope.mst||!years.includes(z.nam)||z.che_do!=='TT133'||z.tien_te!=='VND'||!codes.includes(z.ma_b02))
-    throw Error(z.loc+': lệch MST, năm, chế độ, VND hoặc mã B02 không thuộc [01], [02], [11], [23].');
+    throw Error(z.loc+': lệch MST, năm, chế độ, VND hoặc mã B02 không thuộc [01], [02], [11], [23], [24].');
    if(rows.has(k))throw Error(z.loc+': trùng chỉ tiêu trong một năm.');
    if(!/^-?(?:0|[1-9]\d{0,14})$/.test(z.so_vnd)||z.so_vnd==='-0'||!id.test(z.tham_chieu_so)||!id.test(z.nguoi_ra_soat))
     throw Error(z.loc+': cần số VND nguyên đã rà, tham chiếu nguồn sổ và mã người rà; ghi rõ 0 khi không phát sinh.');
    rows.set(k,{...z,amount:BigInt(z.so_vnd)});
   }
   if(!years.every(y=>baseCodes.every(code=>rows.has(pair(y,code)))))throw Error(b02Sheet+': thiếu chỉ tiêu năm nay hoặc năm trước; mỗi năm cần đủ [01], [02], [11].');
-  const interestReviewed=years.some(y=>rows.has(pair(y,'23')));
-  if(interestReviewed&&!years.every(y=>rows.has(pair(y,'23'))))throw Error(b02Sheet+': đã chọn [23] thì cần số từ sổ đã rà của cả hai năm; không suy 0 từ dòng thiếu.');
+  const added=optionalCodes.filter(code=>years.some(y=>rows.has(pair(y,code))));
+  for(const code of added)if(!years.every(y=>rows.has(pair(y,code))))
+   throw Error(b02Sheet+': đã chọn ['+code+'] thì cần số từ sổ đã rà của cả hai năm; không suy 0 từ dòng thiếu.');
   const results=[];
   for(const [i,year] of years.entries()){
    const v=code=>rows.get(pair(year,code));
-   for(const [code,bases] of [['01',['01']],['02',['02']],['10',['01','02']],['11',['11']],['20',['01','02','11']],...(interestReviewed?[['23',['23']]]:[])]){
+   for(const [code,bases] of [['01',['01']],['02',['02']],['10',['01','02']],['11',['11']],['20',['01','02','11']],...added.map(code=>[code,[code]])]){
     const report=b02.amounts[code], observed=i?report.prior:report.current;
     const trace=bases.map(v), expected=trace.reduce((a,z,j)=>a+(j?-z.amount:z.amount),0n);
     const source='01-1!'+(i?report.priorCell:report.currentCell)+' · '+trace.map(z=>z.loc+' ('+z.tham_chieu_so+'; '+z.nguoi_ra_soat+')').join(' | ');

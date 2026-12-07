@@ -66,6 +66,14 @@ function copy(mode){
     setB('J28',10e6);setB('J29',mode==='b02-interest-reviewed'?3e6:8e6);
     setB('J31',13e6);setB('J35',7e6);setB('J37',9e6);setB('K29',0);
    }
+   if(['b02-642-reviewed','b02-642-shifted'].includes(mode)){
+    // Independently: 31+3-10-11=13; 13-6=7; 7-2=5. The wrong report
+    // moves 4m from finance expense into TK642; total profit is untouched.
+    const shifted=mode==='b02-642-shifted';
+    setB('J28',(shifted?6:10)*1e6);setB('J29',3e6);
+    setB('J30',(shifted?15:11)*1e6);setB('K29',0);setB('K30',4e6);
+    setB('J31',13e6);setB('J35',7e6);setB('J36',2e6);setB('J37',5e6);
+   }
    if(mode==='b02-locked-profit'){setB('J22',100e6+1);setB('J24',96e6+1);setB('J25',65e6+1);}
    if(mode==='b02-prior-one')setB('K37',-4e6+1);
    if(mode==='b02-interest-twice'){
@@ -103,5 +111,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));
