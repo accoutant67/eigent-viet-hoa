@@ -64,6 +64,21 @@ def bank(d,name,mode='base'):
         t.append(['P-02',15,'00043','NGOAI_PHAM_VI' if mode=='class-other' else '01' if mode=='class-dir' else '03','LUONG-3','KS1'])
        if mode=='class-dup':t.append(['P-02',15,'00043','03','LUONG-3','KS1'])
        if mode=='class-number':t['D2']=1;t['D2'].number_format='00'
+    if mode.startswith('ledger-'):
+       t=w.create_sheet('SoDoiChieuB02')
+       t.append(['mst','nam','che_do','tien_te','ma_b02','so_vnd','tham_chieu_so','nguoi_ra_soat'])
+       for year,values in [('2025', [100*m,4*m,65*m]), ('2024',[80*m,5*m,70*m])]:
+          for code,val in zip(['01','02','11'],values):
+             if mode=='ledger-missing' and year=='2024' and code=='02': continue
+             t.append(['0123456701',year,'TT133','VND',code,val,'SC-'+year+'-'+code,'KS1'])
+       if mode=='ledger-year':t['B2']='2026'
+       if mode=='ledger-mst':t['A2']='0123456700'
+       if mode=='ledger-duplicate':t['E3']='01'
+       if mode=='ledger-date':t['F2'].number_format='dd/mm/yyyy'
+       if mode=='ledger-zero':t['F3']=0
+       if mode=='ledger-empty-value':t['F3']=None
+       if mode=='ledger-formula':t['F3']='=0'
+       if mode=='ledger-hidden':t.sheet_state='hidden'
     f=d/(name+'.xlsx');w.save(f);return f
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -82,7 +97,7 @@ try:
     wrong=nkc(d,'wrongJournal',unit='ĐƠN VỊ KHÁC')
     nofoot=nkc(d,'withoutFooter',footer=False)
     unbalanced=nkc(d,'halfVoucher',imbalance=True)
-    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier')}
+    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier','ledger-good','ledger-missing','ledger-year','ledger-mst','ledger-duplicate','ledger-date','ledger-zero','ledger-empty-value','ledger-formula','ledger-hidden')}
     browser=p.chromium.launch(executable_path=str(chrome.resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':840})
     faults=[];outside=[]
@@ -90,7 +105,7 @@ try:
     page.on('request',lambda r:outside.append(r.url) if not r.url.startswith(url+'/') else None)
     page.goto(url+'/kiem-bo-raw.html')
     f=lambda x:page.locator('#raw-'+x)
-    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False,cls=False,full=False,b02=False):
+    def verify(mode,note,*,j=good_nkc,bfile='good.xlsx',out=True,b03=False,cls=False,full=False,b02=False,ledger=False):
       f('b01').set_input_files([])
       f('b01').set_input_files(d/bfile);f('nkc').set_input_files(j);f('evidence').set_input_files(cases[mode])
       expect(f('save')).to_be_disabled()
@@ -99,6 +114,10 @@ try:
         tab=page.get_by_text('Đối chiếu thêm mã dòng tiền B03 (tùy chọn)',exact=True)
         if not f('with-class').is_visible():tab.click()
         f('with-class').set_checked(cls);f('class-full').set_checked(full)
+      if ledger:
+        tab=page.get_by_text('So doanh thu và giá vốn B02 với sổ (tùy chọn)',exact=True)
+        if not f('b02-ledger').is_visible(): tab.click()
+        f('b02-ledger').check()
       f('confirm').check();f('run').click()
       expect(f('status')).to_contain_text(note)
       if not out:
@@ -197,9 +216,24 @@ try:
       verify('base',at,bfile='b02-'+scenario+'.xlsx',b02=True,out=False)
     w=verify('base','Không thấy sai lệch',bfile='b02-prior-one.xlsx',b02=False)
     assert 'B02CongThuc' not in w.sheetnames;w.close()
+    w=verify('ledger-good','Không thấy sai lệch',bfile='b02-good.xlsx',b02=True,ledger=True)
+    lines=list(w['B02DoiChieuSo'].values)[1:]
+    assert len(lines)==10 and all(r[0]=='Khớp' and r[4]==0 for r in lines)
+    assert [r[2] for r in lines]==[100*m,4*m,96*m,65*m,31*m,80*m,5*m,75*m,70*m,5*m]
+    assert lines[3][-1]=='01-1!J25 · SoDoiChieuB02!4 (SC-2025-11; KS1)'
+    w.close()
+    w=verify('ledger-good','Có 3 sai lệch',bfile='b02-locked-profit.xlsx',b02=True,ledger=True)
+    assert w['B02Nguon']['C17'].value==17*m
+    assert all(r[0]=='Khớp' for r in list(w['B02CongThuc'].values)[1:])
+    assert [(r[1],r[4]) for r in list(w['B02DoiChieuSo'].values)[1:] if r[0]=='Cần rà']==[(f'2025 · B02 [{code}]',1) for code in ['01','10','11']]
+    w.close()
+    w=verify('ledger-zero','Có 3 sai lệch',bfile='b02-good.xlsx',b02=True,ledger=True)
+    assert w['B02DoiChieuSo']['D3'].value==0;w.close()
+    for case,note in [('ledger-missing','thiếu chỉ tiêu'),('ledger-year','lệch MST, năm'),('ledger-mst','lệch MST, năm'),('ledger-duplicate','trùng chỉ tiêu'),('ledger-date','SoDoiChieuB02!F2'),('ledger-empty-value','SoDoiChieuB02!F3'),('ledger-formula','ô công thức'),('ledger-hidden','phải hiển thị'),('base','có sheet SoDoiChieuB02')]:
+      verify(case,note,bfile='b02-good.xlsx',b02=True,ledger=True,out=False)
     assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
     assert not outside and not faults,(outside,faults)
     browser.close()
-    print('Prior 37-case suite plus 15 B02 scenarios; Excel outputs reopened; no network.')
+    print('Prior 37-case suite plus 15 B02 formula scenarios and 12 reviewed-ledger scenarios; Excel outputs reopened; no network.')
 finally:
     srv.shutdown();srv.server_close()

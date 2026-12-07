@@ -1,6 +1,7 @@
 'use strict';
 /* One account, three sources. Exact evidence mapping only; no automatic matching or posting. */
 const RawBundle=(()=>{
+ const b02Sheet='SoDoiChieuB02', b02Cols=['mst','nam','che_do','tien_te','ma_b02','so_vnd','tham_chieu_so','nguoi_ra_soat'];
  const classCols=['ma_sao_ke','dong_nhat_ky','so_chung_tu','ma_b03','tham_chieu_chung_tu','nguoi_ra_soat'];
  const specs={
   PhamVi:['mst','tu_ngay','den_ngay','tien_te','ma_tai_khoan','tk_nhat_ky'],
@@ -19,11 +20,12 @@ const RawBundle=(()=>{
  function evidence(book){
   const names=Object.keys(specs), cls='PhanLoaiB03', withClass=Array.isArray(book)&&book.some(s=>s.name===cls);
   if(withClass)names.push(cls);
+  if(Array.isArray(book)&&book.some(s=>s.name===b02Sheet))names.push(b02Sheet);
   if(!Array.isArray(book)||book.length!==names.length||names.some(n=>book.filter(s=>s.name===n).length!==1))
-   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03 (tùy chọn).');
+   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03 và SoDoiChieuB02 (tùy chọn).');
   const parsed={};
   for(const sh of book){
-   const cols=specs[sh.name]??classCols, rows=sh.rows;
+   const cols=specs[sh.name]??(sh.name===b02Sheet?b02Cols:classCols), rows=sh.rows;
    if(rows.length>10001||!rows[0]||rows[0].length!==cols.length||!cols.every((k,i)=>val(rows[0][i])===k))
     throw Error(sh.name+': tiêu đề, vị trí cột hoặc số dòng không đúng khung.');
    parsed[sh.name]=rows.slice(1).flatMap((row,i)=>{
@@ -39,7 +41,7 @@ const RawBundle=(()=>{
    !id.test(s.ma_tai_khoan)||!/^112[0-9A-Za-z./-]{1,32}$/.test(s.tk_nhat_ky))
    throw Error('PhamVi: yêu cầu cùng MST, năm dương lịch trọn kỳ, VND, mã ngân hàng và tài khoản sổ chi tiết dưới 112.');
   if(parsed.SoDu.length!==1)throw Error('SoDu cần một dòng số dư đầy đủ, lấy sao kê và sổ kế toán từ hai nguồn độc lập.');
-  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null};
+  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null,b02Ledger:parsed[b02Sheet]??null};
  }
  function compare(b01, journal, e){
   const {scope:s,balances:z,bank,links}=e,year=s.den_ngay.slice(0,4);
@@ -137,6 +139,32 @@ const RawBundle=(()=>{
   }
   return {results:result,excluded};
  }
- return {specs,classCols,evidence,compare,classification};
+ function ledgerB02(b02,scope,records){
+  if(!b02||!Array.isArray(records))throw Error('Cần chọn B02 và có sheet '+b02Sheet+' từ hai năm sổ đã rà.');
+  const now=scope.den_ngay.slice(0,4), prior=String(Number(now)-1), years=[now,prior], codes=['01','02','11'];
+  const rows=new Map();
+  for(const z of records){
+   const k=pair(z.nam,z.ma_b02);
+   if(z.mst!==scope.mst||!years.includes(z.nam)||z.che_do!=='TT133'||z.tien_te!=='VND'||!codes.includes(z.ma_b02))
+    throw Error(z.loc+': lệch MST, năm, chế độ, VND hoặc mã B02 không thuộc [01], [02], [11].');
+   if(rows.has(k))throw Error(z.loc+': trùng chỉ tiêu trong một năm.');
+   if(!/^-?(?:0|[1-9]\d{0,14})$/.test(z.so_vnd)||z.so_vnd==='-0'||!id.test(z.tham_chieu_so)||!id.test(z.nguoi_ra_soat))
+    throw Error(z.loc+': cần số VND nguyên đã rà, tham chiếu nguồn sổ và mã người rà; ghi rõ 0 khi không phát sinh.');
+   rows.set(k,{...z,amount:BigInt(z.so_vnd)});
+  }
+  if(rows.size!==6)throw Error(b02Sheet+': thiếu chỉ tiêu năm nay hoặc năm trước; mỗi năm cần đủ [01], [02], [11].');
+  const results=[];
+  for(const [i,year] of years.entries()){
+   const v=code=>rows.get(pair(year,code));
+   for(const [code,bases] of [['01',['01']],['02',['02']],['10',['01','02']],['11',['11']],['20',['01','02','11']]]){
+    const report=b02.amounts[code], observed=i?report.prior:report.current;
+    const trace=bases.map(v), expected=trace.reduce((a,z,j)=>a+(j?-z.amount:z.amount),0n);
+    const source='01-1!'+(i?report.priorCell:report.currentCell)+' · '+trace.map(z=>z.loc+' ('+z.tham_chieu_so+'; '+z.nguoi_ra_soat+')').join(' | ');
+    results.push({name:year+' · B02 ['+code+']',observed,expected,delta:observed-expected,ok:observed===expected,source});
+   }
+  }
+  return results;
+ }
+ return {specs,classCols,b02Cols,b02Sheet,evidence,compare,classification,ledgerB02};
 })();
 if(typeof module!=='undefined')module.exports=RawBundle;
