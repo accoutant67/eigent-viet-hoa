@@ -31,9 +31,27 @@ const GuidedTT80=(()=>{
  const limit=999999999999999n,own=(o,k)=>Object.hasOwn(o,k);
  const isAmount=v=>/^\d{1,15}$/.test(String(v??'').trim());
  const reduced=raw=>['base8','tax8'].some(k=>isAmount(raw[k])&&BigInt(raw[k])>0n);
+ function noActivity(raw){
+  const conflict=[...buy.slice(1),...sell,...annex].find(([k])=>{
+   const value=String(raw[k]??'').trim();
+   return value&&!/^0{1,15}$/.test(value);
+  });
+  if(conflict)return {message:'Không thể đánh dấu [21] vì vẫn có số phát sinh hoặc ô không hợp lệ: '+conflict[1]+'.'};
+  if(raw.reduced===true)return {message:'Không thể đánh dấu [21] đồng thời xác nhận phát sinh nhóm 8%.'};
+  if(!isAmount(raw['22']))return {message:'Điền [22] từ [43] kỳ trước đã đối chiếu. Nếu chắc chắn không có số chuyển kỳ thì gõ 0.'};
+  const carry=Number(raw['22']),summary={'22':carry};
+  // Do not mark or export [21] based on blank input. Scope and lack of
+  // activity are independent explicit confirmations.
+  if(raw.scope!==true)return {summary,message:'Xác nhận phạm vi kỳ khai để đối chiếu chỉ tiêu [21] và số chuyển kỳ.'};
+  for(const k of ['23','24','23a','24a','25','26','27','28','29','30','31','32','33','32a','34','35','36','40a','40'])summary[k]=0;
+  summary['41']=summary['43']=carry;
+  return {version:'TT80',period:raw.period,complete:true,previewOnly:false,noActivity:true,summary,
+   message:'Đối chiếu [21]: Không phát sinh mua, bán. [43] bằng số kỳ trước chuyển sang [22]. Chỉ xuất bảng chỉ tiêu nội bộ.'};
+ }
  function review(raw){
   const previewOnly=reduced(raw), missing=[], s=Object.create(null);
   if(!['2025-03','2025-Q1'].includes(raw.period))return {message:'Chọn kỳ tháng 03/2025 hoặc quý I/2025.'};
+  if(raw.noActivity===true)return noActivity(raw);
   for(const [k,label] of [...buy,...sell,...(previewOnly?annex:[])]){
    if(!isAmount(raw[k]))missing.push(label);
    else s[k]=BigInt(raw[k]);
@@ -96,8 +114,11 @@ if(typeof document!=='undefined')(()=>{
  function display(){
   generation++;busy=false;expStatus.textContent='';
   const raw=Object.fromEntries(new FormData(form));
+  const hasReduced=GuidedTT80.reduced(raw);
+  if(!hasReduced)form.elements.reduced.checked=false;
   raw.scope=form.elements.scope.checked;raw.reduced=form.elements.reduced.checked;
-  get('annex').hidden=!GuidedTT80.reduced(raw);
+  raw.noActivity=form.elements.noActivity.checked;
+  get('annex').hidden=!hasReduced;
   latest=GuidedTT80.review(raw);status.textContent=latest.message;
   const visible=latest.summary??GuidedTT80.direct(raw);
   output.replaceChildren(...GuidedTT80.rows.map(([label,...codes])=>{
@@ -113,7 +134,7 @@ if(typeof document!=='undefined')(()=>{
    return r;
   }));
   reviewExport.disabled=!(latest.complete&&!latest.previewOnly);
-  exp.disabled=reviewExport.disabled||file.files.length!==1;
+  exp.disabled=reviewExport.disabled||latest.noActivity===true||file.files.length!==1;
  }
  form.addEventListener('input',e=>{
   if(e.target===get('period')){
@@ -132,6 +153,7 @@ if(typeof document!=='undefined')(()=>{
   const r=latest;
   try{
    const rows=[['Mã chỉ tiêu','Nội dung','Số tiền (VND)']];
+   if(latest.noActivity)rows.push(['[21]','Không phát sinh hoạt động mua, bán trong kỳ (đánh dấu)','']);
    for(const [label,...codes] of GuidedTT80.rows)
     for(const code of codes)if(code&&GuidedTT80.own(r.summary,code))rows.push(['['+code+']',label,r.summary[code]]);
    XlsxWorkflow.save('01-GTGT-TT80-'+r.period+'-CHI-TIEU-NOI-BO.xlsx',

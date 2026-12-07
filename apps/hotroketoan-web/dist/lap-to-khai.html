@@ -4,7 +4,7 @@
 <title>Lập tờ khai 01/GTGT · Skill Kế Toán</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css">
 <script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/vat-engine.js?v=invoice-dedup-20261204" defer></script><script src="/vat-template.js" defer></script><script src="/lap-to-khai-tt80.js?v=20261207" defer></script>
+<script src="/vat-engine.js?v=invoice-dedup-20261204" defer></script><script src="/vat-template.js" defer></script><script src="/lap-to-khai-tt80.js?v=20261207-chi-tieu-21" defer></script>
 </head><body>
 <header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">Xử lý trên thiết bị</span></header>
 <main>
@@ -16,10 +16,11 @@
 <div class="vat-fields"><label for="guided-period">Kỳ khai theo tháng hoặc quý
 <select id="guided-period" name="period"><option value="">Chọn kỳ</option><option value="2025-03">Tháng 03/2025</option><option value="2025-Q1">Quý I/2025</option></select></label></div>
 <p class="hint">Nhập số nguyên đồng, không dấu tách. Đổi kỳ sẽ xóa số và xác nhận của kỳ cũ. Ô trống nghĩa là chưa có dữ liệu. Chỉ gõ 0 khi đã xác nhận dòng đó không phát sinh.</p>
+<label class="vat-check"><input type="checkbox" name="noActivity"> Tôi đã kiểm tra kỳ này không phát sinh mua, bán [21] và đơn vị không tạm ngừng kinh doanh. Vẫn nhập [22] từ kỳ liền trước.</label>
 <h3>Số chuyển kỳ và mua vào</h3><div id="guided-buy" class="vat-fields"></div>
 <h3>Bán ra</h3><p class="hint">Lấy doanh thu chưa thuế và tiền thuế thực tế từ từng nhóm. Không nhầm 0% với không chịu thuế.</p><div id="guided-sell" class="vat-fields"></div>
 <div id="guided-annex" hidden><h3>Đối chiếu Phụ lục IV khi có nhóm 8%</h3><div id="guided-annex-fields" class="vat-fields"></div><label class="vat-check"><input type="checkbox" name="reduced"> Tôi đã xác nhận hàng hóa đủ điều kiện giảm thuế và số lấy từ Phụ lục IV của chính kỳ đã chọn.</label></div>
-<label class="vat-check"><input type="checkbox" name="scope"> Đây là tờ khai lần đầu theo phương pháp khấu trừ, có phát sinh mua/bán; không có số điều chỉnh, bàn giao, bù trừ dự án đầu tư hay đề nghị hoàn thuế.</label>
+<label class="vat-check"><input type="checkbox" name="scope"> Đây là tờ khai lần đầu theo phương pháp khấu trừ; không có số điều chỉnh, bàn giao, bù trừ dự án đầu tư hay đề nghị hoàn thuế.</label>
 </form></section>
 <section class="workspace vat-panel" aria-labelledby="preview"><p class="subtag">BƯỚC 2</p><h2 id="preview">Xem số trên khung 01/GTGT TT80</h2>
 <p class="status" id="guided-status" role="status">Chọn kỳ và nhập số để xem bản đối chiếu.</p>

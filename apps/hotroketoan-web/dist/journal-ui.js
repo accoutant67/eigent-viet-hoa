@@ -45,6 +45,13 @@ const auditedSource=async(file,{accountSheet=false}={})=>{
   const sheets=await VatInput.getSheets(checked);sheetName=sheets[0]?.name;return sheets;
  }};
  const rows=await XlsxWorkflow.readRows(file,{reader}), header=rows.find(r=>r.some(v=>v.trim()))?.map(v=>v.trim().toLowerCase())||[];
+ const nkc=accountSheet?-1:JournalS03a.locate(rows);
+ if(nkc>=0){
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:true});
+  const sheet=book.Sheets[sheetName];
+  if(!sheet||book.SheetNames.length!==1)throw Error('S03a-DNN: không xác minh được đúng worksheet.');
+  return JournalS03a.read(rows,{book,sheet,sheetName,filename:file.name,X:XLSX,anchor:nkc});
+ }
  const legs=!accountSheet&&(header.includes('ben')||header.includes('tai_khoan')),cols=accountSheet?Journal.accounts:legs?Journal.legCols:Journal.cols;
  if(header.length!==cols.length||new Set(header).size!==header.length||cols.some(c=>!header.includes(c)))throw Error(label+' · tiêu đề cần: '+cols.join(', ')+'.');
  const top=rows.findIndex(r=>r.some(v=>v.trim())), valid=[];
@@ -98,6 +105,7 @@ function draw(result){
  if(tooManyWarnings)parent.append(elt('p','Không xuất khi số cảnh báo vượt phần xem. Rà từng nhóm trùng trong tệp gốc và chạy lại.'));
  check.hidden=!result.out||!result.warnings.length||tooManyWarnings;btn.disabled=!result.out||result.warnings.length>0;
  $('jour-status').textContent=result.out?'Đã đối chiếu tổng với các dòng nguồn.':'Chưa xuất được; kiểm tra lại các lỗi bên dưới.';
+ if(result.s03a)parent.append(elt('p','Đã nhận dạng khung S03a-DNN TT133. '+(result.s03aFooter?'Tổng chuyển trang khớp. ':'Không có dòng tổng chuyển trang để kiểm độc lập. ')+'Không xác nhận đủ sổ hoặc tính đúng nghiệp vụ.'));
 }
 $('jour-run').onclick=async()=>{
  updateScope();reset();const run=rev;$('jour-status').textContent='Đang kiểm…';
@@ -106,20 +114,22 @@ $('jour-run').onclick=async()=>{
   const [input,defs]=mode?[{rows:fromArrays(Journal.cols,Journal.seedPosts),legs:false},fromArrays(Journal.accounts,Journal.seedAccounts)]:
    await Promise.all([auditedSource(posts),auditedSource(accounts,{accountSheet:true}).then(v=>v.rows)]);
   if(run!==rev)return;
-  r=Journal.review(input.rows,defs,scope,input.legs);r.isDemo=mode;
+  r=Journal.review(input.rows,defs,scope,input.legs);r.isDemo=mode;r.s03a=input.trace??null;
+  r.s03aFooter=input.footer===true;
   draw(r);
  }catch(e){if(run===rev)$('jour-status').textContent=e.message;}
 };
 function save(name,rows,sheet){XlsxWorkflow.save(name,{[sheet]:rows});}
-$('jour-use-seed').onclick=()=>{mode=true;clearSources('Đang dùng dữ liệu giả lập.');scope='2026-07';$('jour-period').value=scope;$('jour-run').click();};
-$('jour-sample-posts').onclick=()=>save('nhat_ky_mau_gia_lap.xlsx',[Journal.cols,...Journal.seedPosts],'Nhat ky');
-$('jour-sample-accounts').onclick=()=>save('tai_khoan_mau_gia_lap.xlsx',[Journal.accounts,...Journal.seedAccounts],'Danh muc');
-if($('jour-sample-legs'))$('jour-sample-legs').onclick=()=>save('nhat_ky_nhieu_dong_mau_gia_lap.xlsx',[Journal.legCols,['2026-07-03','CT01','1','156','Nợ','250000'],['2026-07-03','CT01','2','331','Có','200000'],['2026-07-03','CT01','3','112','Có','50000']],'Nhat ky');
+$('jour-sample-posts').onclick=()=>save('Mau-nhat-ky-trong.xlsx',[Journal.cols],'Nhat ky');
+$('jour-sample-accounts').onclick=()=>save('Mau-tai-khoan-trong.xlsx',[Journal.accounts],'Danh muc');
+if($('jour-sample-legs'))$('jour-sample-legs').onclick=()=>save('Mau-nhat-ky-nhieu-dong-trong.xlsx',[Journal.legCols],'Nhat ky');
 check.querySelector('input').onchange=e=>{btn.disabled=!r?.out||r.warnings.length>50||!e.target.checked;};
 btn.onclick=()=>{try{if(!r?.out||r.warnings.length>50)return;const approval=check.querySelector('input').checked;
  XlsxWorkflow.save((r.isDemo?'gia_lap_':'')+'can_doi_phat_sinh_soat_xet_'+r.period+'.xlsx',{
  'Can doi':Journal.resultRows(r,approval),
  'Pham vi':[['Kỳ',r.period],['Nguồn',r.isDemo?'Dữ liệu giả lập, không ghi sổ':'Tệp nguồn đã cung cấp'],
  ['Số dư đầu kỳ',r.opening?'Có, theo dữ liệu nhập':'Không có; dư đầu và cuối để trống'],
- ['Phạm vi','Soát xét bảng cân đối phát sinh; không khóa sổ hoặc lập BCTC.']]});}catch(e){$('jour-status').textContent=e.message;}};
+ ['Phạm vi','Soát xét bảng cân đối phát sinh; không khóa sổ hoặc lập BCTC.'],
+ ...(r.s03a?[['Nguồn nhật ký','S03a-DNN TT133; '+(r.s03aFooter?'khớp tổng chuyển trang':'không có tổng chuyển trang')]]:[])],
+ ...(r.s03a?{'Dong nguon S03a':JournalS03a.traceRows(r.s03a)}:{})});}catch(e){$('jour-status').textContent=e.message;}};
 })();
