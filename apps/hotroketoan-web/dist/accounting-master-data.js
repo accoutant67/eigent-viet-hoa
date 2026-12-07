@@ -38,8 +38,18 @@ const AccountingMasterData=(()=>{
     if(identity)blockedKeys.add(identity);
     return;
    }
-   by(keys,a.key,a);by(codes,a.code.toUpperCase(),a);
+   const indexed={...a,index};
+   by(keys,a.key,indexed);by(codes,a.code.toUpperCase(),indexed);
   });
+  // A catalog conflict must be visible even if none of this batch imports it.
+  // Keep one finding per physical catalog row; the resolver still holds each use.
+  for(const [key,entries] of keys)for(const entry of entries){
+   const upper=entry.code.toUpperCase();
+   const reason=entries.length>1||blockedKeys.has(key)?'CATALOG_IDENTITY_CONFLICT':
+    codes.get(upper).length>1||blockedCodes.has(upper)?'CATALOG_CODE_CONFLICT':'';
+   if(reason)catalogIssues.push({index:entry.index,reason});
+  }
+  catalogIssues.sort((a,b)=>a.index-b.index);
   const input=rows.map(normalize),groups=new Map();
   input.forEach((r,i)=>{if(!r.error)by(groups,r.key,i);});
   const spec=new Map([...groups].map(([key,ids])=>[key,{first:ids[0],count:ids.length,names:new Set(ids.map(i=>fold(input[i].name))),explicit:new Set(ids.map(i=>input[i].code.toUpperCase()).filter(Boolean))}]));

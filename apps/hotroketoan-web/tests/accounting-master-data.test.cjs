@@ -23,7 +23,15 @@ t('exact duplicate gets same stable proposal; reserved collision does not issue 
 });
 t('two catalog codes for one identity, or a code shared with a malformed row, are held',()=>{
  const {results:r,catalogIssues}=resolve([p('Ống','m'),p('Kẽm','kg')],[p('Ống','m','A'),p('Ống','m','B'),p('Kẽm','kg','C'),p('Sai đơn vị','','c')]);
- a.deepEqual(r.map(x=>x.reason),['CATALOG_IDENTITY_CONFLICT','CATALOG_CODE_CONFLICT']);a.deepEqual(catalogIssues,[{index:3,reason:'MISSING_OR_INVALID_UNIT'}]);
+ a.deepEqual(r.map(x=>x.reason),['CATALOG_IDENTITY_CONFLICT','CATALOG_CODE_CONFLICT']);a.deepEqual(catalogIssues,[{index:0,reason:'CATALOG_IDENTITY_CONFLICT'},{index:1,reason:'CATALOG_IDENTITY_CONFLICT'},
+  {index:2,reason:'CATALOG_CODE_CONFLICT'},{index:3,reason:'MISSING_OR_INVALID_UNIT'}]);
+});
+t('reports all colliding approved source rows even for an unrelated import',()=>{
+ const catalog=[p('Vít thép','cái','00123'),p('Bu lông','cái','00123'),d('Bên A','0000000001','0007')];
+ const {results,catalogIssues}=resolve([p('Gioăng'),d('Bên A','0000000001')],catalog);
+ a.deepEqual(catalogIssues,[{index:0,reason:'CATALOG_CODE_CONFLICT'},{index:1,reason:'CATALOG_CODE_CONFLICT'}]);
+ a.deepEqual(results.map(r=>r.status),['proposed','approved']);a.equal(results[1].code,'0007');
+ a.equal(resolve([p('Vít thép')],catalog).results[0].reason,'CATALOG_CODE_CONFLICT');
 });
 t('page imports synthetic input and approved Excel and exports typed review workbook',{skip:!process.env.SKILL_TEST_JSDOM},async()=>{
  const {JSDOM}=require(process.env.SKILL_TEST_JSDOM),fs=require('node:fs'),path=require('node:path');
