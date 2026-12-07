@@ -5,7 +5,8 @@ const B03DirectHtkkXlsx=(()=>{
  const markers={"B1":"BÁO CÁO LƯU CHUYỂN TIỀN TỆ","B2":"(Theo phương pháp trực tiếp)","B3":"(Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính)","B5":"Người nộp thuế:","B6":"Mã số thuế:","N37":"Mã số","R37":"Năm nay","T36":"Đơn vị tiền: Đồng Việt Nam","W37":"Năm trước"};
  const parts={47:[40,41,42,43,44,45,46],54:[49,50,51,52,53],61:[56,57,58,59,60],
   62:[47,54,61],65:[62,63,64]};
- const incoming=new Set([40,45,50,52,53,56,58,63,65]);
+ // TT133 [22] is net cash on disposal, not a gross cash inflow.
+ const incoming=new Set([40,45,52,53,56,58,63,65]);
  const outgoing=new Set([41,42,43,44,46,49,51,57,59,60]);
  const normalize=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ');
  const expectedId=[...'CDEFGHIJKLMNOP'].map(c=>{

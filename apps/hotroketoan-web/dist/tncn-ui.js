@@ -47,6 +47,9 @@
     if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&XLSX.SSF.is_date(cell.z))){
      (row.nativeAmountDateCells??={})[k]=address;
     }
+    if(cell?.t==='n'&&typeof cell.z==='string'&&/%/.test(cell.z.replace(/"[^"]*"|\\.|_.|\*./g,''))){
+     (row.nativeAmountPercentCells??={})[k]=address;
+    }
    }
   }
   return rows;
@@ -56,7 +59,7 @@
   const gen=rev, year=get('year').value, list=files.slice();
   try{
    if(!/^20\d{2}$/.test(year.trim()))throw Error('Nhập năm cần đối chiếu (YYYY).');
-   if(!list.length)throw Error('Chọn Excel .xlsx hoặc nạp dữ liệu giả.');
+   if(!list.length)throw Error('Chọn tệp Excel .xlsx.');
    if(list.length>30||list.reduce((n,f)=>n+f.size,0)>20*1024*1024)throw Error('Tối đa 30 tệp, tổng 20 MiB.');
    const rows=[];
    for(const f of list){
@@ -74,12 +77,7 @@
  get('drop').addEventListener('dragover',e=>e.preventDefault());
  get('drop').addEventListener('drop',e=>{e.preventDefault();setFiles(e.dataTransfer.files);});
  get('run').onclick=run;
- get('sample').onclick=()=>{
-  setFiles([]);get('name').textContent='Dữ liệu giả lập, không dùng để kê khai.';get('year').value='2026';
-  const s=[TncnCore.header,...TncnCore.sample];
-  draw(TncnCore.review(TncnCore.fromRows(s,'GIA_LAP_LUONG.xlsx'),'2026'));
- };
- get('template').onclick=()=>download('TNCN_NGUON_LUONG_GIA_LAP.xlsx',[TncnCore.header,...TncnCore.sample]);
+ get('template').onclick=()=>download('Mau-TNCN-nguon-luong-trong.xlsx',[TncnCore.header]);
  get('download').onclick=()=>{if(last&&last.totals.length)download('TNCN_SOAT_XET_'+last.year+'.xlsx',TncnCore.exportSummary(last));};
  get('trace').onclick=()=>{if(last)download('TNCN_NHAT_KY_DONG_'+last.year+'.xlsx',TncnCore.exportTrace(last));};
  get('reset').onclick=()=>{setFiles([]);get('year').value='';};
