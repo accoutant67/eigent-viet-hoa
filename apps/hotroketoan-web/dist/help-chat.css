@@ -1,23 +1,23 @@
 .sk-chat-launch,.sk-chat{position:fixed;right:max(12px,env(safe-area-inset-right));z-index:11000;font-family:system-ui,sans-serif}
-.sk-chat-launch{bottom:max(14px,env(safe-area-inset-bottom));border:1px solid #237657;border-radius:100px;min-height:46px;padding:.55rem .95rem;background:#123f31;color:white;font-weight:700;box-shadow:0 8px 28px #102c2344;cursor:pointer}
+.sk-chat-launch{bottom:max(14px,env(safe-area-inset-bottom));border:1px solid #215a85;border-radius:100px;min-height:46px;padding:.55rem .95rem;background:#163750;color:white;font-weight:700;box-shadow:0 8px 28px #16375044;cursor:pointer}
 .sk-chat-launch::before{content:"";display:inline-block;border:2px solid currentColor;width:.83em;height:.62em;border-radius:.22em;margin-right:.55em}
-.sk-chat{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 55px);width:min(380px,calc(100vw - 24px));height:min(550px,calc(100dvh - 90px));display:flex;flex-direction:column;border:1px solid #588571;border-radius:16px;overflow:hidden;background:#fff;color:#153428;box-shadow:0 10px 42px #0b2b2555;font-size:14px;line-height:1.4}
+.sk-chat{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 55px);width:min(380px,calc(100vw - 24px));height:min(550px,calc(100dvh - 90px));display:flex;flex-direction:column;border:1px solid #7ca2bf;border-radius:16px;overflow:hidden;background:#fff;color:#233c53;box-shadow:0 10px 42px #16375055;font-size:14px;line-height:1.4}
 .sk-chat[hidden]{display:none!important}
-.sk-chat-header{display:flex;align-items:center;justify-content:space-between;padding:.55rem .8rem;background:#123f31;color:#fff;flex-shrink:0}
+.sk-chat-header{display:flex;align-items:center;justify-content:space-between;padding:.55rem .8rem;background:#163750;color:#fff;flex-shrink:0}
 .sk-chat-header h2{margin:0;color:inherit;font:700 1rem/1.3 system-ui,sans-serif}
 .sk-chat-close{background:transparent;border:0;color:inherit;font:25px/1 system-ui,sans-serif;cursor:pointer;min-width:40px;min-height:36px}
 .sk-chat-feed{overflow-y:auto;padding:.65rem;flex:1;min-height:45px;overscroll-behavior:contain;scrollbar-width:thin}
 .sk-chat-message{padding:.55rem .68rem;border-radius:12px;margin:.28rem 0 .55rem;white-space:pre-line;overflow-wrap:anywhere}
-.sk-chat-message.answer{background:#edf5ef}
-.sk-chat-message.question{background:#d4eee0;margin-left:1.4rem;text-align:right}
+.sk-chat-message.answer{background:#edf6fd}
+.sk-chat-message.question{background:#e4f3fd;margin-left:1.4rem;text-align:right}
 .sk-chat-message p{margin:.28rem 0;color:inherit;font:inherit}
-.sk-chat-link{color:#085437;text-decoration:underline;font-size:.85rem}
-.sk-chat-ai{display:block;margin-top:.35rem;border:1px solid #588571;border-radius:6px;background:white;color:#123f31;padding:.24rem .45rem;cursor:pointer}
+.sk-chat-link{color:#215a85;text-decoration:underline;font-size:.85rem}
+.sk-chat-ai{display:block;margin-top:.35rem;border:1px solid #7ca2bf;border-radius:6px;background:white;color:#163750;padding:.24rem .45rem;cursor:pointer}
 .sk-chat-shortcuts{display:flex;gap:.28rem;overflow-x:auto;padding:.3rem .58rem;flex-shrink:0}
-.sk-chat-shortcuts button{font:.72rem/1.2 system-ui,sans-serif;white-space:nowrap;color:#123f31;border:1px solid #8ca798;border-radius:50px;padding:.3rem .52rem;background:#fff;cursor:pointer}
-.sk-chat-note{margin:0;padding:.25rem .62rem;color:#45554c;font-size:.71rem;flex-shrink:0}
+.sk-chat-shortcuts button{font:.72rem/1.2 system-ui,sans-serif;white-space:nowrap;color:#163750;border:1px solid #a3bed3;border-radius:50px;padding:.3rem .52rem;background:#fff;cursor:pointer}
+.sk-chat-note{margin:0;padding:.25rem .62rem;color:#4b6278;font-size:.71rem;flex-shrink:0}
 .sk-chat-form{display:flex;gap:.4rem;padding:.55rem .6rem .65rem;flex-shrink:0}
-.sk-chat-form input{flex:1;min-width:0;font-size:16px;border:1px solid #8ca798;border-radius:8px;background:#fff;color:#132a21;padding:.5rem}
-.sk-chat-send{background:#123f31;color:white;border:0;border-radius:8px;padding:0 .75rem;min-height:38px;cursor:pointer;font-weight:700}
+.sk-chat-form input{flex:1;min-width:0;font-size:16px;border:1px solid #a3bed3;border-radius:8px;background:#fff;color:#163750;padding:.5rem}
+.sk-chat-send{background:#163750;color:white;border:0;border-radius:8px;padding:0 .75rem;min-height:38px;cursor:pointer;font-weight:700}
 .sk-chat :focus-visible,.sk-chat-launch:focus-visible{outline:3px solid #427bf2;outline-offset:-2px}
 @media print{.sk-chat,.sk-chat-launch{display:none!important}}
