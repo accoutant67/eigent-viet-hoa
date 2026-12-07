@@ -29,9 +29,13 @@ async function excelRows(file,source,side){
   if(side==='balance')return rows; // Ordinary validator provides exact schema error.
   throw Error(source+': không đối chiếu được cột nguồn của Excel.');
  }
- const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+ const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellStyles:true,cellHTML:false,cellText:false,cellFormula:false});
  const sheet=book.Sheets[name];
  if(!sheet||book.SheetNames.length!==1)throw Error(source+': không đối chiếu được kiểu ô của Excel.');
+ // Hidden rows may have been excluded from the visible period by Excel's filter.
+ // Neither include nor drop such data without a fresh, visibly scoped workbook.
+ const hidden=rows.findIndex((row,index)=>index>=schema.top&&sheet['!rows']?.[index]?.hidden===true&&row.some(v=>String(v??'').trim()));
+ if(hidden>=0)throw Error(source+' · dòng Excel '+(hidden+1)+': có dữ liệu ở dòng đang ẩn. Bỏ lọc và hiện lại dòng để kiểm đúng phạm vi; lưu riêng các dòng cần đối chiếu rồi tải lên.');
  const references=new Map();
  for(let i=schema.top+1;i<rows.length;i++)for(const [field,c] of ids){
   const address=XLSX.utils.encode_cell({r:i,c}),cell=sheet[address];
