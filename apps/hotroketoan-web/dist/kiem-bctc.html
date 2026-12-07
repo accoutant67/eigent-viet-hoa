@@ -1,0 +1,22 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Kiểm báo cáo đã lập · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/kiem-bctc.css?v=20261207a"><script defer src="/vat-input.js?v=excel-xml-20261204-r2"></script><script defer src="/mst-vendor/xlsx.full.min.js"></script><script defer src="/xlsx-workflow.js?v=excel-xml-20261204-r2"></script><script defer src="/kiem-bctc-core.js?v=20261207a"></script><script defer src="/kiem-bctc-ui.js?v=20261207a"></script></head><body>
+<header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT BCTC</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
+<main><section class="hero htkk-hero"><div><p class="eyebrow">KIỂM BÁO CÁO ĐÃ LẬP</p><h1>Đối chiếu BCTC, nhật ký chung và sao kê</h1><p>Kiểm hai vế tài sản và nguồn vốn; so khớp số dư và giao dịch của một tài khoản ngân hàng với nhật ký và báo cáo. Tệp gốc không bị sửa và không gửi lên máy chủ.</p></div></section>
+<section class="workspace htkk-card"><h2>Nhập ba tệp Excel theo mẫu</h2>
+<p><strong>Hiện chỉ nhận Excel .xlsx đúng cấu trúc bên dưới.</strong> Điền dữ liệu từ báo cáo, nhật ký và sao kê vào bản sao của các mẫu trắng. Công cụ không tự đọc báo cáo PDF/XML, sao kê gốc đa ngân hàng hoặc Excel bất kỳ.</p>
+<div class="check-fields">
+<div><label for="report-file"><b>1. Số liệu từ BCTC đã lập</b></label><input id="report-file" type="file" accept=".xlsx"><button type="button" id="report-blank" class="action alt">Mẫu BCTC rà soát</button></div>
+<div><label for="journal-file"><b>2. Nhật ký chung</b></label><input id="journal-file" type="file" accept=".xlsx"><button type="button" id="journal-blank" class="action alt">Mẫu nhật ký</button></div>
+<div><label for="bank-file"><b>3. Số dư và giao dịch ngân hàng</b></label><input id="bank-file" type="file" accept=".xlsx"><button type="button" id="bank-blank" class="action alt">Mẫu sao kê</button></div>
+</div>
+<details><summary>Cách điền để tránh đối chiếu sai</summary><ul>
+<li>Điền cùng mã đơn vị, ngày bắt đầu/kết thúc (YYYY-MM-DD), VND, một mã tài khoản ngân hàng gốc và mã tài khoản sổ được xác nhận là tài khoản 112 tương ứng ở sheet <code>PhamVi</code> của cả ba tệp. Dùng tài khoản chi tiết riêng cho chính sao kê đang kiểm; không gộp nhiều ngân hàng vào một tài khoản sổ. Chỉ phạm vi số dư tiền gửi không âm, không xử lý thấu chi hoặc ngoại tệ.</li>
+<li>BCTC: nhập số đầu/cuối kỳ cho đủ dòng đã có tiêu đề trong <code>TamDoiChieu</code>. Dòng <code>TIEN_GUI_TK_KIEM</code> lấy từ chi tiết có căn cứ của đúng tài khoản; không sao chép số dư sao kê vào ô kiểm chỉ để khớp, không dùng tổng tiền gửi của nhiều tài khoản thay thế.</li>
+<li>Nhật ký: một cặp Nợ–Có trên mỗi dòng; giữ nguyên mã chứng từ và số dòng. Dòng liên quan chính tài khoản được kiểm cần có mã sao kê gốc duy nhất. Giao dịch gộp/tách nhiều dòng chưa hỗ trợ. Sao kê chỉ có <code>VAO</code> hoặc <code>RA</code>, cả phí riêng (nếu có) là một khoản <code>RA</code>; nhập kèm số dư đầu/cuối. Giữ giao dịch hoàn, nếu có, thành dấu/chiều thực tế.</li>
+<li>Lưu mã đơn vị, mã tài khoản, chứng từ, ngày và mã sao kê dưới dạng Văn bản để giữ số 0 đầu. Tiền VND số nguyên; ghi 0 nếu không phát sinh, không dùng ô có công thức. Giữ nguyên tên sheet, tiêu đề dòng 1 và thứ tự cột.</li>
+</ul></details>
+<p><label><input id="scope-confirm" type="checkbox"> Tôi đã đối chiếu cùng đơn vị, kỳ và tài khoản; sao kê và nhật ký đầy đủ trong phạm vi trên, số liệu BCTC lấy từ nguồn độc lập.</label></p>
+<p><button class="action" id="check-run" type="button">Chạy đối chiếu</button></p>
+</section>
+<section class="workspace htkk-card" aria-labelledby="check-heading"><h2 id="check-heading">Kết quả đối chiếu</h2><p id="check-status" role="status">Chưa kiểm.</p><div id="check-result"></div><p><button class="action alt" id="check-save" type="button" disabled>Tải Excel kết quả soát xét</button></p></section>
+<footer><a href="/">Về Skill Kế Toán</a> · Chỉ kiểm các phép đối chiếu đã nêu. Không xác nhận BCTC đúng toàn bộ, không tự sửa, ký hoặc nộp.</footer>
+</main></body></html>

@@ -17,6 +17,15 @@
 .home-intro-link{color:var(--home-accent);text-decoration:none;font-size:.86rem;font-weight:750;display:inline-flex;align-items:center;gap:9px;padding:.45rem 0;border-bottom:1px solid #80b4d8}
 .home-ill{position:absolute;right:0;top:0;height:100%;width:47%;max-width:515px;pointer-events:none}
 .home-quick{padding:clamp(22px,3vw,35px) 0 0}
+.home-start{padding:clamp(20px,3vw,32px) 0 0;scroll-margin-top:14px}
+.home-start-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.home-start-card{display:flex;flex-direction:column;align-items:flex-start;border:1px solid #bcd8eb;background:#fff;border-radius:13px;padding:clamp(15px,2.3vw,23px);color:var(--home-text);gap:8px}
+.home-start-card h3{margin:0;font-size:clamp(1.17rem,2.5vw,1.52rem);letter-spacing:-.018em}
+.home-start-card h3 a{color:var(--home-deep);text-decoration:none}
+.home-start-card p{margin:0;line-height:1.53}
+.home-start-card .home-start-scope{font-size:.8rem;color:var(--home-accent);margin-bottom:3px}
+.home-start-action{margin-top:auto;display:inline-flex;gap:9px;align-items:center;min-height:44px;font-size:.86rem;font-weight:750;border:1px solid #a2c7e0;border-radius:8px;background:#e8f5fe;color:#143c5e;text-decoration:none;padding:.45rem .7rem}
+.home-start-action:hover,.home-start-action:focus-visible{background:#d5ebfb}
 .home-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:13px;flex-wrap:wrap}
 .home-section-title h2{font-size:clamp(1.23rem,3vw,1.64rem);letter-spacing:-.028em;margin:0;color:var(--home-ink)}
 .home-section-title p,.home-section-title>a{font-size:.81rem;color:var(--home-text);margin:0}
@@ -66,7 +75,7 @@
 .accounting-home :focus-visible{outline-color:#2872a2}
 @media(max-width:760px){
  .home-header{flex-wrap:wrap;padding:10px 16px 4px;gap:5px 14px}
- .home-header nav{width:100%;justify-content:flex-start;gap:clamp(10px,3vw,24px)}
+ .home-header nav{width:100%;justify-content:flex-start;flex-wrap:wrap;column-gap:clamp(10px,3vw,24px);row-gap:0}
  .home-header nav a{padding:.5rem 0;font-size:.8rem}
  .home-header nav .home-nav-progress{border:0;padding:.5rem 0}
  .home-intro-inner,.home-wrap{width:calc(100% - 32px)}
@@ -74,6 +83,7 @@
  .home-ill{opacity:.62;right:-15%;width:56%}
  .home-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .home-tile{min-height:112px}
+ .home-start-grid{grid-template-columns:1fr;gap:8px}
  .home-layout.layout{grid-template-columns:1fr}
  .home-layout #catalog{max-height:185px}
  .home-layout input[type=search],#catalog-group{font-size:16px}
