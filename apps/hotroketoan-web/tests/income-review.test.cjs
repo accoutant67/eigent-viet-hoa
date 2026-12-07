@@ -141,3 +141,56 @@ test('Separate numeric branches and bare alphanumeric identifiers are not presum
   a.equal(x.report.aftertax,1020n);
  }
 });
+
+function tradeCutoffFixture({day='16',posted=true}={}){
+ const f=fixture();
+ for(const [a,g] of [['INTEREST-INC','FINANCIAL_INCOME'],['INTEREST-EXP','FINANCIAL_EXPENSE'],
+  ['SELL','SELLING_EXPENSE'],['OTHER','OTHER_INCOME'],['LOSSES','OTHER_EXPENSE']])omit(f,a,g,'ZERO');
+ omit(f,'TAX-C','CURRENT_TAX','UNKNOWN');omit(f,'TAX-D','DEFERRED_TAX','UNKNOWN');
+ function values(acct,group,debit,credit){
+  Object.assign(f.movements.find(x=>x.account===acct),{debit,credit});
+  Object.assign(f.controls.find(x=>x.group===group),{debit,credit});
+ }
+ values('RETAIL','SALES','0','12000000');
+ values('ISSUES','COST_OF_SALES','6000000','0');
+ values('ADMIN','ADMIN_EXPENSE','1000000','0');
+ if(posted)values('RETURNS','SALES_REDUCTIONS','1000000','0');
+ else omit(f,'RETURNS','SALES_REDUCTIONS','ZERO');
+ f.approval.periodRef='2025-01-01/2025-12-31';
+ f.tradeReductionCutoff={reviewed:true,regime:'TT133-2016',reportYear:'2025',scopeRef:f.approval.scopeRef,
+  onlyQualifyingReduction:true,kind:'TRADE_ALLOWANCE',sale:{on:'2024-12-19',timezone:'Asia/Ho_Chi_Minh',ref:'Chứng từ bán 2024'},
+  event:{on:'2025-03-'+day,timezone:'Asia/Ho_Chi_Minh',ref:'Quyết định giảm giá giả lập',amount:'1000000'},
+  issuance:{on:'2025-03-15',timezone:'Asia/Ho_Chi_Minh',ref:'Bằng chứng phát hành BCTC 2024'}};
+ return f;
+}
+
+test('TT133 optional cutoff evidence differentiates the dates even when the copied movement and control agree',()=>{
+ const prior=I.review(tradeCutoffFixture({day:'14',posted:false}));
+ const current=I.review(tradeCutoffFixture({day:'16',posted:true}));
+ for(const [x,expected,pretax] of [[prior,0n,5000000n],[current,1000000n,4000000n]]){
+  a.equal(x.out,true);
+  a.equal(x.groupStatus.SALES_REDUCTIONS.amount,expected);
+  a.equal(x.report.pretax,pretax);
+  a.equal(x.report.aftertax,null);
+ }
+ block(tradeCutoffFixture({day:'14',posted:true}),'TRADE_CUTOFF_MISMATCH','SALES_REDUCTIONS');
+ block(tradeCutoffFixture({day:'16',posted:false}),'TRADE_CUTOFF_MISMATCH','SALES_REDUCTIONS');
+});
+
+test('TT133 cutoff fails closed for same calendar day, missing, copied or incompatible evidence',()=>{
+ block(tradeCutoffFixture({day:'15'}),'TRADE_CUTOFF_SAME_DAY');
+ const f=tradeCutoffFixture(),e=f.tradeReductionCutoff;
+ const rejects=[
+  {event:{...e.event,timezone:'UTC'}}, {regime:'TT99-2025'}, {scopeRef:'Sai đơn vị'},
+  {onlyQualifyingReduction:false}, {kind:'PAYMENT_DISCOUNT'}, {sale:{...e.sale,on:'2023-12-19'}},
+  {issuance:{...e.issuance,on:'2025-02-29'}}, {event:{...e.event,amount:''}},
+  {issuance:null}, {reportYear:'2026'}
+ ];
+ for(const change of rejects)block({...f,tradeReductionCutoff:{...e,...change}},'TRADE_CUTOFF_EVIDENCE');
+ for(const ref of [f.controls[1].ref, f.movements[1].ref, e.sale.ref]){
+  block({...f,tradeReductionCutoff:{...e,event:{...e.event,ref}}},'TRADE_CUTOFF_NOT_INDEPENDENT');
+ }
+ block({...f,tradeReductionCutoff:null},'TRADE_CUTOFF_EVIDENCE');
+ delete f.tradeReductionCutoff;
+ a.equal(I.review(f).out,true);
+});
