@@ -18,7 +18,7 @@ test('wrong 8 million instead of 3 million flags only native interest J29 and le
 });
 test('a missing interest year cannot silently be read as zero',()=>{
  A.throws(()=>r.ledgerB02(asReported(3),scope,rows.slice(0,-1)),/cả hai năm/);
- A.throws(()=>r.ledgerB02(asReported(3),scope,rows.map(x=>x.ma_b02==='23'?{...x,ma_b02:'21'}:x)),/không thuộc/);
+ A.throws(()=>r.ledgerB02(asReported(3),scope,rows.map(x=>x.ma_b02==='23'?{...x,ma_b02:'25'}:x)),/không thuộc/);
 });
 test('not opting in preserves existing 10 comparisons, no interest assurance',()=>{
  const out=r.ledgerB02(asReported(8),scope,rows.filter(x=>x.ma_b02!=='23'));
