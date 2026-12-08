@@ -151,10 +151,12 @@ const RawBundle=(()=>{
      [b.ngay===j.ngay?'':'Lệch ngày',b.chieu===j.dir?'':'Lệch chiều',b.sum===j.sum?'':'Lệch số tiền'].filter(Boolean).join('; ');
    const legs=j?allVoucher.get(j.chung_tu)?.legs:null;
    const contra=legs?.length===2?legs.find(y=>y.line!==j.line):null;
-   const otherCashAccount=contra&&contra.ben!==j.ben&&contra.sum===j.sum&&contra.ngay===j.ngay&&
-    contra.tai_khoan!==j.tai_khoan&&/^112[0-9A-Za-z./-]{1,32}$/.test(contra.tai_khoan);
+   const cleanContra=contra&&contra.ben!==j.ben&&contra.sum===j.sum&&contra.ngay===j.ngay;
+   const otherCashAccount=cleanContra&&contra.tai_khoan!==j.tai_khoan&&/^112[0-9A-Za-z./-]{1,32}$/.test(contra.tai_khoan);
+   const directFixedAsset=cleanContra&&j.ben==='Có'&&/^211[123]?(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    rows.push({ok:!reason,code,reason:reason||'Khớp theo khóa đã đối chứng',bank:b,journal:j,mapping:m,
-    contraCash:otherCashAccount?journal.sheet+'!'+contra.line:null});
+    contraCash:otherCashAccount?journal.sheet+'!'+contra.line:null,
+    contraFixedAsset:directFixedAsset?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null});
   }
   for(const [key,j] of jBy)if(!mj.has(key))rows.push({ok:false,code:'',reason:'Dòng Nhật ký TK ngân hàng chưa được ghép',journal:j});
   const start=money(z.dau_ky_sao_ke,z.loc),end=money(z.cuoi_ky_sao_ke,z.loc),l0=money(z.dau_ky_so,z.loc),l1=money(z.cuoi_ky_so,z.loc);
@@ -187,6 +189,8 @@ const RawBundle=(()=>{
     continue;
    }
    if(m.contraCash)throw Error(z.loc+': ['+code+'] không nhận cặp chuyển giữa hai TK112 chi tiết ('+m.journal.loc+' và '+m.contraCash+'). Rà chứng từ và giữ ngoài các mã 01/02/03.');
+   if(code==='02'&&m.contraFixedAsset)throw Error(z.loc+': [02] không nhận khoản chi ghi trực tiếp Nợ TK '+m.contraFixedAsset.tk+
+    ' / Có TK112 ('+m.contraFixedAsset.loc+' và '+m.journal.loc+'). Rà tính chất đầu tư và căn cứ [21]; không tự chuyển số.');
    if(m.bank.chieu!==keys[code])throw Error(z.loc+': chiều giao dịch không khớp chỉ tiêu ['+code+'].');
    const part=results[code];
    part.amount+=m.bank.sum*(keys[code]==='RA'?-1n:1n);

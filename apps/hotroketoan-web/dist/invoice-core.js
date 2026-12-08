@@ -15,8 +15,6 @@ const InvoiceCore=(()=>{
  function tabular(rows,source){
   const top=rows.findIndex(a=>fields.every(f=>a.some(x=>clean(x).toLowerCase()===f)));
   if(top<0)throw Error('Không tìm thấy tiêu đề Excel theo mẫu.');
-  const skipped=rows.slice(0,top).findIndex(r=>r.filter(x=>clean(x)).length>1);
-  if(skipped>=0)throw Error('Có dữ liệu ở dòng '+(skipped+1)+' trước tiêu đề Excel; không bỏ qua dòng nguồn. Đặt toàn bộ hóa đơn bên dưới tiêu đề rồi kiểm lại.');
   const heads=rows[top].map(x=>clean(x).toLowerCase());
   if(fields.some(f=>heads.filter(x=>x===f).length!==1))throw Error('Excel có tiêu đề bị trùng.');
   const optional=['mst_mua','tien_te'];
@@ -26,6 +24,12 @@ const InvoiceCore=(()=>{
   for(let n=top+1;n<rows.length;n++){
    const r=rows[n];if(!r.some(x=>clean(x)))continue;
    if(r.length>heads.length&&r.slice(heads.length).some(x=>clean(x)))throw Error('Số cột không khớp ở dòng '+(n+1)+'.');
+   const unheaded=r.findIndex((v,i)=>clean(v)&&!heads[i]);
+   if(unheaded>=0){
+    let col='';
+    for(let c=unheaded+1;c;c=Math.floor((c-1)/26))col=String.fromCharCode(65+(c-1)%26)+col;
+    throw Error('Ô Excel '+col+(n+1)+' có dữ liệu nhưng cột không có tiêu đề. Đối chiếu lại tiêu đề của cột theo nguồn; không tự bỏ qua dữ liệu.');
+   }
    out.push({source,line:n+1,...Object.fromEntries(map.map(([f,i])=>[f,clean(r[i])]))});
   }
   if(!out.length)throw Error('Excel không có hóa đơn.');
@@ -40,20 +44,7 @@ const InvoiceCore=(()=>{
   const root=doc.documentElement,main=root?.localName==='HDon'?one(root,'DLHDon'):root?.localName==='DLHDon'?root:null;
   const general=one(main,'TTChung'), detail=one(main,'NDHDon'), sell=one(detail,'NBan'), buy=one(detail,'NMua'), totals=one(detail,'TToan');
   if(!general||!detail||!totals)throw Error('Chưa hỗ trợ cấu trúc XML này. Cần HDon/DLHDon với TTChung và NDHDon/TToan.');
-  // Preserve declared evidence for review without inferring legal treatment
-  // from a missing code, an invoice total, or a zero tax amount.
-  const known=new Set(['0%','5%','8%','10%','KCT','KKKNT','KTPVDC','KTGTT']);
-  const asEvidence=(n)=>{const raw=text(n,'TSuat');return {code:known.has(raw)?raw:'',declared:raw.slice(0,64)};};
-  const details=Array.from(one(detail,'DSHHDVu')?.children??[]).filter(x=>x.localName==='HHDVu');
-  const rates=Array.from(one(totals,'THTTLTSuat')?.children??[]).filter(x=>x.localName==='LTSuat');
-  if(details.length>1000||rates.length>64)throw Error('Quá nhiều dòng hoặc nhóm thuế suất trong hóa đơn.');
-  const lines=details.map(asEvidence);
-  const groups=rates.map(n=>({...asEvidence(n),base:text(n,'ThTien').slice(0,40),tax:text(n,'TThue').slice(0,40)}));
-  const codes=[...new Set([...groups,...lines].map(x=>x.code).filter(Boolean))].sort();
-  const lineCodes=[...new Set(lines.map(x=>x.declared))].sort();
-  const evidence={codes,groups,lineCodes:lineCodes.slice(0,64),
-    incomplete:!(lines.length||groups.length)||lineCodes.length>64||[...groups,...lines].some(x=>!x.code)};
-  return [{source,line:1,vatEvidence:evidence,ngay:text(general,'NLap'),so:text(general,'SHDon'),ky_hieu:text(general,'KHHDon'),mau_so:text(general,'KHMSHDon'),mst_ban:text(sell,'MST'),mst_mua:text(buy,'MST'),tien_hang:text(totals,'TgTCThue'),tien_thue:text(totals,'TgTThue'),tong:text(totals,'TgTTTBSo'),tien_te:text(general,'DVTTe')}];
+  return [{source,line:1,ngay:text(general,'NLap'),so:text(general,'SHDon'),ky_hieu:text(general,'KHHDon'),mau_so:text(general,'KHMSHDon'),mst_ban:text(sell,'MST'),mst_mua:text(buy,'MST'),tien_hang:text(totals,'TgTCThue'),tien_thue:text(totals,'TgTThue'),tong:text(totals,'TgTTTBSo'),tien_te:text(general,'DVTTe')}];
  }
  const mst=/^\d{10}(?:-?\d{3})?$/;
  function buyer(value){const raw=clean(value);if(raw&&!mst.test(raw))throw Error('MST bên mua phải gồm 10 hoặc 13 chữ số, có thể có dấu gạch ngang trước 3 số cuối.');return raw.replace(/-/g,'');}
@@ -89,18 +80,12 @@ const InvoiceCore=(()=>{
  function exportRows(rows){
   return [['tep_nguon','dong','ngay','so','ky_hieu','mst_ban','tien_hang','tien_thue','tong','ket_qua','ma_co','ghi_chu','mst_mua'],...rows.map(r=>[r.source,r.line,r.ngay,r.so,r.ky_hieu,r.mst_ban,r.tien_hang,r.tien_thue,r.tong,r.flags.length?'CAN_RA':'KHONG_PHAT_HIEN_SAI_LECH_CO_BAN',r.flags.map(x=>x.code).join('; '),r.flags.map(x=>x.info).join(' '),r.mst_mua])];
  }
- function exportRowsWithEvidence(rows){
-  return [['tep_nguon','dong','ngay','so','ky_hieu','mst_ban','tien_hang','tien_thue','tong','ket_qua','ma_co','ghi_chu','mst_mua','mau_so','tien_te','thue_suat_xml','bang_nhom_thue_xml','ma_xml_can_xac_minh','ma_thue_suat_dong_goc'],...rows.map(r=>[r.source,r.line,r.ngay,r.so,r.ky_hieu,r.mst_ban,r.tien_hang,r.tien_thue,r.tong,r.flags.length?'CAN_RA':'KHONG_PHAT_HIEN_SAI_LECH_CO_BAN',r.flags.map(x=>x.code).join('; '),r.flags.map(x=>x.info).join(' '),r.mst_mua,r.mau_so,r.tien_te,r.vatEvidence?.codes.join('; ')??'',
-   r.vatEvidence?.groups.length?JSON.stringify(r.vatEvidence.groups):'',
-   r.vatEvidence?(r.vatEvidence.incomplete?'CAN_XAC_MINH':'CO_MA_GOC_CHUA_THAM_DINH'):'KHONG_CO_DU_LIEU_XML',
-   r.vatEvidence?.lineCodes.length?JSON.stringify(r.vatEvidence.lineCodes):''])];
- }
  const sample=[
   {source:'gia-lap.xlsx',line:2,ngay:'2026-07-01',so:'0001',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'1000000',tien_thue:'80000',tong:'1080000'},
   {source:'gia-lap.xlsx',line:3,ngay:'2026-07-02',so:'0002',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
   {source:'gia-lap.xlsx',line:4,ngay:'2026-07-02',so:'2',ky_hieu:'testa',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
   {source:'gia-lap.xlsx',line:5,ngay:'2026-06-30',so:'0003',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'530000'}
  ];
- return {fields,period,buyer,money,tabular,xml,analyze,exportRows,exportRowsWithEvidence,sample};
+ return {fields,period,buyer,money,tabular,xml,analyze,exportRows,sample};
 })();
 if(typeof module!=='undefined')module.exports=InvoiceCore;
