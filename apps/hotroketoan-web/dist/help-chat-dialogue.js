@@ -14,7 +14,7 @@
  const send=el('button','sk-chat-send','Gửi');send.type='submit';form.append(input,send);
  const note=el('p','sk-chat-note','Không nhập tên, MST, CCCD hoặc nội dung hồ sơ. Câu bạn gõ chỉ xử lý trên thiết bị.');note.id='sk-chat-privacy';
  panel.append(header,feed,shortcut,note,form);document.body.append(trigger,panel);
- let prior='', priorTax='', turn=0, aiReady=false, capability;
+ let prior='', priorTax='', priorIntent='', turn=0, aiReady=false, capability;
  function scroll(){feed.scrollTop=feed.scrollHeight;}
  function add(role,text){const x=el('div','sk-chat-message '+role,text);feed.append(x);while(feed.children.length>24)feed.firstElementChild.remove();scroll();return x;}
  function link(card,row){const a=el('a','sk-chat-link','Mở mục '+row.title+' ↗');a.href=row.route;card.append(a);}
@@ -37,12 +37,12 @@
   if(open){check();if(!matchMedia('(pointer: coarse)').matches)input.focus({preventScroll:true});}else trigger.focus({preventScroll:true});
  }
  function render(q){
-  const reply=SkillHelp.converse(data,q,{previous:prior,previousTax:priorTax,turn:++turn});
-  if(reply.kind==='private'){add('answer',reply.text);return;}
+  const reply=SkillHelp.converse(data,q,{previous:prior,previousTax:priorTax,previousIntent:priorIntent,turn:++turn});
+  if(reply.kind==='private'){priorIntent='';add('answer',reply.text);return;}
   add('question',q);
-  if(reply.resetContext){prior='';priorTax='';}
+  if(reply.resetContext){prior='';priorTax='';priorIntent='';}
   if(reply.kind==='document-example'){
-   prior='van-ban';priorTax='';
+   prior='van-ban';priorTax='';priorIntent='';
    const card=add('answer','');card.append(el('p','',reply.text));link(card,reply.rows[0]);
    scroll();return;
   }
@@ -52,12 +52,14 @@
    scroll();return;
   }
   if(reply.kind==='coaching'){
+   priorIntent='';
    const card=add('answer','');card.append(el('p','',reply.text));
    card.append(el('p','',reply.teacher));
    link(card,{title:'Lớp cô và trò',route:'/lop-van-ban.html#'+reply.id});
    scroll();return;
   }
   if(reply.kind==='feedback'){
+   priorIntent='';
    const card=add('answer','');card.append(el('p','',reply.text));
    const item=reply.rows[0];
    if(item){
@@ -68,18 +70,19 @@
    scroll();return;
   }
   if(reply.kind!=='topic'){
+   priorIntent='';
    if(reply.kind!=='unknown'||!legalCard(q,null))add('answer',reply.text);
    scroll();return;
   }
   const results=reply.rows, intent=reply.intent;
-  prior=results[0].id;priorTax=results[0].variant||'';
+  prior=results[0].id;priorTax=results[0].variant||'';priorIntent=intent;
   // Respond like one conversation. Add a second route only if the user explicitly compares.
   const count=/\b(so sanh|khac nhau|ca hai|ca .* va)\b/.test(SkillHelp.fold(q))?2:1;
   for(const [i,item] of results.slice(0,count).entries()){
    const row=item.id==='quyet-toan'&&!item.variant&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
    const card=add('answer','');card.append(el('p','',i===0?reply.text:SkillHelp.natural(row,intent,q)));link(card,row);
    // The optional AI knows only the shared public topic, not this tax branch.
-   if(i===0&&!row.variant){
+   if(i===0&&!row.variant&&!reply.short){
     const enable=()=>{if(!card.isConnected)return;
     const more=el('button','sk-chat-ai','Nhờ AI giải thích thêm');more.type='button';more.title='Chỉ gửi chủ đề và mục hướng dẫn công khai tới AI, không gửi câu bạn gõ';card.append(more);
     more.addEventListener('click',async()=>{
@@ -88,6 +91,7 @@
       const resp=await fetch('/api/skill-help',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:row.id,intent}),signal:AbortSignal.timeout(22000)});
       if(resp.status===429){more.textContent='AI đang giới hạn lượt · thử sau 1 phút';setTimeout(()=>{more.disabled=false;more.textContent='Nhờ AI giải thích thêm';},60000);return;}
       if(!resp.ok)throw Error('ai');const out=await resp.json();if(!out.text)throw Error('ai');
+      priorIntent='';
       const x=add('answer','');x.append(el('p','',out.text));link(x,row);scroll();more.remove();
      }catch{more.textContent='AI chưa phản hồi, thử lại';more.disabled=false;}
     });
@@ -95,7 +99,8 @@
     if(aiReady)enable();else check().then(ok=>{if(ok)enable();});
    }
   }
-  legalCard(q,results[0]);scroll();
+  if(legalCard(q,results[0]))priorIntent='';
+  scroll();
  }
  trigger.addEventListener('click',()=>show(panel.hidden));close.addEventListener('click',()=>show(false));
  panel.addEventListener('keydown',e=>{if(e.key==='Escape')show(false);});

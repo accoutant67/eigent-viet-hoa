@@ -272,9 +272,27 @@ const SkillHelp=(()=>{
   return {kind:'topic',rows:[answerRow],intent,
    text:'À, bạn hỏi '+label+'. '+(intent==='overview'?'Mở mục bên dưới để rà số liệu. Excel từ mục này chỉ để đối chiếu, không dùng nộp.':taxReply(answerRow,intent))};
  }
- function converse(data,q,{previous='',previousTax='',turn=1}={}){
+ // A request for brevity should keep the last answer's public intent.
+ // These are purpose-written summaries, not echoes of user text or AI output.
+ function conciseReply(data,q,previous,previousIntent){
+  const s=fold(q);
+  if(!/^(?:(?:the|vay) )?(?:noi (?:gon|ngan gon|ngan) hon|noi gon lai|tom tat(?: lai)?)(?: (?:nhe|nha|di|giup minh))?$/.test(s))return null;
+  const known={
+   'van-ban':{output:'Công văn chung: tải Word hoặc in lưu PDF. Mẫu bắt buộc thì dùng đúng mẫu.'},
+   bhxh:{verify:'Đã kiểm Excel mẫu; chưa thử nhập lại trên VNPT Windows.'},
+   mst:{verify:'Đã kiểm Excel 05ĐK-TH; chưa thử nhập lại trên HTKK Windows.'},
+   'to-khai':{output:'Có Excel và XML soát xét nội bộ. XML không nhập HTKK, không dùng để nộp.'},
+  };
+  const text=Object.hasOwn(known,previous)&&Object.hasOwn(known[previous],previousIntent)?known[previous][previousIntent]:'';
+  const row=text&&data.find(r=>r.id===previous);
+  return row?{kind:'topic',rows:[row],intent:previousIntent,short:true,text}:
+   {kind:'clarify',text:'Bạn muốn tóm tắt phần nào? Nhắc mình tên mục hoặc điều bạn cần chốt nhé.'};
+ }
+ function converse(data,q,{previous='',previousTax='',previousIntent='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
+  const concise=conciseReply(data,q,previous,previousIntent);
+  if(concise)return concise;
   const correction=taxCorrection(data,q,previous);
   if(correction)return correction;
   if(reply.kind==='feedback')return reply;

@@ -74,12 +74,25 @@ const DocumentDraft=(()=>{
  const requestVerb=/^(?:Công ty\s+)?(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s+/iu;
  const recipientHead=/^(?:(?:quý\s+)?(?:cơ quan(?:\s+thuế)?|đơn vị|công ty|đối tác)|anh\/chị)\s+/iu;
  const actionHead=/^(?:chấp nhận|xem xét|hướng dẫn|kiểm tra|hỗ trợ|phản hồi|xác nhận|đối chiếu|cung cấp|gia hạn|cho phép|bổ sung|tiếp nhận|chấp thuận|thông báo|phối hợp|sắp xếp|gửi|trả lời|giải đáp)(?=\s|[,.;:!?]|$)/iu;
+ // Only the sender's request is promoted to a new paragraph, not someone else's cited speech.
+ function quoteSpans(raw){
+  const spans=[], stack=[], closers={'“':'”','‘':'’','«':'»','"':'"'};
+  for(let i=0;i<raw.length;i++){
+   const char=raw[i], last=stack[stack.length-1];
+   if(last?.[1]===char){stack.pop();spans.push([last[0],i]);}
+   else if(Object.hasOwn(closers,char))stack.push([i,closers[char]]);
+  }
+  for(const [from] of stack)spans.push([from,raw.length]);
+  return spans;
+ }
  function splitRequest(raw,plainLetter=false){
   // A clear request at the start of the line/sentence, or an explicit first-person request
   // appended to a rough note. Do not split embedded factual claims such as “đã có đề nghị”.
   if(requestVerb.test(raw))return ['',raw];
-  let mark=raw.match(/[.;]\s+(?=(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s)/iu);
-  if(!mark)mark=raw.match(/\s+(?=muốn được\s+(?:quý\s+)?cơ quan(?:\s+thuế)?\s+(?:chấp nhận|xem xét|hướng dẫn|hỗ trợ))/iu);
+  const spans=quoteSpans(raw);
+  const external=pattern=>[...raw.matchAll(pattern)].find(m=>!spans.some(([from,to])=>from<m.index&&m.index<to));
+  let mark=external(/[.;]\s+(?=(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s)/giu);
+  if(!mark)mark=external(/\s+(?=muốn được\s+(?:quý\s+)?cơ quan(?:\s+thuế)?\s+(?:chấp nhận|xem xét|hướng dẫn|hỗ trợ))/giu);
   // Ordinary correspondence often has a one-line fact followed by a direct, comma-delimited request.
   // Require both an explicit recipient and a recognized action; do not split a reported/quoted statement.
   if(!mark&&plainLetter){
