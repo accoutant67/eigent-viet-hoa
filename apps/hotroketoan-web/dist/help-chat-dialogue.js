@@ -14,7 +14,7 @@
  const send=el('button','sk-chat-send','Gửi');send.type='submit';form.append(input,send);
  const note=el('p','sk-chat-note','Không nhập tên, MST, CCCD hoặc nội dung hồ sơ. Câu bạn gõ chỉ xử lý trên thiết bị.');note.id='sk-chat-privacy';
  panel.append(header,feed,shortcut,note,form);document.body.append(trigger,panel);
- let prior='', priorTax='', priorIntent='', turn=0, aiReady=false, capability;
+ let prior='', priorTax='', priorIntent='', priorDoc='', turn=0, aiReady=false, capability;
  function scroll(){feed.scrollTop=feed.scrollHeight;}
  function add(role,text){const x=el('div','sk-chat-message '+role,text);feed.append(x);while(feed.children.length>24)feed.firstElementChild.remove();scroll();return x;}
  function link(card,row){const a=el('a','sk-chat-link','Mở mục '+row.title+' ↗');a.href=row.route;card.append(a);}
@@ -37,12 +37,12 @@
   if(open){check();if(!matchMedia('(pointer: coarse)').matches)input.focus({preventScroll:true});}else trigger.focus({preventScroll:true});
  }
  function render(q){
-  const reply=SkillHelp.converse(data,q,{previous:prior,previousTax:priorTax,previousIntent:priorIntent,turn:++turn});
+  const reply=SkillHelp.converse(data,q,{previous:prior,previousTax:priorTax,previousIntent:priorIntent,previousDoc:priorDoc,turn:++turn});
   if(reply.kind==='private'){priorIntent='';add('answer',reply.text);return;}
   add('question',q);
-  if(reply.resetContext){prior='';priorTax='';priorIntent='';}
+  if(reply.resetContext){prior='';priorTax='';priorIntent='';priorDoc='';}
   if(reply.kind==='document-example'){
-   prior='van-ban';priorTax='';priorIntent='';
+   prior='van-ban';priorTax='';priorIntent='';priorDoc='';
    const card=add('answer','');card.append(el('p','',reply.text));link(card,reply.rows[0]);
    scroll();return;
   }
@@ -52,14 +52,14 @@
    scroll();return;
   }
   if(reply.kind==='coaching'){
-   priorIntent='';
+   priorIntent='';priorDoc='';
    const card=add('answer','');card.append(el('p','',reply.text));
    card.append(el('p','',reply.teacher));
    link(card,{title:'Lớp cô và trò',route:'/lop-van-ban.html#'+reply.id});
    scroll();return;
   }
   if(reply.kind==='feedback'){
-   priorIntent='';
+   priorIntent='';priorDoc='';
    const card=add('answer','');card.append(el('p','',reply.text));
    const item=reply.rows[0];
    if(item){
@@ -75,7 +75,7 @@
    scroll();return;
   }
   const results=reply.rows, intent=reply.intent;
-  prior=results[0].id;priorTax=results[0].variant||'';priorIntent=intent;
+  prior=results[0].id;priorTax=results[0].variant||'';priorIntent=intent;priorDoc=results[0].docVariant||'';
   // Respond like one conversation. Add a second route only if the user explicitly compares.
   const count=/\b(so sanh|khac nhau|ca hai|ca .* va)\b/.test(SkillHelp.fold(q))?2:1;
   for(const [i,item] of results.slice(0,count).entries()){

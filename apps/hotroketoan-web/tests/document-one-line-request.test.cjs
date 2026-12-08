@@ -10,7 +10,7 @@ test('One-line ordinary request gains its own paragraph without inventing facts'
 });
 test('Reported or quoted speech, implicit audience, formal notices, and non-letter scope retain routing',()=>{
  for(const body of ['Đối tác cho biết, mong quý đơn vị phản hồi.','Công ty ghi nhận lời nhắn “Đã nhận, mong quý đơn vị phản hồi.”','Công ty đã đối chiếu 02 phiếu, mong phản hồi.']){
-  a.equal(D.generalRequest({...inForm,body}).body,body+(body.endsWith('”')?'.':'')+'\nTrân trọng.');
+  a.equal(D.generalRequest({...inForm,body}).body,body+'\nTrân trọng.');
  }
  a.equal(D.generalRequest({...inForm,notice:'03/TB-CQT'}),null);
  a.equal(D.generalRequest({...inForm,dossier:'Công văn nộp tờ khai 01/GTGT'}),null);

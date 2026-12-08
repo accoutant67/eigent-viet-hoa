@@ -62,7 +62,17 @@ const DocumentDraft=(()=>{
   if((!/^cong van(?:\s|$)/.test(d)&&!schedulingAlias(d,detail))||/mau\s+(?:so|bat buoc)|form\s+\d|phu luc\s+(?:[ivx]+|\d+)\b/.test(both)||needsInvoiceCheck(both)||gates.test(detail)||classify('letter',dossier).kind==='prescribed')return 'prescribed';
   return /giai trinh/.test(d)?'explanation':'letter';
  }
- const endSentence=s=>/[.!?…;:]$/.test(s)?s:s+'.';
+ function endSentence(s){
+  if(/[.!?…;:]$/.test(s))return s;
+  if(/[”’»"]$/.test(s)){
+   // Do not add a second stop outside a balanced quotation with its own terminal punctuation.
+   const ends=new Set(quoteSpans(s).map(([,to])=>to));
+   let i=s.length-1;
+   while(i>=0&&/[”’»"]/.test(s[i])&&ends.has(i))i--;
+   if(i<s.length-1&&/[.!?…]/.test(s[i]??''))return s;
+  }
+  return s+'.';
+ }
  // Keep the submitted facts and names; only normalize familiar spoken phrasing.
  const spoken=(s,company='Công ty')=>s.replace(/^[-–•]\s+/u,'')
    .replace(/^(?:(do|vì)\s+)?(?:bên em|công ty em|công ty mình|bên mình|bên tôi|em)(?=\s|[,.;:]|$)/iu,(_,cause)=>(cause?cause+' ':'')+company)

@@ -296,7 +296,39 @@ const SkillHelp=(()=>{
   return row?{kind:'topic',rows:[row],intent:previousIntent,short:true,text}:
    {kind:'clarify',text:'Bạn muốn tóm tắt phần nào? Nhắc mình tên mục hoặc điều bạn cần chốt nhé.'};
  }
- function converse(data,q,{previous='',previousTax='',previousIntent='',turn=1}={}){
+ // Keep only a known form key, never the free-text description or HR data.
+ function hrFieldsReply(data,q,previous,previousDoc,reply){
+  const s=fold(q);
+  if(/["'“”‘’«»]/u.test(q)||
+     /\b(?:khong phai|ko phai|so sanh|quy dinh|thong tu|nghi dinh|tra luat|nop|mau bat buoc|hieu luc cua luat|hop le|bat buoc|dung luat)\b/.test(s))return null;
+  const appointment=/\bquyet dinh bo nhiem\b/.test(s);
+  const salary=/\bquyet dinh tang luong\b/.test(s);
+  const request=s.replace(/\bquyet dinh (?:tang luong|bo nhiem)\b/g,' ').replace(appointment&&salary?/\bva\b/g:/^$/g,' ').replace(/\s+/g,' ').trim();
+  const askFields=/^(?:(?:the|vay|con|roi) )?(?:(?:minh|toi|em) )?(?:can nhap|can dien|nhap|dien) (?:(?:nhung|them) )?(?:thong tin gi|gi|o dau|nhung gi)(?: (?:nua|nhe|nha|vao dau))?$/.test(request)||
+   /^(?:(?:the|vay|con) )?(?:can thong tin gi|can gi|thong tin nao|bat dau o dau)$/.test(request);
+  const wantsDraft=/^(?:(?:minh|toi|em) )?(?:(?:muon|can|nho ban|giup minh) )?(?:soan|tao|lam)(?: (?:nhe|nha|giup minh|cho minh))?$/.test(request);
+  if(appointment&&salary)
+   return askFields||wantsDraft?{kind:'clarify',resetContext:true,text:'Bạn đang làm quyết định tăng lương hay bổ nhiệm trước? Hai loại có phần thông tin riêng.'}:null;
+  const typed=appointment?'appointment':salary?'salary':'';
+  const genericOther=/\b(?:cong van|giai trinh|bien ban|hop dong|bhxh)\b/.test(s);
+  const carried=previous==='van-ban'&&['appointment','salary'].includes(previousDoc)&&!genericOther?previousDoc:'';
+  const docReply=reply.kind==='topic'&&reply.rows?.[0]?.id==='van-ban';
+  const docVariant=typed||(askFields||docReply&&reply.intent==='output'?carried:'');
+  if(!docVariant)return null;
+  const base=data.find(r=>r.id==='van-ban');
+  if(!base)return null;
+  const row={...base,docVariant};
+  if(docReply&&reply.intent==='output'&&!askFields)return {...reply,rows:[row],short:true,
+   text:'Mục này tải dự thảo Word. Bạn kiểm lại căn cứ và thẩm quyền người ký trước khi dùng.'};
+  if(!askFields&&!(typed&&wantsDraft))
+   return typed&&docReply?{...reply,rows:[{...reply.rows[0],docVariant},...reply.rows.slice(1)]}:null;
+  const shared='Ghi ngày hiệu lực riêng với ngày lập. Điền thông tin công ty và căn cứ nội bộ, rồi kiểm thẩm quyền người ký.';
+  const text=docVariant==='appointment'?
+   'Ở mục Soạn văn bản, gõ “Quyết định bổ nhiệm”. Điền người lao động, chức danh hiện tại và chức danh mới. Chọn thời hạn; nếu có ngày kết thúc thì ghi rõ. '+shared:
+   'Ở mục Soạn văn bản, gõ “Quyết định tăng lương”. Điền người lao động, chức danh hiện tại, lương cũ, lương mới và cách ghi mức lương. '+shared;
+  return {kind:'topic',rows:[row],intent:'how',short:true,text};
+ }
+ function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
   const concise=conciseReply(data,q,previous,previousIntent,previousTax);
@@ -304,6 +336,8 @@ const SkillHelp=(()=>{
   const correction=taxCorrection(data,q,previous);
   if(correction)return correction;
   if(reply.kind==='feedback')return reply;
+  const fields=hrFieldsReply(data,q,previous,previousDoc,reply);
+  if(fields)return fields;
   const example=documentWording(data,q,previous);
   if(example)return example;
   const s=fold(q), explicit=taxVariant(s);
