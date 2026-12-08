@@ -7,7 +7,9 @@
   @top-center{content:none}
 }
 @media print{
-  body:has(#dc-print:not(:empty))>header,body:has(#dc-print:not(:empty))>main{display:none!important}
+  /* Print only the generated version, never the form or a partially edited result. */
+  body>header,body>main{display:none!important}
+  body:has(#dc-print:empty)::before{content:"Chưa có bản in. Trên trang Soạn văn bản, chọn PDF, bấm Tạo văn bản rồi chọn In / lưu PDF.";display:block;font:13pt/1.45 "Times New Roman",serif}
   html,body{display:block!important;margin:0!important;background:#fff!important;color:#000!important;min-height:0!important}
   #dc-print:not(:empty){display:block;page:skill-document;font:13pt/1.35 "Times New Roman",serif;overflow-wrap:anywhere}
   #dc-print p{margin:0 0 .55em;color:#000}

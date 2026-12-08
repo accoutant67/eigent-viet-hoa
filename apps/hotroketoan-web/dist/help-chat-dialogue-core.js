@@ -410,6 +410,35 @@ const SkillHelp=(()=>{
    return answer('Mở “Dùng tệp mẫu có sẵn”, chọn PDF hoặc ảnh, rồi chọn đầu ra Word. Web đọc chữ trên thiết bị và cho bạn so lại từng trang với tệp gốc. Xác nhận xong mới tải bản chép Word.');
   return null;
  }
+ // DOCX templates are a separate mode from PDF/ảnh transcription and
+ // the ordinary report generator. Match bounded prompts without reading files.
+ function wordTemplateReply(data,q,previous,previousDoc){
+  const s=fold(q);
+  if(/["'“”‘’«»]/u.test(q)||/\b(?:khong phai|ko phai|cong van chung|mau pdf|pdf mau|mau anh|anh mau|bhxh|tncn|tndn|04 ss|thong tu|nghi dinh|quy dinh|hieu luc|dieu khoan|ky so)\b/.test(s))return null;
+  const named=/\b(?:mau word|tep mau docx|mau docx|word mau|docx mau)\b/.test(s);
+  const contextual=previous==='van-ban'&&previousDoc==='marked-word-template';
+  if(!named&&!contextual)return null;
+  const base=data.find(r=>r.id==='van-ban');
+  if(!base)return null;
+  const row={...base,title:'Soạn theo mẫu Word có sẵn',docVariant:'marked-word-template'};
+  const answer=text=>({kind:'topic',rows:[row],intent:'how',short:true,text});
+  const filing=/^(?:(?:the|vay|con) )?(?:(?:file|ban|mau) (?:nay|do) )?(?:co )?(?:(?:dung de|dung) )?nop(?: luon)?(?: duoc)?(?: khong| chua)?$/.test(s);
+  const noMarkers=/^(?:(?:neu|the|vay) )?(?:(?:mau|tep) (?:nay|cua minh|cua toi) )?(?:chua|khong|ko)(?: co)? (?:danh dau(?: cho dien)?|o danh dau|ma dien)(?: thi)?(?: (?:web )?(?:tu )?dien(?: duoc)?(?: khong| chua)?)?$/.test(s);
+  const markerExample=/^(?:(?:cho )?(?:minh|toi|em) )?(?:vi du|goi y) (?:ma dien|o danh dau|ma danh dau)$/.test(s);
+  const format=/^(?:(?:the|vay|con) )?(?:co )?(?:xuat|tai|chon) (?:pdf|word)(?: tu mau nay| tu file nay)?(?: duoc)?(?: khong| chua)?$/.test(s);
+  const explainMarkers='Mở mẫu gốc trong Word, lưu một bản sao rồi đặt mã ở đúng ô cần điền, ví dụ {{TEN_CONG_TY}} hoặc {{MA_SO_THUE}}. Sau đó chọn lại tệp .docx trên web.';
+  if(filing||named&&/\b(?:nop luon|nop duoc khong|nop duoc chua|dung de nop)\b/.test(s))
+   return answer('Web điền các ô được đánh dấu, không xác nhận tính pháp định của mẫu bạn tải lên. Nếu nơi nhận yêu cầu biểu mẫu bắt buộc, đối chiếu đúng mẫu trước khi nộp.');
+  if(noMarkers||named&&/\b(?:chua danh dau|chua co o danh dau|khong co o danh dau|khong danh dau)\b/.test(s))
+   return answer('Không có ô đánh dấu thì web không tự đoán chỗ điền. '+explainMarkers);
+  if(markerExample||named&&/\b(?:vi du|danh dau|ma dien|nhung o nao)\b/.test(s))
+   return answer(explainMarkers+' Chỉ dùng mã mà màn hình hướng dẫn hỗ trợ.');
+  if(format||named&&/\b(?:xuat|tai ve|dinh dang)\b/.test(s))
+   return answer('Luồng tệp mẫu .docx chỉ trả bản sao Word đã điền các ô đánh dấu. Chọn Word (.docx) ở “Định dạng muốn nhận”.');
+  if(named&&/\b(?:soan|tao|dien|dung|chuan bi|lam|the nao|nhu nao)\b/.test(s))
+   return answer('Mở “Dùng tệp mẫu có sẵn”, chọn .docx và đầu ra Word. Mẫu cần có mã ở ô muốn điền, như {{TEN_CONG_TY}}. Web tạo bản sao, không ghi đè tệp gốc.');
+  return null;
+ }
  function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
@@ -422,6 +451,8 @@ const SkillHelp=(()=>{
   const copied=copiedTemplateReply(data,q,previous,previousDoc);
   if(copied)return copied;
   if(reply.kind==='feedback')return reply;
+  const markedWord=wordTemplateReply(data,q,previous,previousDoc);
+  if(markedWord)return markedWord;
   const draftSaving=documentSaveReply(data,q,previous,previousDoc);
   if(draftSaving)return draftSaving;
   const fields=hrFieldsReply(data,q,previous,previousDoc,reply);
