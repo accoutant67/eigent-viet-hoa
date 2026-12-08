@@ -1,5 +1,9 @@
 'use strict';
 (()=>{
+ // Only these explicit, unambiguous single-section weight suffixes are
+ // interpreted as evidence of a unit conflict; never convert quantities.
+ const weightUnits=new Map([['kg','kg'],['kilogram','kg'],['ki-lô-gam','kg'],['g','g'],['gam','g'],['gram','g'],['mg','mg'],['lb','lb'],['lbs','lb'],['tấn','tấn']]);
+ const weight=s=>weightUnits.get(String(s??'').trim().normalize('NFC').toLocaleLowerCase('vi'));
  const $=x=>document.getElementById(x),ids=['inv-opening','inv-moves'], output=$('inv-output'), status=$('inv-status');let result=null, seq=0, files={};
  function reset(){seq++;result=null;$('inv-save').disabled=true;output.replaceChildren();status.textContent='Chưa đối chiếu.';}
  for(const id of ids){$(id).onchange=()=>{files[id]=$(id).files[0];reset();};const drop=$(id).closest('label');drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();files[id]=e.dataTransfer.files.length===1?e.dataTransfer.files[0]:null;$(id).value='';reset();$(id+'-name').textContent=files[id]?.name||'Thả từng tệp vào đúng ô.';};$(id).addEventListener('change',()=>{$(id+'-name').textContent=files[id]?.name||'Chưa chọn tệp.';});}
@@ -38,6 +42,7 @@
   const cols=fields.map(field=>[field,rows[head].findIndex(v=>clean(v).toLowerCase()===field)]);
   if(cols.some(([,i])=>i<0))return rows; // Main schema validator reports the exact missing column.
   const qtyCols=quantities.map(field=>rows[head].findIndex(v=>clean(v).toLowerCase()===field));
+  const unitCol=rows[head].findIndex(v=>clean(v).toLowerCase()==='don_vi');
   if(qtyCols.some(i=>i<0))return rows;
   const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
   const native=book.Sheets[nativeName];
@@ -65,6 +70,12 @@
     throw Error(label+' · ô Excel '+address+': cột số lượng đang có định dạng phần trăm. Xác minh số lượng gốc và nhập vào bản sao; không chỉ đổi định dạng.');
    if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
     throw Error(label+' · ô Excel '+address+': cột số lượng đang có định dạng ngày/giờ. Xác minh lại số gốc và nhập vào bản sao; không chỉ đổi định dạng.');
+   const style=cell?.t==='n'&&typeof cell.z==='string'?cell.z:'';
+   const suffix=/^[#0?,.]+\s*"([^";]+)"\s*$/u.exec(style)?.[1];
+   const shown=weight(suffix), declared=weight(rows[i][unitCol]);
+   if(shown&&declared&&shown!==declared)
+    throw Error(label+' · ô Excel '+address+': ô số lượng hiển thị '+shown+' nhưng cột đơn vị khai '+declared+'. Đối chiếu số lượng và đơn vị gốc; không tự quy đổi.');
+
   }
   return rows;
  }
@@ -79,5 +90,9 @@
   reset();const job=seq, period=$('inv-period').value;status.textContent='Đang đối chiếu…';
   try{const inputs=await Promise.all([readSource(files['inv-opening'],['ma_hang'],['ton_dau','ton_cuoi_doi_chieu'],'Tồn đầu'),readSource(files['inv-moves'],['ma_hang','so_ct'],['so_luong'],'Nhập xuất')]);if(seq===job)show(inputs,period);}catch(e){if(seq===job)status.textContent=e.message;}
  };
- $('inv-save').onclick=()=>{if(!result)return;const book=XLSX.utils.book_new();for(const [name,table] of result.tables){const sheet=XLSX.utils.aoa_to_sheet(table);const widths={NhapXuatTon:[16,12,15,13,13,15,17,14,24],DongDaTinh:[13,15,16,12,16,12,12,14,14],CanRa:[13,12,16,63],PhamVi:[32,80]};sheet['!cols']=widths[name].map(wch=>({wch}));if(name!=='PhamVi'&&table.length>1)sheet['!autofilter']={ref:sheet['!ref']};XLSX.utils.book_append_sheet(book,sheet,name);}XLSX.writeFile(book,'Doi-chieu-kho-'+result.period+'.xlsx');};
+ $('inv-save').onclick=()=>{
+  if(!result)return;
+  try{InventoryFrame.save('Doi-chieu-kho-'+result.period+'.xlsx',result.tables);}
+  catch(e){status.textContent=e.message;}
+ };
 })();
