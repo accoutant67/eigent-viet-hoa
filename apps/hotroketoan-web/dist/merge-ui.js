@@ -27,6 +27,16 @@ function show(x){
  if(x.total!==null)f('results').append(e('p',(x.failedSources?'Tổng tạm tính, còn tệp không đưa được vào đối chiếu: ':'Tổng các dòng đã gộp: ')+new Intl.NumberFormat('vi-VN').format(x.total)+' đ.'));
  if(list.childNodes.length)f('results').append(list);
 }
+// Detect the scaling percent operator only in the active numeric format
+// section. Quoted, escaped, padding and dormant percent signs are not units.
+function percentFormat(X,style,value){
+ const marker='\uE002';
+ if(!Number.isFinite(value)||style.includes(marker))return false;
+ const marked=style.replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]|%/gu,token=>token==='%'?'"'+marker+'"':token);
+ if(marked===style)return false;
+ try{return X.SSF.format(marked,value).includes(marker);}
+ catch{return false;} // An unrenderable custom style does not prove scaling.
+}
 function auditAmount(raw,models,amount){
  const key=x=>String(x??'').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('vi');
  const target=key(amount);
@@ -45,6 +55,8 @@ function auditAmount(raw,models,amount){
    if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&X.SSF.is_date(cell.z)))
     throw Error(model.name+'!'+addr+' · cột được chọn để cộng VND đang có định dạng ngày/giờ. Không dùng số sê-ri Excel làm số tiền; đối chiếu số gốc.');
    if(cell?.t!=='n'||typeof cell.z!=='string')continue;
+   if(percentFormat(X,cell.z,cell.v))
+    throw Error(model.name+'!'+addr+' · cột được chọn để cộng VND đang có định dạng phần trăm. Đối chiếu số tiền gốc; không tự quy đổi.');
    const style=cell.z.normalize('NFKC').replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
    if([...style.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
       /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(style))
