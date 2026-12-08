@@ -61,3 +61,15 @@ test('Labeled rough notes in the main box are ordered without adding outcomes',(
  a.match(x.body,/Hóa đơn số 321[^\n]*\nSự việc phát sinh do nhập nhầm địa chỉ cũ[^\n]*\nCông ty đang đối chiếu chứng từ[^\n]*\nCông ty kính đề nghị hướng dẫn/);
  a.doesNotMatch(x.body,/đã đối chiếu|đã nộp/);
 });
+
+test('Draft identifiers use a selected 01–09 prefix and semantic initials',()=>{
+ a.equal(D.suggestDocumentNumber('Dời lịch làm việc','Người phụ trách đi công tác.'),'01/DLLV');
+ a.equal(D.suggestDocumentNumber('Công văn đề nghị bổ sung chứng từ','', '09'),'09/BSCT');
+ a.equal(D.suggestDocumentNumber('Công văn','Bổ sung chứng từ.', '07'),'07/BSCT');
+ a.equal(D.suggestDocumentNumber('Công văn','','10'),'01/CV');
+ const manual=D.generalRequest({...base,number:'07/DLLV'});
+ a.equal(manual.draftNumber,false);
+ const auto=D.generalRequest({...base,number:'07/DLLV',numberSuggested:true});
+ a.equal(auto.draftNumber,true);
+ a.match(docXml(auto),/07\/DLLV/);
+});

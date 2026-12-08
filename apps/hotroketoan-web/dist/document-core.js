@@ -410,6 +410,15 @@ const DocumentDraft=(()=>{
   return Array.from(token,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()+'/'+(kind==='decision'?'QĐ':'CV')+'-NHAP';
  }
  function generalTitle(v){return clean(v).replace(/^(?:hãy\s+)?(?:soạn|tạo|lập|viết)(?:\s+(?:giúp|cho)\s+(?:tôi|mình))?\s+(?=(?:công văn|văn bản|giải trình|đề nghị|thông báo|báo cáo|biên bản|thư mời|tờ trình)(?:\s|$))/iu,'');}
+ // Draft-only identifier. It is neither a serial registry nor an official form code.
+ function suggestDocumentNumber(dossier,body,prefix='01'){
+  const plain=fold(generalTitle(dossier)).replace(/^(?:(?:cong van|van ban|ve viec|v\s*\/\s*v|de nghi|xin)[\s:.,-]+)+/,'');
+  const part=plain.replace(/^(?:cong van|van ban|de nghi|xin)$/,'');
+  const stop=new Set(['va','cua','cho','den','ve','cung','theo','la','mot','voi','tai']);
+  const abbrev=t=>(t.match(/[a-z]+/g)||[]).filter(w=>!stop.has(w)).slice(0,8).map(w=>w[0]).join('').toUpperCase();
+  const tail=abbrev(part)||abbrev(fold(body).replace(/^(?:do|vi)\s+/,''))||'CV';
+  return (/^0[1-9]$/.test(prefix)?prefix:'01')+'/'+tail;
+ }
  function generalKind(x,hasChecklist=false){
   const title=fold(generalTitle(x.dossier)), text=fold(x.body);
   if(!title||gates.test(title)||/\b(?:mau\s*(?:so|bat buoc)|phu luc\s*(?:[ivx]+|\d+)|giay chung nhan|bien ban xu phat|quyet dinh|bao cao tai chinh)\b|\b\d{2}\s*\/\s*[a-z]{2}/.test(title))return null;
@@ -437,8 +446,8 @@ const DocumentDraft=(()=>{
   const prose=administrativeBody(schedulingBody(body,g.kind,title),{...g,enclosures,company,details});
   const draft=prepare({...x,dossier:'Công văn trao đổi',kind:g.kind,confirmed:true,company,body:prose,place,taxId,address});
   return {...draft,dossier:title,companion:g.companion,titled:g.titled,review:[...chronologyNotes([body,...Object.values(details)].join('\n')),...explanationReview(body,details,g.companion)],
-   draftNumber:/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
+   draftNumber:x.numberSuggested===true||/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
  }
- return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
+ return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,suggestDocumentNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

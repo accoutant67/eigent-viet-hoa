@@ -5,7 +5,8 @@ const ids=['dossier','format','company','taxId','address','recipient','represent
 const hrIds={employee:'hrEmployee',position:'hrPosition',effective:'hrEffective',number:'hrNumber',oldSalary:'hrOldSalary',newSalary:'hrNewSalary',payBasis:'hrPayBasis',newPosition:'hrNewPosition',term:'hrTerm',termEnd:'hrTermEnd',basis:'hrBasis'};
 const invIds={flow:'invFlow',kind:'invKind',code:'invCode',model:'invModel',series:'invSeries',number:'invNumber',date:'invDate',mistake:'invMistake',wrong:'invWrong',right:'invRight'};
 const invoiceValues=()=>({...Object.fromEntries(Object.entries(invIds).map(([k,id])=>[k,f(id).value])),confirmed:f('invConfirmed').checked});
-const values=()=>({invoice:invoiceValues(),...Object.fromEntries(ids.map(k=>[k,f(k).value])),hr:{...Object.fromEntries(Object.entries(hrIds).map(([k,id])=>[k,f(id).value])),authorityConfirmed:f('hrAuthority').checked,reason:f('body').value}});
+let suggestedNumber='';
+const values=()=>({numberSuggested:!!suggestedNumber&&f('number').value===suggestedNumber,invoice:invoiceValues(),...Object.fromEntries(ids.map(k=>[k,f(k).value])),hr:{...Object.fromEntries(Object.entries(hrIds).map(([k,id])=>[k,f(id).value])),authorityConfirmed:f('hrAuthority').checked,reason:f('body').value}});
 let latestInvoice=null,latest=null, latestPlan=null, latestHR=null, latestTemplate=null, gen=0;
 const clear=()=>{latestInvoice=null;latest=null;latestPlan=null;latestHR=null;latestTemplate=null;f('export').hidden=true;f('result').replaceChildren();f('print').replaceChildren();f('status').textContent='';};
 const busy=on=>{f('spinner').hidden=!on;f('run').disabled=on;f('run-label').textContent=on?'Đang kiểm tra nguồn và tạo…':'Tạo văn bản';f('result').setAttribute('aria-busy',String(on));};
@@ -15,15 +16,33 @@ function fields(){
  f('invoice-box').hidden=!!g?.companion||DocumentDraft.routing(data)!=='invoice';
  f('number-box').hidden=!g||open;
  f('explanation-fields').hidden=g?.kind!=='explanation'&&DocumentDraft.routing(data)!=='invoice';
+ if((!g||open||!data.body.trim())&&suggestedNumber&&f('number').value===suggestedNumber){
+  f('number').value='';suggestedNumber='';
+ }
  if(data.body.trim()){
-  const target=open?f('hrNumber'):g?f('number'):null;
-  if(target&&!target.value&&globalThis.crypto?.getRandomValues)target.value=DocumentDraft.suggestNumber(open?'decision':'letter');
+  if(open&&!f('hrNumber').value&&globalThis.crypto?.getRandomValues)
+   f('hrNumber').value=DocumentDraft.suggestNumber('decision');
+  if(g&&!open){
+   const value=f('number').value;
+   if(!value||value===suggestedNumber){
+    suggestedNumber=DocumentDraft.suggestDocumentNumber(data.dossier,data.body,value.slice(0,2));
+    f('number').value=suggestedNumber;
+   }
+  }
  }
  f('inv-details').hidden=f('invFlow').value!=='notice';
  f('hr-box').hidden=!open;f('hr-box').open=open;
  f('hrSalary').hidden=kind!=='salary-decision';f('hrAppointment').hidden=kind!=='appointment-decision';
 }
 for(const id of [...ids,...Object.values(hrIds),...Object.values(invIds),'hrAuthority','invConfirmed','template']) f(id).addEventListener(['template','hrAuthority','invConfirmed','invFlow','invKind','invMistake'].includes(id)?'change':'input',()=>{gen++;clear();busy(false);if(['dossier','notice','body','invFlow'].includes(id))fields();});
+function finishNumber(){
+ const input=f('number'), value=input.value.trim();
+ if(!f('number-box').hidden&&/^0[1-9]$/.test(value)){
+  suggestedNumber=DocumentDraft.suggestDocumentNumber(f('dossier').value,f('body').value,value);
+  input.value=suggestedNumber;
+ }
+}
+f('number').addEventListener('blur',finishNumber);
 fields();
 function chooseCompanion({generate=false}={}){
  const subject=f('dossier').value.trim();
@@ -113,7 +132,7 @@ f('form').addEventListener('invalid',event=>{
 },true);
 f('form').addEventListener('submit',async event=>{
  event.preventDefault();if(f('run').disabled)return;
- const my=++gen;clear();fields();const data=values();
+ const my=++gen;clear();fields();finishNumber();const data=values();
  const file=f('template').files?.[0];if(file){await templateAction(file,data,my);return;}
  const hr=HrDecisions.assess(data);
  if(hr){
