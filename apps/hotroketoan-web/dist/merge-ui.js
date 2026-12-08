@@ -27,7 +27,7 @@ function show(x){
  if(x.total!==null)f('results').append(e('p',(x.failedSources?'Tổng tạm tính, còn tệp không đưa được vào đối chiếu: ':'Tổng các dòng đã gộp: ')+new Intl.NumberFormat('vi-VN').format(x.total)+' đ.'));
  if(list.childNodes.length)f('results').append(list);
 }
-function auditCurrency(raw,models,amount){
+function auditAmount(raw,models,amount){
  const key=x=>String(x??'').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('vi');
  const target=key(amount);
  if(!target)return;
@@ -42,6 +42,8 @@ function auditCurrency(raw,models,amount){
   for(let r=top+1;r<model.rows.length;r++){
    if(!key(model.rows[r][c]))continue;
    const addr=X.utils.encode_cell({r,c}),cell=sheet[addr];
+   if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&X.SSF.is_date(cell.z)))
+    throw Error(model.name+'!'+addr+' · cột được chọn để cộng VND đang có định dạng ngày/giờ. Không dùng số sê-ri Excel làm số tiền; đối chiếu số gốc.');
    if(cell?.t!=='n'||typeof cell.z!=='string')continue;
    const style=cell.z.normalize('NFKC').replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
    if([...style.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
@@ -61,7 +63,7 @@ async function run(){
    try{
     if(!validExcel(x))throw Error(excelError);
     const models=await VatInput.getSheets(x);
-    if(opts.amount.trim())auditCurrency(await x.arrayBuffer(),models,opts.amount);
+    if(opts.amount.trim())auditAmount(await x.arrayBuffer(),models,opts.amount);
     sheets=models;
    }catch(error){source.push({name:x.name,error:/CSV|TSV/i.test(error.message||'')?'Không đọc được gói Excel. Hãy lưu lại dưới dạng Excel .xlsx rồi thử lại.':(error.message||'Không đọc được tệp')});}
    if(sheets){
