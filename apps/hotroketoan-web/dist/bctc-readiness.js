@@ -106,6 +106,33 @@ const BctcReadiness=(()=>{
    }
   }
  }
+ // Narrow B01a [313] check: confirmed scope with only domestic VAT, CIT and PIT detail subaccounts.
+ function checkStatePayables(parts,financial,matches,issue){
+  const proof=financial?.statePayables;
+  const periods=[['statePayablesOpen','open','đầu kỳ'],['statePayablesClose','close','cuối kỳ']];
+  if(proof===undefined&&!periods.some(([k])=>parts.B01?.[k]!==undefined||financial?.amounts?.[k]!==undefined))return;
+  const expectedAccounts=new Set(['33311','3334','3335']);
+  if(proof?.reviewed!==true||proof.only33311_3334_3335!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+    [financial?.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())||
+    !Array.isArray(proof.rows)||proof.rows.length!==expectedAccounts.size){
+   issue('B09_STATE_PAYABLES_EVIDENCE','Cần sổ TK 333 đã rà, đúng đơn vị và kỳ. Phạm vi thử chỉ gồm đủ TK 33311, 3334, 3335, không suy số 0.');return;
+  }
+  const totals={open:0n,close:0n};
+  for(const row of proof.rows){
+   if(!expectedAccounts.delete(row?.account)||!nonblank(row?.ref,240)){
+    issue('B09_STATE_PAYABLES_ROW','Thiếu căn cứ, trùng hoặc sai mã chi tiết TK 333 trong phạm vi đã xác nhận.');return;
+   }
+   for(const [,key,period] of periods){
+    const debit=exact(row[key+'Debit']),credit=exact(row[key+'Credit']);
+    if(debit===null||credit===null||debit<0n||credit<0n||(debit>0n&&credit>0n)){
+     issue('B09_STATE_PAYABLES_ROW','TK '+row.account+' '+period+' phải đủ số Nợ/Có, không âm, không có đồng thời hai vế; ghi rõ 0.');return;
+    }
+    totals[key]+=credit;
+   }
+  }
+  for(const [field,key,period] of periods)if(!nz(exact(parts.B01?.[field]),totals[key])||!nz(exact(financial?.amounts?.[field]),totals[key]))
+   issue('B09_STATE_PAYABLES_LINE','B01a-DNN [313] và thuyết minh '+period+' phải khớp tổng dư Có TK 333 đã rà ('+totals[key]+' VND); không cấn với dư Nợ.');
+ }
  // Narrow two-component rollforward. A broader equity schedule remains outside this check.
  function checkEquityComponents(parts,financial,matches,issue){
   const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
@@ -207,6 +234,7 @@ const BctcReadiness=(()=>{
    checkSupplierBalanceClose(parts,byId.get('financial-position'),matches,issue);
    checkFixedAssetBalances(parts,byId.get('financial-position'),matches,issue);
    checkReceivableAllowance(parts,byId.get('financial-position'),matches,issue);
+   checkStatePayables(parts,byId.get('financial-position'),matches,issue);
    checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
    checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }

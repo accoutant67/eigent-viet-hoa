@@ -54,7 +54,13 @@ const InvoiceCore=(()=>{
   const doc=new DOM().parseFromString(payload,'application/xml');
   if(doc.doctype||doc.getElementsByTagNameNS('*','parsererror').length)throw Error('XML không hợp lệ hoặc có DTD.');
   const one=(node,n)=>{const children=Array.from(node?.children??[]).filter(x=>x.localName===n);if(children.length>1)throw Error('Trùng phần tử XML '+n+'.');return children[0];};
-  const text=(n,k)=>clean(one(n,k)?.textContent);
+  const text=(n,k)=>{
+   const leaf=one(n,k);
+   // Do not fabricate a plausible scalar by concatenating a nested subtree.
+   if(leaf?.children.length)
+    throw Error('XML '+n.localName+'/'+k+' cần giá trị trực tiếp, không chứa phần tử con. Đối chiếu tệp XML gốc.');
+   return clean(leaf?.textContent);
+  };
   const root=doc.documentElement,main=root?.localName==='HDon'?one(root,'DLHDon'):root?.localName==='DLHDon'?root:null;
   const general=one(main,'TTChung'), detail=one(main,'NDHDon'), sell=one(detail,'NBan'), buy=one(detail,'NMua'), totals=one(detail,'TToan');
   if(!general||!detail||!totals)throw Error('Chưa hỗ trợ cấu trúc XML này. Cần HDon/DLHDon với TTChung và NDHDon/TToan.');
