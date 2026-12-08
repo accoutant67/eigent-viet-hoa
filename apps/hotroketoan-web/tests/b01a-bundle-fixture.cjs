@@ -134,6 +134,12 @@ function copy(mode){
  if(mode==='unit')set('T36','Đơn vị tiền: Nghìn đồng');
  if(mode==='wrong-date')set('J3','Tại ngày 31 tháng 12 năm 2024');
  if(mode==='raw-date')s.R40.z='yyyy-mm-dd';
+ if(mode==='raw-percent')s.W40.z='0%';
+ if(mode==='raw-usd')s.R66.z='[$USD-409]#,##0';
+ if(mode==='raw-vnd')s.R40.z='[$VND-42A]#,##0';
+ if(mode==='b02-percent')w.Sheets['01-1'].K22.z='0%';
+ if(mode==='b02-usd')w.Sheets['01-1'].J35.z='[$USD-409]#,##0';
+ if(mode==='b02-vnd')w.Sheets['01-1'].J22.z='[$VND-42A]#,##0';
  if(mode==='no-cache')delete s.R66.v;
  if(mode==='duplicate-code')set('N67',200);
  if(mode==='shift-child'){
@@ -141,5 +147,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','percent','usd','vnd','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','raw-percent','raw-usd','raw-vnd','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','percent','usd','vnd','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','percent','usd','vnd','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

@@ -69,6 +69,7 @@ const B02DnnHtkkXlsx=(()=>{
    for(const col of ['J','K']){
     const a=col+row,v=ref(a),terms=calc[row];
     const formula=terms?.map((n,i)=>(n<0?'-':i?'+':'')+col+Math.abs(n)).join('');
+    if(v?.kind==='wrongMonetaryUnit')fail(a,'ô ['+code+'] có định dạng phần trăm hoặc ngoại tệ, không phải số VND đã xác nhận.');
     if(v?.kind!=='number'||v.arrayFormula||!/^-?\d{1,15}$/.test(v.v)||v.f!==formula)
      fail(a,'cần số VND nguyên đã lưu và đúng công thức gốc ở ô tính.');
     cells[col].set(row,BigInt(v.v));
@@ -86,6 +87,6 @@ const B02DnnHtkkXlsx=(()=>{
   }
   return {sheet:'01-1',amounts,checks,differences:checks.filter(x=>!x.ok).length};
  }
- return {compare};
+ return {compare,amountRows:indicators.map((_,i)=>22+i)};
 })();
 if(typeof module!=='undefined')module.exports=B02DnnHtkkXlsx;

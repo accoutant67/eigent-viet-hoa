@@ -50,7 +50,6 @@ async function run(){
  }catch(error){if(ct===seq)f('status').textContent=error.message||'Không đọc được dữ liệu.';}
 }
 f('run').onclick=run;
-f('sample').onclick=()=>{sample=true;files=[];f('files').value='';f('name').textContent='Dữ liệu giả của hai bảng.';f('group').value='don_vi';f('amount').value='so_tien';f('unique').value='ma';void run();};
 f('save').onclick=()=>{
  if(!last)return;
  const b=new Blob([MergeTables.workbook(last,VatDraft.zip)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=e('a');

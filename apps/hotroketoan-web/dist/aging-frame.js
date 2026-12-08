@@ -9,7 +9,14 @@ const AgingFrame=(()=>{
   'Khoan thu':new Set(['id_khoan_thu','id_cong_no','ngay_thu'])};
  const text={'Tuoi no':['A','C','D','E','F'],'Vet khoan thu':['B','C','D','E'],'No ngoai ngay chot':['B','C','D','E']};
  const money={'Tuoi no':['G','H','I'],'Vet khoan thu':['F','H'],'No ngoai ngay chot':['F']};
+ const emptyText={'Tuoi no':'Không có khoản phải thu đến ngày chốt.',
+  'Vet khoan thu':'Không có dòng khoản thu để đối chiếu.','No ngoai ngay chot':'Không có khoản phải thu ngoài ngày chốt.'};
  function save(filename,tables,{blank=false}={}){
+  const empty=new Set();
+  if(!blank)tables=Object.fromEntries(Object.entries(tables).map(([name,rows])=>{
+   if(rows.length!==1||!Object.hasOwn(emptyText,name))return [name,rows];
+   empty.add(name);return [name,[...rows,[emptyText[name]]]];
+  }));
   const b=XlsxWorkflow.workbook(tables);
   for(const name of b.SheetNames){
    const sh=b.Sheets[name], rows=tables[name], cols=widths[name];
@@ -17,7 +24,8 @@ const AgingFrame=(()=>{
    sh['!cols']=cols.map(wch=>({wch}));
    sh['!rows']=Array.from({length:blank?25:rows.length},(_,i)=>({hpt:i===0?28:name==='Pham vi'?32:22}));
    if(blank)sh['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:24,c:rows[0].length-1}});
-   if(Object.hasOwn(text,name)&&rows.length>1)sh['!autofilter']={ref:sh['!ref']};
+   if(empty.has(name))sh['!merges']=[XLSX.utils.decode_range('A2:'+XLSX.utils.encode_col(cols.length-1)+'2')];
+   else if(Object.hasOwn(text,name)&&rows.length>1)sh['!autofilter']={ref:sh['!ref']};
   }
   const zip=XLSX.CFB.read(new Uint8Array(XLSX.write(b,{type:'array',bookType:'xlsx'})),{type:'array'});
   const patch=(file,fn)=>{
@@ -41,6 +49,7 @@ const AgingFrame=(()=>{
    const rows=tables[name];
    const style=(c,r)=>{
     if(r===1||name==='Pham vi'&&rows[r-1]?.[0]==='Nhóm tuổi nợ')return 1;
+    if(empty.has(name)&&r===2)return 7;
     if(blank)return inputs[name]?.has(rows[0][c.charCodeAt(0)-65])?3:2;
     if(name==='Pham vi'){
      const key=rows[r-1]?.[0];

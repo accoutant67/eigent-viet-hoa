@@ -23,6 +23,14 @@
     throw Error('Ô '+address+' (id) cần lưu mã dưới dạng Văn bản. Nhập lại từ mã gốc, gồm số 0 đầu; chỉ đổi định dạng không khôi phục mã.');
    if(c===3&&(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z))))
     throw Error('Ô '+address+' (so_tien) đang có định dạng ngày/giờ. Đối chiếu số tiền gốc và nhập lại, không dùng số sê-ri.');
+   if(c===3){
+   const numberFormat=(cell?.t==='n'&&typeof cell.z==='string')?cell.z.normalize('NFKC'):'';
+  // Remove locale-only tags and explicit VND tags; preserve foreign unit tags for review.
+  const units=numberFormat.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu, '');
+  if(/%|‰|‱/.test(units)||[...units.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+     /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(units))
+   throw Error('Ô '+address+' (so_tien) có định dạng phần trăm hoặc ngoại tệ. Đối chiếu VND từ nguồn; không tự đổi đơn vị hoặc tỷ giá.');
+   }
   }
   return rows;
  }

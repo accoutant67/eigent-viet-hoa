@@ -103,6 +103,7 @@ const B01aHtkkXlsx=(()=>{
    const ref=col+r;
    if(exacts.has(ref))return exacts.get(ref);
    const c=raw(ref), approved=groups[r]?.map(n=>col+n).join('+');
+   if(c?.kind==='wrongMonetaryUnit')throw Error('B01a-DNN 01!'+ref+': ô ['+codes[r]+'] có định dạng phần trăm hoặc ngoại tệ, không phải số VND đã xác nhận.');
    if(!c||c.kind!=='number'||!/^-?\d{1,15}$/.test(c.v))throw Error('Ô '+ref+' thiếu giá trị VND nguyên được lưu.');
    if(c.f&&c.f!==approved)throw Error('Ô '+ref+' có công thức khác khung HTKK; không chạy công thức tệp.');
    if(c.arrayFormula)throw Error('Ô '+ref+' dùng công thức nhiều ô không hỗ trợ.');
@@ -223,18 +224,18 @@ const B01aHtkkXlsx=(()=>{
   }  
    return records;
   }
-  const records=await readPart(path);
+  const money=(rows,columns)=>new Set(rows.flatMap(row=>columns.map(col=>col+row)));
+  const records=await readPart(path,money(Object.keys(codes),['R','W']));
   const header=['G7','G8','J3'].some(c=>records.get(c)?.f)?await readPart(part('Header',false)):null;
   const result=formatCheck(records,{expectedTaxId,expectedClosingDate,name:file.name,path,header,readSupplier,readCustomer});
   if(readB02){
-   const b02=await readPart(part('01-1',true));
+   const b02=await readPart(part('01-1',true),money(B02DnnHtkkXlsx.amountRows,['J','K']));
    const b02Header=['E4','E5','F3'].some(c=>b02.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
    result.b02=B02DnnHtkkXlsx.compare(b02,result,b02Header);
   }
   if(readB03Direct){
    const p=part('01-2',true);
-   const amounts=new Set(Object.keys(B03DirectHtkkXlsx.rows).flatMap(row=>['R'+row,'W'+row]));
-   const b03=await readPart(p,amounts);
+   const b03=await readPart(p,money(Object.keys(B03DirectHtkkXlsx.rows),['R','W']));
    const b03Header=['G5','G6','I4'].some(c=>b03.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
    result.b03=B03DirectHtkkXlsx.compare(b03,result,p,b03Header);
   }

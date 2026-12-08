@@ -59,18 +59,40 @@ const MergeTables=(()=>{
   if(amount&&[...groups.values()].reduce((n,x)=>n+x.sum,0n)!==total)throw Error('Đối chiếu tổng không khớp, không thể xuất.');
   return {rows,validData,held,failedSources,summary:counts,errors,headers,accepted,amount,group,unique,total:amount?total:null,groups:[...groups.entries()],schemaWarnings};
  }
- // Plain workbook of audited records, not preserving or rewriting source templates.
+ // Framed workbook of audited records; all data stays inline text as before.
  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rns='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pn='http://schemas.openxmlformats.org/package/2006/relationships';
  const E=x=>String(x??'').replace(/_x[\da-f]{4}_/gi,v=>'_x005F_'+v.slice(1)).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
  function col(n){let s='';for(n++;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;}
- function sheet(a){return xml+'<worksheet xmlns="'+ns+'"><sheetData>'+a.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>'<c r="'+col(j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+E(v)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData></worksheet>';}
+ const border=['left','right','top','bottom'].map(k=>`<${k} style="thin"><color rgb="FFBDD2E0"/></${k}>`).join('');
+ const xf=(font,fill,border)=>`<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>`;
+ const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+ const font=c=>`<font><b/><sz val="11"/><color rgb="${c}"/><name val="Calibri"/></font>`;
+ const styles=xml+`<styleSheet xmlns="${ns}"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>${font('FFFFFFFF')}${font('FF17466D')}</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FF17466D')}${fill('FFE4EFF6')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${border}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">${xf(0,0,0)}${xf(1,2,1)}${xf(0,0,1)}${xf(2,3,1)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ function sheet(name,a,sources){
+  const empty=(name==='DuLieu'||name==='NgoaiLe')&&a.length===1;
+  const note=name==='DuLieu'?'Không có dòng đủ điều kiện gộp.':'Không có dòng ngoại lệ trong các tệp đã đọc.';
+  if(empty)a=[...a,[note]];
+  const last=col(a[0].length-1), end=last+a.length;
+  const widths=name==='DuLieu'?[30,25,16,...a[0].slice(3).map(h=>Math.max(19,Math.min(42,h.length+4)))]:name==='NgoaiLe'?[28,24,14,66]:[34,72,22,18];
+  const view='<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>';
+  const cols='<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
+  const data='<sheetData>'+a.map((r,i)=>{
+   const section=i===0||name==='DoiChieu'&&i===sources+2;
+   const total=name==='DoiChieu'&&i>sources+2&&r[0]==='Tổng'&&a[i+1]?.length===0;
+   const tall=section?28:name==='NgoaiLe'||name==='DoiChieu'?32:22;
+   return `<row r="${i+1}" ht="${tall}" customHeight="1">`+r.map((v,j)=>`<c r="${col(j)}${i+1}" s="${section?1:total||empty?3:2}" t="inlineStr"><is><t xml:space="preserve">${E(v)}</t></is></c>`).join('')+'</row>';
+  }).join('')+'</sheetData>';
+  return xml+`<worksheet xmlns="${ns}"><dimension ref="A1:${end}"/>`+view+cols+data+(empty?`<mergeCells count="1"><mergeCell ref="A2:${last}2"/></mergeCells>`:name!=='DoiChieu'&&a.length>1?`<autoFilter ref="A1:${end}"/>`:'')+'</worksheet>';
+ }
  function workbook(x,zip){
   const parts=[['DuLieu',[['Tệp nguồn','Sheet nguồn','Dòng nguồn',...x.headers],...x.accepted]],['NgoaiLe',[['Tệp','Sheet','Dòng','Lý do'],...x.errors]],['DoiChieu',[['Tệp','Dòng nguồn','Đã gộp','Cần rà'],...x.summary.map(z=>[z.name,z.rows,z.accepted,z.held]),[],['Nhóm','Số dòng','Tổng VND'],...x.groups.map(([g,a])=>[g,a.n,a.sum.toString()]),['Tổng',x.validData,x.total===null?'Không cộng':x.total.toString()],[],['Quy tắc','Giá trị được lưu dạng văn bản để không mất định danh hoặc độ chính xác; nhập số có chủ đích khi dùng Excel.'],['Kiểm trùng',x.unique.length?x.unique.join(', '):'Chưa chọn khóa, không loại trùng'],['Tệp chưa đọc',x.failedSources],['Sheet cần rà cấu trúc',x.schemaWarnings.length],['Phạm vi','Chỉ tổng các dòng đã qua rà; không phải báo cáo pháp định.']]]];
-  const files={'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+parts.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',
+  const files={'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+parts.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',
    '_rels/.rels':xml+'<Relationships xmlns="'+pn+'"><Relationship Id="rId1" Type="'+rns+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-   'xl/workbook.xml':xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rns+'"><sheets>'+parts.map(([n],i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
+   'xl/workbook.xml':xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rns+'"><bookViews><workbookView/></bookViews><sheets>'+parts.map(([n],i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
    'xl/_rels/workbook.xml.rels':xml+'<Relationships xmlns="'+pn+'">'+parts.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rns+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>'};
-  parts.forEach(([,r],i)=>files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(r));return zip(files);
+  files['xl/_rels/workbook.xml.rels']=files['xl/_rels/workbook.xml.rels'].replace('</Relationships>','<Relationship Id="rId4" Type="'+rns+'/styles" Target="styles.xml"/></Relationships>');
+  files['xl/styles.xml']=styles;
+  parts.forEach(([name,r],i)=>files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(name,r,x.summary.length));return zip(files);
  }
  return {report,workbook};
 })();
