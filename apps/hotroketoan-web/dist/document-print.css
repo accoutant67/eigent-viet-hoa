@@ -6,7 +6,7 @@
   #dc-print:not(:empty){display:block;font:13pt/1.35 "Times New Roman",serif;overflow-wrap:anywhere}
   #dc-print p{margin:0 0 .55em;color:#000}
   .doc-print-head,.doc-print-sign{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:6mm;break-inside:avoid}
-  .doc-print-head{font-size:13pt;text-align:center;row-gap:1.5mm}.doc-print-head>div:nth-child(2)>p{font-size:14pt;font-weight:bold;margin:.05em 0}.doc-print-rule{width:65%;height:0;border:0;border-top:1px solid #000;margin:1mm auto 0}.doc-print-rule.short{width:40%}
+  .doc-print-head{font-size:13pt;text-align:center;row-gap:1.5mm;grid-template-columns:minmax(0,40fr) minmax(0,60fr)}.doc-print-head>div:nth-child(2)>strong{font-size:12pt;white-space:nowrap}.doc-print-head>div:nth-child(2)>p{font-size:13pt;font-weight:bold;margin:.05em 0}.doc-print-rule{width:65%;height:0;border:0;border-top:1px solid #000;margin:1mm auto 0}.doc-print-rule.short{width:40%}
   .doc-print-mid{margin:6mm 0 5mm;text-align:center}
   #dc-print .doc-print-identity{text-align:left;margin-bottom:.3em}#dc-print .doc-print-body{text-align:justify;text-indent:1cm;white-space:pre-wrap;orphans:3;widows:3}
   .doc-print-sign>div:last-child{text-align:center}

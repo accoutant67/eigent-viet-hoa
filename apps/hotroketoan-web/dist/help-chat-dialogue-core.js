@@ -250,9 +250,34 @@ const SkillHelp=(()=>{
    return {kind:'document-example',rows:[row],text:'Bạn muốn trình bày sự việc hay đề nghị bên nhận làm gì tiếp? Cho mình một ý chính thôi, đừng gửi thông tin riêng hoặc cả hồ sơ vào đây.'};
   return null;
  }
+ // A user correction names the rejected subject too, but it is not a
+ // comparison. Resolve only complete, directional phrases; never use proximity.
+ function taxCorrection(data,q,previous){
+  const s=fold(q);
+  if(/^(?:so sanh|phan biet|ca hai)\b/.test(s)||taxMentions(s).length!==2||!/\b(?:khong|ko) phai\b/.test(s))return null;
+  const row=data.find(r=>r.id==='quyet-toan');
+  if(!row)return null;
+  const tail='( nop duoc chua| (?:co )?nop duoc khong| xuat file gi| tai file gi)?';
+  const left=new RegExp('^(?:a |y minh la )?(?:khong|ko) phai (?:quyet toan )?(tndn|tncn) (?:ma la|y (?:minh|toi|em) la|(?:minh|toi|em) hoi ve|la) (?:quyet toan )?(tndn|tncn)'+tail+'$').exec(s);
+  const right=new RegExp('^(?:a )?(?:y (?:minh|toi|em) la|(?:minh|toi|em) hoi ve) (?:quyet toan )?(tndn|tncn) (?:chu )?(?:khong|ko) phai (?:quyet toan )?(tndn|tncn)'+tail+'$').exec(s);
+  const directional=!/["'“”‘’«»]/u.test(q)&&(left||right);
+  if(!directional||directional[1]===directional[2]){
+   if(!/^(?:a |y minh la )?(?:khong|ko) phai\b/.test(s)&&previous!=='quyet-toan')return null;
+   return {kind:'clarify',resetContext:true,text:'Mình chưa rõ bạn muốn hỏi TNCN hay TNDN. Bạn nói tên khoản thuế thôi nhé.'};
+  }
+  const variant=directional===left?directional[2]:directional[1];
+  const answerRow={...row,variant,route:'/'+variant,title:'Rà nguồn quyết toán '+variant.toUpperCase()};
+  const intent=directional[3]?identifyIntent(directional[3]):'overview';
+  const label=variant.toUpperCase();
+  return {kind:'topic',rows:[answerRow],intent,
+   text:'À, bạn hỏi '+label+'. '+(intent==='overview'?'Mở mục bên dưới để rà số liệu. Excel từ mục này chỉ để đối chiếu, không dùng nộp.':taxReply(answerRow,intent))};
+ }
  function converse(data,q,{previous='',previousTax='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
-  if(reply.kind==='private'||reply.kind==='coaching'||reply.kind==='feedback')return reply;
+  if(reply.kind==='private'||reply.kind==='coaching')return reply;
+  const correction=taxCorrection(data,q,previous);
+  if(correction)return correction;
+  if(reply.kind==='feedback')return reply;
   const example=documentWording(data,q,previous);
   if(example)return example;
   const s=fold(q), explicit=taxVariant(s);

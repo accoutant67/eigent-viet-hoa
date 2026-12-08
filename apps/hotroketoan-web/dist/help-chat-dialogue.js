@@ -62,7 +62,7 @@
    const item=reply.rows[0];
    if(item){
     prior=item.id;priorTax=item.variant||'';
-    const row=item.id==='quyet-toan'&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
+    const row=item.id==='quyet-toan'&&!item.variant&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
     link(card,row);
    }
    scroll();return;
@@ -76,7 +76,7 @@
   // Respond like one conversation. Add a second route only if the user explicitly compares.
   const count=/\b(so sanh|khac nhau|ca hai|ca .* va)\b/.test(SkillHelp.fold(q))?2:1;
   for(const [i,item] of results.slice(0,count).entries()){
-   const row=item.id==='quyet-toan'&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
+   const row=item.id==='quyet-toan'&&!item.variant&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
    const card=add('answer','');card.append(el('p','',i===0?reply.text:SkillHelp.natural(row,intent,q)));link(card,row);
    // The optional AI knows only the shared public topic, not this tax branch.
    if(i===0&&!row.variant){

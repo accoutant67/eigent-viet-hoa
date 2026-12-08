@@ -73,3 +73,25 @@ test('Conversation follows the previous topic, keeps test caveats, and does not 
  a.match(H.converse(data,'Excel to XML dùng nộp được?').text,/không nhập hay nộp/);
  a.equal(H.converse(data,'tải nhạc hay được không?',{previous:'mst'}).kind,'unknown');
 });
+test('Tax correction keeps the chosen topic without treating the rejected tax as a comparison',()=>{
+ const ctx={previous:'quyet-toan',previousTax:'tndn',turn:2};
+ for(const [question,destination] of [
+  ['Không phải TNDN, ý mình là TNCN','tncn'],
+  ['Không phải TNCN mà là TNDN','tndn'],
+  ['Ý mình là TNCN chứ không phải TNDN, có nộp được không?','tncn'],
+ ]){
+  const result=H.converse(data,question,ctx);
+  a.deepEqual(result.rows.map(row=>row.route),['/'+destination],question);
+  a.equal(result.rows[0].variant,destination);
+  a.match(result.text,/không dùng nộp|chỉ để đối chiếu/i);
+  const follow=H.converse(data,'Thế file này nộp được chưa?',{...ctx,previousTax:destination});
+  a.equal(follow.rows[0].route,'/'+destination);
+ }
+ const compare=H.converse(data,'So sánh TNDN và TNCN',ctx);
+ a.deepEqual(compare.rows.map(row=>row.route).sort(),['/tncn','/tndn']);
+ for(const q of ['Không phải TNDN cũng không phải TNCN','“Không phải TNDN, ý mình là TNCN”']){
+  const unsure=H.converse(data,q,ctx);
+  a.equal(unsure.kind,'clarify');
+  a.equal(unsure.resetContext,true);
+ }
+});
