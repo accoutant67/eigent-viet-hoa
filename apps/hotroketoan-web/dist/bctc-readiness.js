@@ -88,6 +88,24 @@ const BctcReadiness=(()=>{
    }
   }
  }
+ // Optional TT133 B01a [136]: the reviewed TK2293 credit balance is shown with a minus sign.
+ function checkReceivableAllowance(parts,financial,matches,issue){
+  const proof=financial?.receivableAllowance;
+  const fields=[['receivableAllowanceOpen','credit2293Open','đầu kỳ'],['receivableAllowanceClose','credit2293Close','cuối kỳ']];
+  if(proof===undefined&&!fields.some(([k])=>parts.B01?.[k]!==undefined||financial?.amounts?.[k]!==undefined))return;
+  if(proof?.reviewed!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+    [financial?.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())){
+   issue('B09_RECEIVABLE_ALLOWANCE_EVIDENCE','Cần số dư Có TK 2293 độc lập đã rà, đúng đơn vị, kỳ và chế độ.');return;
+  }
+  for(const [field,key,period] of fields){
+   const balance=exact(proof[key]);
+   if(balance===null||balance<0n){
+    issue('B09_RECEIVABLE_ALLOWANCE_SOURCE','Thiếu số dư Có TK 2293 đã xác nhận ở '+period+'; cần giá trị không âm, ghi rõ 0 nếu không phát sinh.');
+   }else if(!nz(exact(parts.B01?.[field]),-balance)||!nz(exact(financial?.amounts?.[field]),-balance)){
+    issue('B09_RECEIVABLE_ALLOWANCE_LINE','B01a-DNN [136] và thuyết minh '+period+' chưa khớp số dư Có TK 2293 trình bày âm: '+(-balance)+' VND.');
+   }
+  }
+ }
  // Narrow two-component rollforward. A broader equity schedule remains outside this check.
  function checkEquityComponents(parts,financial,matches,issue){
   const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
@@ -188,6 +206,7 @@ const BctcReadiness=(()=>{
    checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
    checkSupplierBalanceClose(parts,byId.get('financial-position'),matches,issue);
    checkFixedAssetBalances(parts,byId.get('financial-position'),matches,issue);
+   checkReceivableAllowance(parts,byId.get('financial-position'),matches,issue);
    checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
    checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }

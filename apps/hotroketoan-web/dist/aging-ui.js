@@ -12,6 +12,26 @@ function list(values){
  for(const val of values){const li=document.createElement('li');li.textContent=val;ul.append(li);}
  target.append(ul);
 }
+// Identify an explicit non-VND label only in the applied display section;
+// locale tags, invisible padding and dormant sections are not currencies.
+function foreignMoney(X,style,value){
+ const marker='\uE003';
+ if(style.includes(marker)||!Number.isFinite(value))return false;
+ const marked=style.replace(/"[^"]*"|\\.|_.|\*.|\[\$[^\]]*\]|\[[^\]]*\]|./gu,token=>{
+  let label='';
+  if(token.startsWith('"'))label=token.slice(1,-1);
+  else if(token.startsWith('\\')||token.startsWith('*'))label=token.slice(1);
+  else if(token.startsWith('[$'))label=token.slice(2,-1).split('-')[0];
+  else if(!/^[_\[]/.test(token))label=token;
+  if([...label.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+     /(?:^|[^\p{L}])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^\p{L}])/iu.test(label))
+   return '"'+marker+'"';
+  return token;
+ });
+ if(marked===style)return false;
+ try{return X.SSF.format(marked,value).includes(marker);}
+ catch{return false;} // Unsupported formats alone do not prove foreign money.
+}
 async function fileContents(id){
  const file=$(id).files?.[0], isInvoice=id==='aging-invoices';
  const label=isInvoice?'Công nợ':'Khoản thu';
@@ -44,6 +64,9 @@ async function fileContents(id){
   const addr=XLS.utils.encode_cell({r:row,c}),cell=sheet[addr];
   if(cell?.t==='d'||(typeof cell?.z==='string'&&XLS.SSF.is_date(cell.z)))
    throw Error(label+': '+moneyField+' tại ô '+addr+' có định dạng ngày/giờ. Đối chiếu và nhập lại số tiền từ chứng từ; chỉ đổi định dạng ô không xác minh được số.');
+  if(cell?.t==='n'&&typeof cell.z==='string'&&foreignMoney(XLS,cell.z,cell.v))
+   throw Error(label+': '+moneyField+' tại ô '+addr+' hiển thị ngoại tệ. Đối chiếu số tiền VND từ chứng từ; hệ thống không tự quy đổi tỷ giá.');
+
  }
  return rows;
 }
