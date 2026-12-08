@@ -1,9 +1,15 @@
 #dc-print{display:none}.vat-fields textarea{display:block;width:100%;max-width:100%;margin-top:4px;padding:9px;border:1px solid #a3bed3;border-radius:9px;background:#fbfdff;color:#233c53;font:inherit;resize:vertical}
 @page{size:A4;margin:20mm 15mm 20mm 30mm}
+@page skill-document{
+  @top-center{content:counter(page);font:13pt "Times New Roman",serif;color:#000;vertical-align:middle}
+}
+@page skill-document:first{
+  @top-center{content:none}
+}
 @media print{
   body:has(#dc-print:not(:empty))>header,body:has(#dc-print:not(:empty))>main{display:none!important}
   html,body{display:block!important;margin:0!important;background:#fff!important;color:#000!important;min-height:0!important}
-  #dc-print:not(:empty){display:block;font:13pt/1.35 "Times New Roman",serif;overflow-wrap:anywhere}
+  #dc-print:not(:empty){display:block;page:skill-document;font:13pt/1.35 "Times New Roman",serif;overflow-wrap:anywhere}
   #dc-print p{margin:0 0 .55em;color:#000}
   .doc-print-head,.doc-print-sign{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:6mm;break-inside:avoid}
   .doc-print-head{font-size:13pt;text-align:center;row-gap:1.5mm;grid-template-columns:minmax(0,40fr) minmax(0,60fr)}.doc-print-head>div:nth-child(2)>strong{font-size:12pt;white-space:nowrap}.doc-print-head>div:nth-child(2)>p{font-size:13pt;font-weight:bold;margin:.05em 0}.doc-print-rule{width:65%;height:0;border:0;border-top:1px solid #000;margin:1mm auto 0}.doc-print-rule.short{width:40%}

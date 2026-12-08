@@ -328,6 +328,32 @@ const SkillHelp=(()=>{
    'Ở mục Soạn văn bản, gõ “Quyết định tăng lương”. Điền người lao động, chức danh hiện tại, lương cũ, lương mới và cách ghi mức lương. '+shared;
   return {kind:'topic',rows:[row],intent:'how',short:true,text};
  }
+ function documentSaveReply(data,q,previous,previousDoc){
+  const full=fold(q);
+  if(/["'“”‘’«»]/u.test(q)||/\b(?:bhxh|dang ky mst|tndn|tncn|htkk|sao ke|hang ton|bctc)\b/.test(full))return null;
+  if(previous!=='van-ban'&&!/\b(?:soan van ban|ban nhap (?:van ban|cong van)|cong van dang soan)\b/.test(full))return null;
+  const s=full.replace(/^(?:(?:trong|o) (?:muc )?)?soan van ban (?:thi )?/,'');
+  const row=data.find(r=>r.id==='van-ban');
+  if(!row)return null;
+  let text='';
+  if(/^(?:luu (?:ban )?nhap|bam luu(?: ban nhap)?)(?: (?:la|thi|xong|roi)){0,2} (?:da |co )?(?:nop|gui)(?: [a-z0-9]+){0,3}$/.test(s))
+   text='Không. Bấm “Lưu bản nháp” chỉ giữ các ô trên trình duyệt này; web không gửi hay nộp hồ sơ. Tải tệp đầu ra và nộp là các việc riêng.';
+  else if(/^(?:(?:the|vay|roi) )?(?:ban biet )?(?:(?:minh|toi|em|ban nhap) )?(?:da luu(?: ban nhap)? chua|luu(?: ban nhap)? roi chua|kiem tra da luu chua)$/.test(s))
+   text='Mình không xem được dữ liệu đã lưu. Trong “Lưu thông tin trên thiết bị”, nếu nút “Nạp bản nháp vào biểu mẫu” bấm được, trình duyệt này đang có bản nháp; đó chưa chắc là phiên bản bạn vừa sửa.';
+  else if(/^(?:(?:the|vay|roi) )?(?:luu thong tin cong ty|luu ho so cong ty)(?: (?:o dau|nhu the nao|duoc khong|sao))?$/.test(s))
+   text='Mở “Lưu thông tin trên thiết bị” rồi bấm “Lưu thông tin công ty”. Lần sau web điền lại phần công ty trên trình duyệt này; đây không phải lưu cả bản nháp.';
+  else if(/^(?:(?:the|vay|roi) )?(?:doi may|sang may khac|mo tren may khac|doi trinh duyet)(?: (?:co |con )?(?:thay|mo|doc|nap|luu)(?: duoc)?(?: ban nhap)?(?: khong| chua)?)?$/.test(s))
+   text='Bản nháp không tự đồng bộ sang máy hay trình duyệt khác. Bạn có thể tải tệp đầu ra để mang kết quả đi; file tải về không phải phiên nhập liệu.';
+  else if(/^(?:(?:the|vay) )?(?:ban nhap|du lieu luu)(?: co)? (?:duoc )?ma hoa(?: khong| chua)?$/.test(s))
+   text='Nút “Lưu bản nháp” của Soạn văn bản lưu trong trình duyệt, không phải kho hồ sơ mã hóa. Bạn không nên lưu trên máy dùng chung.';
+  else if(/^(?:(?:the|vay|roi) )?(?:cach )?(?:luu (?:ban )?nhap(?: (?:van ban|cong van))?|(?:nap|mo) lai ban nhap)(?: (?:duoc khong|the nao|o dau|nhu the nao|lam sao|sao))?$/.test(s)){
+   text=/^(?:(?:the|vay|roi) )?(?:nap|mo) lai/.test(s)?
+    'Mở “Lưu thông tin trên thiết bị” rồi bấm “Nạp bản nháp vào biểu mẫu”. Chỉ nạp lại các ô đã lưu; tệp đính kèm và xác nhận cần chọn lại.':
+    'Mở “Lưu thông tin trên thiết bị” rồi bấm “Lưu bản nháp”. Chỉ giữ các ô đã điền, không giữ tệp đính kèm, xác nhận hay file tải ra. Lần lưu mới thay bản nháp cũ.';
+  }
+  if(!text)return null;
+  return {kind:'topic',rows:[{...row,docVariant:previous==='van-ban'?previousDoc:''}],intent:'how',short:true,text};
+ }
  function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
@@ -336,6 +362,8 @@ const SkillHelp=(()=>{
   const correction=taxCorrection(data,q,previous);
   if(correction)return correction;
   if(reply.kind==='feedback')return reply;
+  const draftSaving=documentSaveReply(data,q,previous,previousDoc);
+  if(draftSaving)return draftSaving;
   const fields=hrFieldsReply(data,q,previous,previousDoc,reply);
   if(fields)return fields;
   const example=documentWording(data,q,previous);

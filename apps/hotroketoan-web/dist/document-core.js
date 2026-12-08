@@ -345,12 +345,20 @@ const DocumentDraft=(()=>{
   const role=x.signRole==='[Chức danh cần kiểm tra]'?'Người đại diện':x.signRole;
   const signing=block(line('Nơi nhận:',{bold:true,italic:true,size:23})+line('- Như trên;',{size:23})+line('- Lưu.',{size:23}),
     line(role.toLocaleUpperCase('vi'),{...center,bold:true})+line('(Ký, ghi rõ họ tên)',{...center,italic:true,size:23,after:550})+line(x.representative,{...center,bold:true}),4550,4800);
-  return packageWord(header+body+signing,zip);
+  return packageWord(header+body+signing,zip,{numberPages:true});
  }
- function packageWord(body,zip){
-  const doc=xml+'<w:document xmlns:w="'+word+'"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
+ function packageWord(body,zip,{numberPages=false}={}){
+  // Normal administrative Word exports alone: field-managed page number on pages after the first.
+  const headerRef=numberPages?'<w:headerReference w:type="default" r:id="rIdPageHeader"/>':'';
+  const firstPage=numberPages?'<w:titlePg/>':'';
+  const doc=xml+'<w:document xmlns:w="'+word+'"'+(numberPages?' xmlns:r="'+ros+'"':'')+'><w:body>'+body+'<w:sectPr>'+headerRef+'<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/>'+firstPage+'</w:sectPr></w:body></w:document>';
   const content={'[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
    '_rels/.rels':xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rId1" Type="'+ros+'/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':doc};
+  if(numberPages){
+   content['[Content_Types].xml']=content['[Content_Types].xml'].replace('</Types>','<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
+   content['word/_rels/document.xml.rels']=xml+'<Relationships xmlns="'+rp+'"><Relationship Id="rIdPageHeader" Type="'+ros+'/header" Target="header1.xml"/></Relationships>';
+   content['word/header1.xml']=xml+'<w:hdr xmlns:w="'+word+'"><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/></w:rPr><w:t/></w:r></w:fldSimple></w:p></w:hdr>';
+  }
   return zip(content);
  }
  function checklistWord(x,zip){
