@@ -20,6 +20,20 @@ const InvoiceCore=(()=>{
   const optional=['mst_mua','tien_te'];
   for(const f of optional)if(heads.filter(x=>x===f).length>1)throw Error('Excel có tiêu đề '+f+' bị trùng.');
   const map=[...fields,...optional.filter(f=>heads.includes(f))].map(f=>[f,heads.indexOf(f)]);
+  // Do not confuse ordinary multi-cell report metadata with a transaction.
+  // Only claim a detectable pre-header invoice when fields line up with the
+  // discovered schema. Unaligned or partially typed preambles are not classified.
+  const field=Object.fromEntries(map);
+  const invoiceLike=r=>{
+   const hasNumber=/^\d{1,20}$/.test(clean(r[field.so]));
+   if(!hasNumber)return false;
+   const amountCount=['tien_hang','tien_thue','tong'].filter(k=>money(r[field[k]])!==null).length;
+   const validSeller=/^\d{10}(?:-?\d{3})?$/.test(clean(r[field.mst_ban]));
+   return (date(clean(r[field.ngay]))&&amountCount>=1)||(validSeller&&amountCount>=2);
+  };
+  const pre=rows.slice(0,top).findIndex(invoiceLike);
+  if(pre>=0)throw Error('Dòng Excel '+(pre+1)+' có dữ liệu giống hóa đơn trước tiêu đề. Kiểm tra lại cấu trúc tệp; không bỏ qua dòng nguồn.');
+
   const out=[];
   for(let n=top+1;n<rows.length;n++){
    const r=rows[n];if(!r.some(x=>clean(x)))continue;

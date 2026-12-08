@@ -155,11 +155,13 @@ const RawBundle=(()=>{
    const otherCashAccount=cleanContra&&contra.tai_khoan!==j.tai_khoan&&/^112[0-9A-Za-z./-]{1,32}$/.test(contra.tai_khoan);
    const directFixedAsset=cleanContra&&j.ben==='Có'&&/^211[123]?(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    const directLoan=cleanContra&&/^3411(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
+   const directEquity=cleanContra&&j.ben==='Nợ'&&/^4111(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    rows.push({ok:!reason,code,reason:reason||'Khớp theo khóa đã đối chứng',bank:b,journal:j,mapping:m,
     contraCash:otherCashAccount?journal.sheet+'!'+contra.line:null,
     contraFixedAsset:directFixedAsset?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
     contraBorrowing:directLoan&&j.ben==='Nợ'?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
-    contraLoanRepayment:directLoan&&j.ben==='Có'?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null});
+    contraLoanRepayment:directLoan&&j.ben==='Có'?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
+    contraEquity:directEquity?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null});
   }
   for(const [key,j] of jBy)if(!mj.has(key))rows.push({ok:false,code:'',reason:'Dòng Nhật ký TK ngân hàng chưa được ghép',journal:j});
   const start=money(z.dau_ky_sao_ke,z.loc),end=money(z.cuoi_ky_sao_ke,z.loc),l0=money(z.dau_ky_so,z.loc),l1=money(z.cuoi_ky_so,z.loc);
@@ -198,6 +200,8 @@ const RawBundle=(()=>{
     ' ('+m.journal.loc+' và '+m.contraBorrowing.loc+'). Rà hồ sơ vay và căn cứ [33]; không tự chuyển số.');
    if(code==='02'&&m.contraLoanRepayment)throw Error(z.loc+': [02] không nhận khoản chi ghi trực tiếp Nợ TK '+m.contraLoanRepayment.tk+
     ' / Có TK112 ('+m.contraLoanRepayment.loc+' và '+m.journal.loc+'). Rà chứng từ trả gốc và căn cứ [34]; không tự chuyển số.');
+   if(code==='01'&&m.contraEquity)throw Error(z.loc+': [01] không nhận khoản thu ghi trực tiếp Nợ TK112 / Có TK '+m.contraEquity.tk+
+    ' ('+m.journal.loc+' và '+m.contraEquity.loc+'). Rà hồ sơ vốn góp và căn cứ [31]; không tự chuyển số.');
    if(m.bank.chieu!==keys[code])throw Error(z.loc+': chiều giao dịch không khớp chỉ tiêu ['+code+'].');
    const part=results[code];
    part.amount+=m.bank.sum*(keys[code]==='RA'?-1n:1n);
