@@ -69,13 +69,24 @@ function review(postings,defs,period,legs=false){
    for(const {k,dim,amount} of v.rows)map.get(k)[dim]+=amount;
    independent+=v.d;accepted+=v.rows.length;
   }
- }else for(const p of postings){
+ }else{
+  // Pair and split-leg formats share the same voucher identity. Do not treat
+  // distinct line numbers as permission to reuse one ID on different dates.
+  const voucherDates=new Map(), conflictingDates=new Set();
+  for(const p of postings){
+   if(!identity(p.chung_tu)||!date(p.ngay)||p.ngay.slice(0,7)!==period)continue;
+   const id=p.chung_tu.toUpperCase(), first=voucherDates.get(id);
+   if(first&&first!==p.ngay)conflictingDates.add(id);
+   else if(!first)voucherDates.set(id,p.ngay);
+  }
+  for(const p of postings){
   const f1=x=>f('Nhật ký',p.line,x);
   const d=p.tai_khoan_no.toUpperCase(),c=p.tai_khoan_co.toUpperCase();
   const unique=JSON.stringify([p.chung_tu.toUpperCase(),p.dong]), shape=JSON.stringify([p.ngay,p.chung_tu.toUpperCase(),d,c,p.so_tien]);
   let a;
   if(!date(p.ngay)||p.ngay.slice(0,7)!==period){f1('Ngày không hợp lệ hoặc ngoài kỳ đã chọn.');continue;}
   if(!identity(p.chung_tu)||!/^[1-9]\d{0,7}$/.test(p.dong)){f1('Số chứng từ hoặc số dòng không hợp lệ.');continue;}
+  if(conflictingDates.has(p.chung_tu.toUpperCase())){f1('Cùng số chứng từ nhưng khác ngày. Giữ toàn bộ chứng từ để rà, không tự ghép.');continue;}
   if(keys.has(unique)){f1('Cùng chứng từ và số dòng: rà trùng trước khi xuất.');continue;}
   keys.add(unique);
   if(!map.has(d)||!map.has(c)){f1('Thiếu tài khoản Nợ/Có hoặc không thuộc danh mục đã nạp.');continue;}
@@ -84,6 +95,7 @@ function review(postings,defs,period,legs=false){
   if(patterns.has(shape))warnings.push({source:'Nhật ký',line:p.line,reason:'Nội dung giống dòng trước nhưng khác số dòng. Không tự xóa; cần rà chứng từ gốc.'});
   patterns.add(shape);
   map.get(d).d+=a;map.get(c).c+=a;independent+=a;accepted++;
+  }
  }
  let sumD=0n,sumC=0n,sumCD=0n,sumCC=0n;
  const lines=[...map.values()].sort((a,b)=>a.code.localeCompare(b.code,'vi',{numeric:true})).map(a=>{

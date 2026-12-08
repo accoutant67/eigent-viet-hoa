@@ -125,9 +125,9 @@ const RawBundle=(()=>{
    const loc=journal.sheet+'!'+item.line;
    if(!inScope(item.ngay)||!id.test(item.chung_tu)||!['Nợ','Có'].includes(item.ben)||
        !Number.isSafeInteger(item.line)||item.line<2)throw Error(loc+': dòng nguồn hoặc mã chứng từ không hợp lệ trong kỳ.');
-   const v=allVoucher.get(item.chung_tu)??{debits:0n,credits:0n,loc};
+   const v=allVoucher.get(item.chung_tu)??{debits:0n,credits:0n,loc,legs:[]};
    const sum=money(item.so_tien,loc,true);
-   v[item.ben==='Nợ'?'debits':'credits']+=sum;allVoucher.set(item.chung_tu,v);
+   v[item.ben==='Nợ'?'debits':'credits']+=sum;v.legs.push({...item,sum});allVoucher.set(item.chung_tu,v);
    if(item.tai_khoan!==s.tk_nhat_ky)continue;
    const dir=item.ben==='Nợ'?'VAO':'RA';
    positions[dir==='VAO'?'jourIn':'jourOut']+=sum;
@@ -149,7 +149,12 @@ const RawBundle=(()=>{
    let reason=!m?'Chưa có khóa ghép đã đối chứng':!b?'Mã ghép không có trong sao kê':
      !j?'Dòng/mã ghép không nằm trong Nhật ký hoặc không thuộc đúng TK':
      [b.ngay===j.ngay?'':'Lệch ngày',b.chieu===j.dir?'':'Lệch chiều',b.sum===j.sum?'':'Lệch số tiền'].filter(Boolean).join('; ');
-   rows.push({ok:!reason,code,reason:reason||'Khớp theo khóa đã đối chứng',bank:b,journal:j,mapping:m});
+   const legs=j?allVoucher.get(j.chung_tu)?.legs:null;
+   const contra=legs?.length===2?legs.find(y=>y.line!==j.line):null;
+   const otherCashAccount=contra&&contra.ben!==j.ben&&contra.sum===j.sum&&contra.ngay===j.ngay&&
+    contra.tai_khoan!==j.tai_khoan&&/^112[0-9A-Za-z./-]{1,32}$/.test(contra.tai_khoan);
+   rows.push({ok:!reason,code,reason:reason||'Khớp theo khóa đã đối chứng',bank:b,journal:j,mapping:m,
+    contraCash:otherCashAccount?journal.sheet+'!'+contra.line:null});
   }
   for(const [key,j] of jBy)if(!mj.has(key))rows.push({ok:false,code:'',reason:'Dòng Nhật ký TK ngân hàng chưa được ghép',journal:j});
   const start=money(z.dau_ky_sao_ke,z.loc),end=money(z.cuoi_ky_sao_ke,z.loc),l0=money(z.dau_ky_so,z.loc),l1=money(z.cuoi_ky_so,z.loc);
@@ -181,6 +186,7 @@ const RawBundle=(()=>{
      value:m.bank.sum*(m.bank.chieu==='RA'?-1n:1n)});
     continue;
    }
+   if(m.contraCash)throw Error(z.loc+': ['+code+'] không nhận cặp chuyển giữa hai TK112 chi tiết ('+m.journal.loc+' và '+m.contraCash+'). Rà chứng từ và giữ ngoài các mã 01/02/03.');
    if(m.bank.chieu!==keys[code])throw Error(z.loc+': chiều giao dịch không khớp chỉ tiêu ['+code+'].');
    const part=results[code];
    part.amount+=m.bank.sum*(keys[code]==='RA'?-1n:1n);
