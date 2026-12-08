@@ -62,6 +62,32 @@ const BctcReadiness=(()=>{
     issue('B09_SUPPLIER_GROSS','B01a-DNN ['+code+'] và thuyết minh phải khớp nguồn TK 331 độc lập; không bù trừ theo người bán.');
   });
  }
+ // Optional native B01a [150]/[151]/[152] and B09 same-scope evidence; no disposal or TSCĐ rollforward inference.
+ function checkFixedAssetBalances(parts,financial,matches,issue){
+  const buckets=['cost211','accum2141','accum2142','accum2143'];
+  const fields=[['fixedAssetNet','150'],['fixedAssetCost','151'],['fixedAssetAccumulated','152']];
+  const proof=financial?.fixedAssetBalances;
+  const periods=[['open','Open','đầu kỳ'],['close','Close','cuối kỳ']];
+  if(proof===undefined&&!periods.some(([,suffix])=>fields.some(([k])=>parts.B01?.[k+suffix]!==undefined||financial?.amounts?.[k+suffix]!==undefined)))return;
+  if(proof?.reviewed!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+    [financial?.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())){
+   issue('B09_FIXED_ASSET_EVIDENCE','Cần sổ TSCĐ độc lập đã rà, đúng đơn vị, kỳ và chế độ.');return;
+  }
+  for(const [key,suffix,period] of periods){
+   const src=proof[key],v=buckets.map(k=>exact(src?.[k]));
+   if(!src||Object.keys(src).some(k=>!buckets.includes(k))||v.some(n=>n===null||n<0n)||
+     v[1]+v[2]+v[3]>v[0]){
+    issue('B09_FIXED_ASSET_SCOPE','Thiếu hoặc sai số dư TK 211, 2141, 2142, 2143 ở '+period+
+     '; ghi rõ 0 nếu đã rà và tách riêng TK 2147.');continue;
+   }
+   const accumulated=v[1]+v[2]+v[3],expected=[v[0]-accumulated,v[0],-accumulated];
+   for(const [i,[stem,code]] of fields.entries()){
+    const field=stem+suffix;
+    if(!nz(exact(parts.B01?.[field]),expected[i])||!nz(exact(financial?.amounts?.[field]),expected[i]))
+     issue('B09_FIXED_ASSET_LINE','B01a-DNN ['+code+'] và thuyết minh '+period+' không khớp sổ TSCĐ độc lập: '+expected[i]+' VND.');
+   }
+  }
+ }
  // Narrow two-component rollforward. A broader equity schedule remains outside this check.
  function checkEquityComponents(parts,financial,matches,issue){
   const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
@@ -161,6 +187,7 @@ const BctcReadiness=(()=>{
   if(b01a){
    checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
    checkSupplierBalanceClose(parts,byId.get('financial-position'),matches,issue);
+   checkFixedAssetBalances(parts,byId.get('financial-position'),matches,issue);
    checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
    checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }
