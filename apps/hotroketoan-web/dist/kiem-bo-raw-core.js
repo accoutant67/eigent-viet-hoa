@@ -160,12 +160,12 @@ const RawBundle=(()=>{
  }
  function ledgerB02(b02,scope,records){
   if(!b02||!Array.isArray(records))throw Error('Cần chọn B02 và có sheet '+b02Sheet+' từ hai năm sổ đã rà.');
-  const now=scope.den_ngay.slice(0,4), prior=String(Number(now)-1), years=[now,prior], baseCodes=['01','02','11'], optionalCodes=['21','22','23','24','31','32'], codes=[...baseCodes,...optionalCodes];
+  const now=scope.den_ngay.slice(0,4), prior=String(Number(now)-1), years=[now,prior], baseCodes=['01','02','11'], optionalCodes=['21','22','23','24','31','32','51'], codes=[...baseCodes,...optionalCodes];
   const rows=new Map();
   for(const z of records){
    const k=pair(z.nam,z.ma_b02);
    if(z.mst!==scope.mst||!years.includes(z.nam)||z.che_do!=='TT133'||z.tien_te!=='VND'||!codes.includes(z.ma_b02))
-    throw Error(z.loc+': lệch MST, năm, chế độ, VND hoặc mã B02 không thuộc [01], [02], [11], [21], [22], [23], [24], [31], [32].');
+    throw Error(z.loc+': lệch MST, năm, chế độ, VND hoặc mã B02 không thuộc [01], [02], [11], [21], [22], [23], [24], [31], [32], [51].');
    if(rows.has(k))throw Error(z.loc+': trùng chỉ tiêu trong một năm.');
    if(!/^-?(?:0|[1-9]\d{0,14})$/.test(z.so_vnd)||z.so_vnd==='-0'||!id.test(z.tham_chieu_so)||!id.test(z.nguoi_ra_soat))
     throw Error(z.loc+': cần số VND nguyên đã rà, tham chiếu nguồn sổ và mã người rà; ghi rõ 0 khi không phát sinh.');
