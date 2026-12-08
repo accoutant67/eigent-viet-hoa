@@ -274,9 +274,17 @@ const SkillHelp=(()=>{
  }
  // A request for brevity should keep the last answer's public intent.
  // These are purpose-written summaries, not echoes of user text or AI output.
- function conciseReply(data,q,previous,previousIntent){
+ function conciseReply(data,q,previous,previousIntent,previousTax){
   const s=fold(q);
   if(!/^(?:(?:the|vay) )?(?:noi (?:gon|ngan gon|ngan) hon|noi gon lai|tom tat(?: lai)?)(?: (?:nhe|nha|di|giup minh))?$/.test(s))return null;
+  if(previous==='quyet-toan'&&['tndn','tncn'].includes(previousTax)&&['overview','output','verify','how'].includes(previousIntent)){
+   const base=data.find(r=>r.id==='quyet-toan'), label=previousTax.toUpperCase();
+   if(base){
+    const row={...base,variant:previousTax,route:'/'+previousTax,title:'Rà nguồn quyết toán '+label};
+    const text='Mục '+label+' dùng để rà số liệu. Excel chỉ để đối chiếu, không dùng nộp.';
+    return {kind:'topic',rows:[row],intent:previousIntent,short:true,text};
+   }
+  }
   const known={
    'van-ban':{output:'Công văn chung: tải Word hoặc in lưu PDF. Mẫu bắt buộc thì dùng đúng mẫu.'},
    bhxh:{verify:'Đã kiểm Excel mẫu; chưa thử nhập lại trên VNPT Windows.'},
@@ -291,7 +299,7 @@ const SkillHelp=(()=>{
  function converse(data,q,{previous='',previousTax='',previousIntent='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
-  const concise=conciseReply(data,q,previous,previousIntent);
+  const concise=conciseReply(data,q,previous,previousIntent,previousTax);
   if(concise)return concise;
   const correction=taxCorrection(data,q,previous);
   if(correction)return correction;

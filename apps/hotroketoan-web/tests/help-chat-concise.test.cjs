@@ -21,3 +21,13 @@ test('Short follow-up retains the output or validation context and key caution',
   assert.equal(unspecified.rows,undefined);
  }
 });
+
+test('Shortening after a tax correction still links to the selected tax',()=>{
+ for(const previousTax of ['tncn','tndn']){
+  const r=H.converse(data,'Nói gọn hơn',{previous:'quyet-toan',previousIntent:'overview',previousTax,turn:3});
+  assert.equal(r.short,true);
+  assert.equal(r.rows[0].route,'/'+previousTax);
+  assert.match(r.text,/không dùng nộp/);
+  assert.doesNotMatch(r.text,new RegExp(previousTax==='tncn'?'TNDN':'TNCN'));
+ }
+});
