@@ -97,9 +97,7 @@
    if(tick!==rev)return;
    const {x,sourceRows}=VatLedger.review(sources,options);
    if(x.complete&&!file&&!isSample){
-    const combinedRate=sourceRows.some(r=>r.declaredRate);
-    const merged=VatDraft.workbook({'Bảng kê đã gộp':[[...VatDraft.header,...(combinedRate?['Thuế suất GTGT']:[])],
-     ...sourceRows.map(r=>[...VatDraft.header.map(k=>r[k]),...(combinedRate?[r.declaredRate]:[])])]});
+    const merged=VatDraft.workbook({'Bảng kê đã gộp':[VatDraft.header,...sourceRows.map(r=>VatDraft.header.map(k=>r[k]))]});
     savedSource=new File([merged],'01GTGT_HAI_BANG_DA_GOP.xlsx',{type:xlsxType});
    }
    last=x.complete?x:null;draw(x);f('status').textContent=x.complete?'Đã điền bảng kê. Kiểm chỉ tiêu rồi xác nhận để tải.':'Đã rà dữ liệu; cần xử lý ngoại lệ trước.';
@@ -142,11 +140,11 @@
  };
  f('run').onclick=run;
  f('example').onclick=fillSample;
- for(const [button,name,sheet,rows] of [
-  ['template','MUA_VAO_GIA_LAP.xlsx','Mua vào',VatDraft.sample.slice(2)],
-  ['template-sell','BAN_RA_GIA_LAP.xlsx','Bán ra',VatDraft.sample.slice(0,2)],
-  ['template-blank','KHONG_PHAT_SINH_TRANG.xlsx','Không phát sinh',[]]
- ])f(button).onclick=()=>download(name,VatDraft.workbook({[sheet]:[VatDraft.header,...rows]}),xlsxType);
+ for(const [button,name,sheet] of [
+  ['template','Mau-mua-vao-trong.xlsx','Mua vào'],
+  ['template-sell','Mau-ban-ra-trong.xlsx','Bán ra'],
+  ['template-blank','KHONG_PHAT_SINH_TRANG.xlsx','Không phát sinh']
+ ])f(button).onclick=()=>download(name,VatDraft.blank(sheet),xlsxType);
  function syncExport(){
   f('export').disabled=f('export-xlsx').disabled=!last||!f('approve').checked;
   f('export-template').disabled=!last||!f('approve').checked||!templateFile||templateBusy;

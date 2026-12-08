@@ -41,3 +41,16 @@ CHROMIUM_PATH=/path/to/chromium python scripts/qa-annual-book-download.py http:/
   01-1, 01-2 và yêu cầu hiện lại; không chặn các dòng ghi chú/cột không dùng.
   Xem `scripts/qa-tt133-hidden-evidence.py <mẫu sạch từ bộ cài>`. Không phải
   nghiệm thu màn hình công khai, XML hay HTKK Windows.
+
+### 08/12 · khung bảng GTGT/TNDN và công thức thiếu nội dung B01a
+
+- Ba mẫu nhập GTGT và bảng kê soát xét có khung, định dạng giữ mã số dưới
+  dạng văn bản; tab không phát sinh có ô trống kẻ khung, không thêm dòng hóa
+  đơn. Excel tải xuống và chuyển lại XML nội bộ cho cùng bytes. Không đổi mẫu
+  pháp định, chỉ tiêu, công thức hay phạm vi được phép xuất.
+- Mẫu nhập và hai đầu ra TNDN có khung; phép tính, mã 0 đầu và ngoại lệ giữ
+  nguyên. Các tệp này để soát xét, không phải 03/TNDN dùng để nộp.
+- B01a TT133: không chấp nhận ô có khai báo công thức trống như nguồn nhập tay,
+  kể cả Excel còn lưu số hiển thị; năm ca sai bị chặn. Thử:
+  `scripts/qa-tt133-empty-formula.py <mẫu sạch từ bộ cài>`. Chỉ decoder
+  thử nghiệm, không chạy công thức Excel, chưa nghiệm thu nhập HTKK Windows.

@@ -45,16 +45,17 @@ const B01aHtkkXlsx=(()=>{
   const selected={...formRows,...(spec.readSupplier?supplierLines:{}),...(spec.readCustomer?customerLines:{})};
   const raw=ref=>records.get(ref);
   const value=ref=>raw(ref)?.v;
+  const hasFormula=cell=>cell?.f!==undefined;
   const trace=addresses=>addresses.map(a=>spec.path+'!'+a);
   for(const [addr,expected] of Object.entries(markers)){
    const c=raw(addr);
-   if(c?.kind!=='text'||c.f||clean(c.v)!==clean(expected))throw Error('Không đúng bố cục B01a-DNN HTKK tại ô '+addr+'.');
+   if(c?.kind!=='text'||hasFormula(c)||clean(c.v)!==clean(expected))throw Error('Không đúng bố cục B01a-DNN HTKK tại ô '+addr+'.');
   }
   for(const [r,[code,label]] of Object.entries(selected)){
-   if(raw('C'+r)?.f||raw('N'+r)?.f||raw('C'+r)?.kind!=='text'||String(value('N'+r)).trim()!==code||
+   if(hasFormula(raw('C'+r))||hasFormula(raw('N'+r))||raw('C'+r)?.kind!=='text'||String(value('N'+r)).trim()!==code||
       clean(value('C'+r))!==clean(label))throw Error('Chỉ tiêu ['+code+'] không khớp nhãn/mã HTKK tại dòng '+r+'.');
   }
-  for(const [r,k] of Object.entries(codes))if(raw('N'+r)?.f||String(value('N'+r)).trim()!==k)
+  for(const [r,k] of Object.entries(codes))if(hasFormula(raw('N'+r))||String(value('N'+r)).trim()!==k)
    throw Error('Mã thành phần ['+k+'] không đúng tại ô N'+r+'.');
   // More than one instance cannot be safely resolved to the official marker row.
   for(const [ref,cell] of records)
@@ -77,24 +78,24 @@ const B01aHtkkXlsx=(()=>{
    return 'IF(ISBLANK('+ref+')," ",'+expr+')';
   }).join('&');
   const knownHeader={
-   G7:['TRIM(Header!C3)', x=>headData?.get('C3')?.kind==='text'&&!headData.get('C3').f&&clean(headData.get('C3').v)===clean(x)],
+   G7:['TRIM(Header!C3)', x=>headData?.get('C3')?.kind==='text'&&!hasFormula(headData.get('C3'))&&clean(headData.get('C3').v)===clean(x)],
    G8:[expectedId,x=>{
     if(!headData)return false;
     const readDigit=c=>{
       const d=headData.get(c+'2');
       if(!d||d.v==='')return '';
-      if(d.kind!=='text'||d.f||!/^\d$/.test(clean(d.v)))return '!';
+      if(d.kind!=='text'||hasFormula(d)||!/^\d$/.test(clean(d.v)))return '!';
       return clean(d.v);
     };
     const d=Array.from(digits,readDigit).join(''), e=Array.from(extension,readDigit).join('');
     return normMst(d+(e?'-'+e:''))===normMst(x);
    }],
    J3:['"Tại ngày "&MID(Header!V33,1,2)&" tháng "&MID(Header!V33,4,2)&" năm "&MID(Header!V33,7,4)',
-    x=>headData?.get('V33')?.kind==='text'&&!headData.get('V33').f&&parsePeriod('Tại ngày '+headData.get('V33').v)===parsePeriod(x)]
+    x=>headData?.get('V33')?.kind==='text'&&!hasFormula(headData.get('V33'))&&parsePeriod('Tại ngày '+headData.get('V33').v)===parsePeriod(x)]
   };
   for(const [addr,[f,match]] of Object.entries(knownHeader)){
    const c=raw(addr);
-   if(c?.arrayFormula||(c?.f&&(c.f!==f||!match(c.v))))
+   if(c?.arrayFormula||(hasFormula(c)&&(c.f!==f||!match(c.v))))
     throw Error('Thông tin đã lưu tại ô '+addr+' chưa khớp nguồn Header; mở, kiểm và lưu lại tệp bằng Excel.');
   }
   const amounts={}, checks=[];
@@ -105,14 +106,14 @@ const B01aHtkkXlsx=(()=>{
    const c=raw(ref), approved=groups[r]?.map(n=>col+n).join('+');
    if(c?.kind==='wrongMonetaryUnit')throw Error('B01a-DNN 01!'+ref+': ô ['+codes[r]+'] có định dạng phần trăm hoặc ngoại tệ, không phải số VND đã xác nhận.');
    if(!c||c.kind!=='number'||!/^-?\d{1,15}$/.test(c.v))throw Error('Ô '+ref+' thiếu giá trị VND nguyên được lưu.');
-   if(c.f&&c.f!==approved)throw Error('Ô '+ref+' có công thức khác khung HTKK; không chạy công thức tệp.');
+   if(hasFormula(c)&&c.f!==approved)throw Error('Ô '+ref+' có công thức khác khung HTKK; không chạy công thức tệp.');
    if(c.arrayFormula)throw Error('Ô '+ref+' dùng công thức nhiều ô không hỗ trợ.');
    const x=BigInt(c.v);exacts.set(ref,x);return x;
   }
   for(const [r,[code,label]] of Object.entries(selected)){
    const endCell='R'+r,openCell='W'+r;
    amounts[code]={label,opening:amt('W',r),closing:amt('R',r),row:Number(r),codeCell:'N'+r,
-    openingCell:openCell,closingCell:endCell,openCached:!!raw(openCell).f,closeCached:!!raw(endCell).f};
+    openingCell:openCell,closingCell:endCell,openCached:hasFormula(raw(openCell)),closeCached:hasFormula(raw(endCell))};
   }
   // TT133 App. 2: these lines are deductions, even when a positive amount
   // is concealed by a matching reduction in the related gross asset.
@@ -122,7 +123,7 @@ const B01aHtkkXlsx=(()=>{
    [58,'- Giá trị hao mòn lũy kế (*)','2141, 2142, 2143']
   ]){
    const code=codes[row], label=raw('C'+row);
-   if(label?.kind!=='text'||label?.f||clean(label.v)!==caption)
+   if(label?.kind!=='text'||hasFormula(label)||clean(label.v)!==caption)
     throw Error('Chỉ tiêu ['+code+'] không khớp nhãn HTKK tại ô C'+row+'.');
    const affected=['W','R'].filter(col=>amt(col,row)>0n).map(col=>'01!'+col+row);
    if(affected.length)
@@ -240,7 +241,7 @@ const B01aHtkkXlsx=(()=>{
   }
   const money=(rows,columns)=>new Set(rows.flatMap(row=>columns.map(col=>col+row)));
   const records=await readPart(path,money(Object.keys(codes),['R','W']),'01');
-  const header=['G7','G8','J3'].some(c=>records.get(c)?.f)?await readPart(part('Header',false)):null;
+  const header=['G7','G8','J3'].some(c=>records.get(c)?.f!==undefined)?await readPart(part('Header',false)):null;
   const result=formatCheck(records,{expectedTaxId,expectedClosingDate,name:file.name,path,header,readSupplier,readCustomer});
   if(readB02){
    const b02=await readPart(part('01-1',true),money(B02DnnHtkkXlsx.amountRows,['J','K']),'01-1');

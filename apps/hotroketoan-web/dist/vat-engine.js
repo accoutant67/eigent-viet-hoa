@@ -151,20 +151,47 @@ const VatDraft=(()=>{
  }
  const sheetNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rNs='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pNs='http://schemas.openxmlformats.org/package/2006/relationships';
  function letter(i){let s='';for(++i;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
- function sheet(rows){
-  return xmlDecl+'<worksheet xmlns="'+sheetNs+'"><sheetData>'+rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{
-   const at=' r="'+letter(j)+(i+1)+'"';return v==null?'':typeof v==='number'?'<c'+at+'><v>'+v+'</v></c>':'<c'+at+' t="inlineStr"><is><t xml:space="preserve">'+e(v)+'</t></is></c>';
-  }).join('')+'</row>').join('')+'</sheetData></worksheet>';
+ // Frame only downloads from Soát xét; leave the underlying ledger and XML contract unchanged.
+ const border=['left','right','top','bottom'].map(side=>'<'+side+' style="thin"><color rgb="FFBDD2E0"/></'+side+'>').join('');
+ const normalXf=(fmt,font,fill)=>'<xf numFmtId="'+fmt+'" fontId="'+font+'" fillId="'+fill+'" borderId="1" xfId="0" applyBorder="1" applyAlignment="1" applyNumberFormat="1"><alignment vertical="center" wrapText="1"/></xf>';
+ const styles=xmlDecl+'<styleSheet xmlns="'+sheetNs+'">'+
+  '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'+
+  '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17466D"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+border+'<diagonal/></border></borders>'+
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+  '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+normalXf(0,1,2)+normalXf(0,0,0)+normalXf(49,0,0)+'</cellXfs>'+
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ function sheet(rows,style){
+  const width=rows[0]?.length??0, length=style?.blankRows?Math.max(rows.length,1+style.blankRows):rows.length;
+  const table=style&&width>0;
+  const cellStyle=(i,j)=>!table?'':i===0&&style.head!==false?' s="1"':style.text?.includes(j)?' s="3"':' s="2"';
+  const view=table?'<dimension ref="A1:'+letter(width-1)+length+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0">'+
+   (style.head===false?'':'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/>')+
+   '</sheetView></sheetViews><cols>'+Array.from({length:width},(_,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+(style.widths[k]??22)+'" customWidth="1"/>').join('')+'</cols>':'';
+  const rowsXml=Array.from({length},(_,i)=>{
+   const r=rows[i]??[], n=table?width:r.length;
+   return '<row r="'+(i+1)+'"'+(table?' ht="'+(i===0&&style.head!==false?26:style.head===false?38:21)+'" customHeight="1"':'')+'>'+Array.from({length:n},(_,j)=>{
+    const v=r[j],at=' r="'+letter(j)+(i+1)+'"'+cellStyle(i,j);
+    return v==null?(table?'<c'+at+'/>':''):typeof v==='number'?'<c'+at+'><v>'+v+'</v></c>':'<c'+at+' t="inlineStr"><is><t xml:space="preserve">'+e(v)+'</t></is></c>';
+   }).join('')+'</row>';
+  }).join('');
+  return xmlDecl+'<worksheet xmlns="'+sheetNs+'">'+view+'<sheetData>'+rowsXml+'</sheetData>'+
+   (table&&style.filter&&rows.length>1?'<autoFilter ref="A1:'+letter(width-1)+rows.length+'"/>':'')+'</worksheet>';
  }
- function workbook(sheets){
+ const ledgerStyle={widths:[16,18,18,22,22,18,22,22,22,17,17,38,19],text:[0,1,2,3,4,5,9,10,11,12],filter:true};
+ function workbook(sheets,frames){
   const names=Object.keys(sheets);
   const content={
-  '[Content_Types].xml':xmlDecl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+names.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>',
+  '[Content_Types].xml':xmlDecl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+names.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+(frames?'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>':'')+'</Types>',
   '_rels/.rels':xmlDecl+'<Relationships xmlns="'+pNs+'"><Relationship Id="rId1" Type="'+rNs+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-  'xl/workbook.xml':xmlDecl+'<workbook xmlns="'+sheetNs+'" xmlns:r="'+rNs+'"><sheets>'+names.map((n,i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
-  'xl/_rels/workbook.xml.rels':xmlDecl+'<Relationships xmlns="'+pNs+'">'+names.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rNs+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>',
-  ...Object.fromEntries(names.map((n,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheet(sheets[n])]))
+  'xl/workbook.xml':xmlDecl+'<workbook xmlns="'+sheetNs+'" xmlns:r="'+rNs+'"><sheets>'+names.map((n,i)=>'<sheet name="'+e(n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':xmlDecl+'<Relationships xmlns="'+pNs+'">'+names.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rNs+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+(frames?'<Relationship Id="rId'+(names.length+1)+'" Type="'+rNs+'/styles" Target="styles.xml"/>':'')+'</Relationships>',
+  ...(frames?{'xl/styles.xml':styles}:{}),
+  ...Object.fromEntries(names.map((n,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheet(sheets[n],frames?.[n])]))
   };return zip(content);
+ }
+ function blank(sheetName){
+   return workbook({[sheetName]:[header]},{[sheetName]:{...ledgerStyle,blankRows:24}});
  }
  function xlsx(x){
   if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
@@ -174,7 +201,7 @@ const VatDraft=(()=>{
    'ChiTieu':[['Mã chỉ tiêu','Diễn giải','VND (dự thảo)','Trạng thái'],...order.map(k=>[k,labels[k],x.summary[k],x.summary[k]===null?'Chưa xác nhận':'Soát xét'])],
    'Mua vào':ledger('Mua'),'Bán ra':ledger('Bán'),
    'PhamVi':[['Định dạng','SKILL_01GTGT_LEDGER_V1'],['Ghi chú',note],['Phạm vi',scope],['Mẫu đối chiếu',x.version],['Kỳ',x.period],['MST',x.taxpayer]]
-  });
+  },{ChiTieu:{widths:[17,49,25,25],text:[0],filter:true},'Mua vào':{...ledgerStyle,blankRows:x.rows.some(r=>r.dir==='Mua')?0:1},'Bán ra':{...ledgerStyle,blankRows:x.rows.some(r=>r.dir==='Bán')?0:1},PhamVi:{widths:[23,103],text:[0,1],head:false}});
  }
  function pair(x){const name='SOAT_XET_01GTGT_'+x.version+'_'+x.period;return {name:name+'.zip',files:{[name+'.xlsx']:xlsx(x),[name+'.xml']:xml(x)}};}
  const sample=[
@@ -183,6 +210,6 @@ const VatDraft=(()=>{
  ['2026-07-16','001','TESTB','0000000004','0000000001','NORMAL','3000000','240000','3240000','23','24'],
  ['2026-07-21','001','TESTC','0000000005','0000000001','NORMAL','1000000','100000','1100000','23a','24a']
  ];
- return {header,order,labels,scope,note,specialColumns,rejectSpecial,fromSheets,review,xml,xlsx,workbook,zip,pair,sample};
+ return {header,order,labels,scope,note,specialColumns,rejectSpecial,fromSheets,review,xml,xlsx,workbook,blank,zip,pair,sample};
 })();
 if(typeof module!=='undefined')module.exports=VatDraft;
