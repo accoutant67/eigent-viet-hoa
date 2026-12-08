@@ -4,7 +4,7 @@
 <title>Lập tờ khai 01/GTGT · Skill Kế Toán</title>
 <link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/vat.css?v=xanh-bien-20261207">
 <script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/vat-engine.js?v=invoice-dedup-20261204" defer></script><script src="/vat-template.js?v=gtgt-khung-20261208" defer></script><script src="/verified-accounting-frames.js?v=20261208" defer></script><script src="/lap-to-khai-tt80.js?v=nd180-cot6-20261208" defer></script>
+<script src="/vat-engine.js?v=invoice-dedup-20261204" defer></script><script src="/vat-template.js?v=gtgt-khung-20261208" defer></script><script src="/verified-accounting-frames.js?v=20261208" defer></script><script src="/lap-to-khai-tt80.js?v=nd180-muc-i-20261208" defer></script>
 </head><body>
 <header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">Xử lý trên thiết bị</span></header>
 <main>
@@ -19,7 +19,7 @@
 <label class="vat-check"><input type="checkbox" name="noActivity"> Tôi đã kiểm tra kỳ này không phát sinh mua, bán [21] và đơn vị không tạm ngừng kinh doanh. Vẫn nhập [22] từ kỳ liền trước.</label>
 <h3>Số chuyển kỳ và mua vào</h3><div id="guided-buy" class="vat-fields"></div>
 <h3>Bán ra</h3><p class="hint">Lấy doanh thu chưa thuế và tiền thuế thực tế từ từng nhóm. Không nhầm 0% với không chịu thuế.</p><div id="guided-sell" class="vat-fields"></div>
-<div id="guided-annex" hidden><h3>Đối chiếu Phụ lục IV khi có nhóm 8%</h3><div id="guided-annex-fields" class="vat-fields"></div><label class="vat-check"><input type="checkbox" name="reduced"> Tôi đã xác nhận hàng hóa đủ điều kiện giảm thuế và số lấy từ Phụ lục IV của chính kỳ đã chọn.</label></div>
+<div id="guided-annex" hidden><h3>Đối chiếu Phụ lục IV khi có nhóm 8%</h3><div id="guided-annex-fields" class="vat-fields"></div><label class="vat-check"><input type="checkbox" name="reduced"> Tôi đã xác nhận hàng hóa đủ điều kiện giảm thuế và số lấy từ Phụ lục IV của chính kỳ đã chọn.</label><label class="vat-check"><input type="checkbox" name="annexPurchase"> Đối chiếu thêm Mục I [05]/[06] từ số mua vào đã rà (tùy chọn).</label><div id="guided-annex-purchase-wrap" hidden><div id="guided-annex-purchase-fields" class="vat-fields"></div></div></div>
 <label class="vat-check"><input type="checkbox" name="scope"> Đây là tờ khai lần đầu theo phương pháp khấu trừ; không có số điều chỉnh, bàn giao, bù trừ dự án đầu tư hay đề nghị hoàn thuế.</label>
 </form></section>
 <section class="workspace vat-panel" aria-labelledby="preview"><p class="subtag">BƯỚC 2</p><h2 id="preview">Xem số trên khung 01/GTGT TT80</h2>

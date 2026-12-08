@@ -14,6 +14,12 @@ const GuidedTT80=(()=>{
   ['32a','Doanh thu bán ra không tính thuế [32a]']
  ];
  const annex=[['annexBase','Mục II [07] (tổng cột 3): doanh thu bán ra được giảm thuế'],['annexCut','Mục II [08] (tổng cột 6): tiền thuế GTGT được giảm']];
+ const annexPurchase=[
+  ['purchaseBase','Nguồn mua vào đã rà: giá trị chưa thuế của hàng được giảm'],
+  ['purchaseTax','Nguồn mua vào đã rà: tiền thuế của hàng được giảm'],
+  ['annexPurchaseBase','Mục I [05]: tổng giá trị mua vào chưa thuế'],
+  ['annexPurchaseTax','Mục I [06]: tổng tiền thuế GTGT mua vào']
+ ];
  const rows=[
   ['Thuế được khấu trừ từ kỳ trước',null,'22'],
   ['I. Giá trị và thuế của hàng hóa, dịch vụ mua vào','23','24'],
@@ -32,12 +38,12 @@ const GuidedTT80=(()=>{
  const isAmount=v=>/^\d{1,15}$/.test(String(v??'').trim());
  const reduced=raw=>['base8','tax8'].some(k=>isAmount(raw[k])&&BigInt(raw[k])>0n);
  function noActivity(raw){
-  const conflict=[...buy.slice(1),...sell,...annex].find(([k])=>{
+  const conflict=[...buy.slice(1),...sell,...annex,...(raw.annexPurchase===true?annexPurchase:[])].find(([k])=>{
    const value=String(raw[k]??'').trim();
    return value&&!/^0{1,15}$/.test(value);
   });
   if(conflict)return {message:'Không thể đánh dấu [21] vì vẫn có số phát sinh hoặc ô không hợp lệ: '+conflict[1]+'.'};
-  if(raw.reduced===true)return {message:'Không thể đánh dấu [21] đồng thời xác nhận phát sinh nhóm 8%.'};
+  if(raw.reduced===true||raw.annexPurchase===true)return {message:'Không thể đánh dấu [21] đồng thời xác nhận phát sinh nhóm 8%.'};
   if(!isAmount(raw['22']))return {message:'Điền [22] từ [43] kỳ trước đã đối chiếu. Nếu chắc chắn không có số chuyển kỳ thì gõ 0.'};
   const carry=Number(raw['22']),summary={'22':carry};
   // Do not mark or export [21] based on blank input. Scope and lack of
@@ -52,7 +58,9 @@ const GuidedTT80=(()=>{
   const previewOnly=reduced(raw), missing=[], s=Object.create(null);
   if(!['2025-03','2025-Q1'].includes(raw.period))return {message:'Chọn kỳ tháng 03/2025 hoặc quý I/2025.'};
   if(raw.noActivity===true)return noActivity(raw);
-  for(const [k,label] of [...buy,...sell,...(previewOnly?annex:[])]){
+  const checkPurchase=raw.annexPurchase===true;
+  if(checkPurchase&&!previewOnly)return {message:'Bước soát Mục I này chỉ hỗ trợ hồ sơ đã có bán ra thuộc nhóm giảm 8%; trường hợp khác cần kiểm riêng.'};
+  for(const [k,label] of [...buy,...sell,...(previewOnly?annex:[]),...(checkPurchase?annexPurchase:[])]){
    if(!isAmount(raw[k])){
     if(String(raw[k]??'').trim())return {message:label+': nhập một số nguyên VND không âm, tối đa 15 chữ số; không lấy phần đầu của dữ liệu dán.'};
     missing.push(label);
@@ -77,6 +85,19 @@ const GuidedTT80=(()=>{
    if(s.annexBase!==s.base8||s.annexCut*100n!==s.base8*2n||s.tax8*100n!==s.base8*8n)
     return {message:'Nhóm 8% không khớp Phụ lục IV: đối chiếu doanh thu [07] và tiền thuế được giảm [08]. Cột (4) là thuế suất trước giảm, không phải tiền. Trường hợp làm tròn theo từng dòng chưa được kiểm.'};
   }
+  let purchaseAnnex;
+  if(previewOnly)purchaseAnnex={status:'not_checked'};
+  if(checkPurchase){
+   if(s.annexPurchaseTax>0n&&s.annexPurchaseTax>=s.annexPurchaseBase)
+    return {message:'Mục I: [06] tiền thuế phải nhỏ hơn [05] giá trị chưa thuế khi có tiền thuế.'};
+   if(s.annexPurchaseBase!==s.purchaseBase)
+    return {message:'Mục I [05] khác giá trị chưa thuế nhóm mua vào đã rà. Không lấy toàn bộ mua vào [23].'};
+   if(s.annexPurchaseTax!==s.purchaseTax)
+    return {message:'Mục I [06] khác tiền thuế nhóm mua vào đã rà. Tổng [24] vẫn có thể đúng khi hai nhóm lệch bù nhau.'};
+   if(s.purchaseBase>s['23']||s.purchaseTax>s['24'])
+    return {message:'Mục I [05]/[06] không được vượt tổng mua vào [23]/[24]. Chưa xác nhận điều kiện khấu trừ [25].'};
+   purchaseAnnex={status:'matched','05':Number(s.annexPurchaseBase),'06':Number(s.annexPurchaseTax)};
+  }
   const summary=Object.fromEntries(Object.entries(s).filter(([k])=>/^\d/.test(k)));
   summary['32']=s.base8+s.base10;summary['33']=s.tax8+s.tax10;
   summary['27']=summary['29']+summary['30']+summary['32']+summary['32a'];
@@ -89,10 +110,10 @@ const GuidedTT80=(()=>{
   }
   const oversized=Object.entries(summary).find(([,v])=>v>limit||v< -limit);
   if(oversized)return {message:'Chỉ tiêu ['+oversized[0]+'] vượt giới hạn 15 chữ số của Excel. Không xuất tệp và không tự làm tròn.'};
-  return {version:'TT80',period:raw.period,complete:raw.scope===true,previewOnly,errors:[],
+  return {version:'TT80',period:raw.period,complete:raw.scope===true,previewOnly,errors:[],...(purchaseAnnex?{purchaseAnnex}:{}),
    summary:Object.fromEntries(Object.entries(summary).map(([k,v])=>[k,Number(v)])),
    message:raw.scope!==true?'Đã ráp số vào khung. Xác nhận phạm vi để xem [40]/[43].'
-    :previewOnly?'Đã ráp nhóm 8% vào đúng chỉ tiêu. Chỉ xem; chưa xuất tờ khai và phụ lục.'
+    :previewOnly?'Đã ráp nhóm 8% vào đúng chỉ tiêu. '+(checkPurchase?'Mục I [05]/[06] khớp số mua vào đã rà. ':'Chưa đối chiếu Mục I [05]/[06]. ')+'Chỉ xem; chưa xuất tờ khai và phụ lục.'
     :'Đã ráp số vào khung TT80. Kiểm lại rồi tải Excel.'};
  }
  function direct(raw){
@@ -100,14 +121,14 @@ const GuidedTT80=(()=>{
   const values=Object.fromEntries([...buy,...sell].filter(([k])=>/^\d/.test(k)&&isAmount(raw[k])).map(([k])=>[k,Number(raw[k])]));
   return values;
  }
- return {buy,sell,annex,rows,reduced,review,direct,own};
+ return {buy,sell,annex,annexPurchase,rows,reduced,review,direct,own};
 })();
 if(typeof module!=='undefined')module.exports=GuidedTT80;
 if(typeof document!=='undefined')(()=>{
  const get=k=>document.getElementById('guided-'+k);
  const form=get('form'), output=get('result'), status=get('status'), file=get('template'), exp=get('export'), reviewExport=get('export-review'), expStatus=get('export-status');
  const make=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
- for(const [section,fields] of [['buy',GuidedTT80.buy],['sell',GuidedTT80.sell],['annex-fields',GuidedTT80.annex]]){
+ for(const [section,fields] of [['buy',GuidedTT80.buy],['sell',GuidedTT80.sell],['annex-fields',GuidedTT80.annex],['annex-purchase-fields',GuidedTT80.annexPurchase]]){
   for(const [key,label] of fields){
    const l=make('label',label),i=make('input');
    i.name=key;i.inputMode='numeric';i.autocomplete='off';l.append(i);get(section).append(l);
@@ -122,9 +143,10 @@ if(typeof document!=='undefined')(()=>{
   generation++;busy=false;expStatus.textContent='';
   const raw=Object.fromEntries(new FormData(form));
   const hasReduced=GuidedTT80.reduced(raw);
-  if(!hasReduced)form.elements.reduced.checked=false;
+  if(!hasReduced){form.elements.reduced.checked=false;form.elements.annexPurchase.checked=false;}
+  get('annex-purchase-wrap').hidden=!hasReduced||!form.elements.annexPurchase.checked;
   raw.scope=form.elements.scope.checked;raw.reduced=form.elements.reduced.checked;
-  raw.noActivity=form.elements.noActivity.checked;
+  raw.noActivity=form.elements.noActivity.checked;raw.annexPurchase=form.elements.annexPurchase.checked;
   get('annex').hidden=!hasReduced;
   latest=GuidedTT80.review(raw);status.textContent=latest.message;
   const visible=latest.summary??GuidedTT80.direct(raw);
