@@ -4,15 +4,13 @@ const QttMainReview=(()=>{
  function parseMain(book){
   const s=book?.Sheets?.['05'],h=book?.Sheets?.Header;
   if(s?.B1?.v!=='TỜ KHAI QUYẾT TOÁN THUẾ THU NHẬP CÁ NHÂN - MẪU 05/QTT-TNCN'||
-     h?.U48?.v!=='nam'||h?.U28?.v!=='loaiTKhai'||h?.U29?.v!=='soLan'||!book.Sheets['05-1']||!book.Sheets['05-2']||
+     h?.U48?.v!=='nam'||!book.Sheets['05-1']||!book.Sheets['05-2']||
      !Object.entries(ids).every(([code,row])=>s['R'+row]?.v==='['+code+']'))
    throw Error('Không khớp bố cục tờ chính 05/QTT-TNCN TT80 đã đối chiếu.');
   if(h.V48?.f||![2025,'2025'].includes(h.V48?.v))throw Error('Năm trong Header phải đúng 2025.');
-  if(h.V28?.f||h.V29?.f||![undefined,'','C'].includes(h.V28?.v)||![undefined,'',0,'0'].includes(h.V29?.v))throw Error('Chỉ so sánh hồ sơ lần đầu, không nhận hồ sơ bổ sung.');
-  const transfer=['O26','AI26',...[23,24,25].flatMap(row=>['O','P','AI','AJ'].map(col=>col+row))];
-  if(transfer.some(k=>{
-   const c=book.Sheets['05-1'][k];
-   return (c?.f&&c.v===undefined)||![undefined,'',0,'0'].includes(c?.v);
+  if(h.V29?.f||!(h.V29?.v===undefined||h.V29.v===''||h.V29.v===0))throw Error('Chỉ so sánh hồ sơ lần đầu, không nhận hồ sơ bổ sung.');
+  if(['O26','AI26'].some(k=>{
+   const x=book.Sheets['05-1'][k]?.v;return x!==undefined&&x!==''&&x!==0;
   }))throw Error('Tệp có giá trị điều chuyển; cần đối chiếu riêng, không dùng phép cộng đơn giản.');
   const totals={};
   for(const [code,row] of Object.entries(ids)){
@@ -33,19 +31,25 @@ const QttMainReview=(()=>{
   });
   return {items,matched:items.every(r=>r.difference===0n)};
  }
- function workbook(X,bytes,onlyXlsx=false){
+ function workbook(X,bytes){
   const a=new Uint8Array(bytes);
   const zip=a[0]===80&&a[1]===75&&a[2]===3&&a[3]===4;
   const biff=[208,207,17,224,161,177,26,225].every((v,i)=>v===a[i]);
-  if(!zip&&(!biff||onlyXlsx))throw Error('Chỉ đọc định dạng Excel .xls/.xlsx thực, không nhận tệp đổi đuôi.');
-  return X.read(bytes,{type:'array',sheetRows:503});
+  if(!zip&&!biff)throw Error('Chỉ đọc định dạng Excel .xls/.xlsx thực, không nhận tệp đổi đuôi.');
+  return X.read(bytes,{type:'array',sheetRows:503,cellNF:true});
  }
  function source(X,bytes,width){
-  const book=workbook(X,bytes,true);
+  const book=workbook(X,bytes);
   if(book.SheetNames.length!==1)throw Error('Excel nguồn chỉ có một sheet.');
   const s=book.Sheets[book.SheetNames[0]],r=X.utils.decode_range(s['!fullref']??s['!ref']??'A1');
   if(r.s.r||r.s.c||r.e.r>500||r.e.c!==width-1)throw Error('Kiểm lại tiêu đề hoặc số dòng Excel nguồn.');
   if(Object.entries(s).some(([k,c])=>!k.startsWith('!')&&(c?.f||c?.F)))throw Error('Chỉ nhận nguồn giá trị đã xác nhận, không dùng công thức.');
+  const cols=width===7?[3,4,5,6]:width===6?[4,5]:[];
+  for(let row=1;row<=r.e.r;row++)for(const col of cols){
+   const addr=X.utils.encode_cell({r:row,c:col}),cell=s[addr];
+   if(cell?.t==='d'||cell?.t==='n'&&typeof cell.z==='string'&&X.SSF.is_date(cell.z))
+    throw Error(book.SheetNames[0]+'!'+addr+': ô tiền có định dạng ngày/giờ; cần xác nhận số nguyên VND, không lấy số sê-ri Excel.');
+  }
   return X.utils.sheet_to_json(s,{header:1,range:0,raw:true,defval:'',blankrows:true});
  }
  return {parseMain,compare,workbook,source};
