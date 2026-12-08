@@ -385,6 +385,31 @@ const SkillHelp=(()=>{
    return answer(scope+' Kết quả là Word chưa ký, không thay tệp nộp điện tử.');
   return null;
  }
+ // A PDF/image used as a source template is not the same as exporting
+ // a new general letter to PDF; infer only from explicit template wording.
+ function copiedTemplateReply(data,q,previous,previousDoc){
+  const s=fold(q);
+  if(/["'“”‘’«»]/u.test(q)||/\b(?:khong phai|ko phai|mau word|tep mau docx|cong van chung|bhxh|tndn|tncn|04 ss|thong tu|nghi dinh|quy dinh|hieu luc|dieu khoan|can cu)\b/.test(s))return null;
+  const named=/\b(?:tep mau pdf|mau pdf|pdf mau|tep mau anh|anh mau|mau anh)\b/.test(s);
+  const inContext=previous==='van-ban'&&previousDoc==='transcribed-template';
+  if(!named&&!inContext)return null;
+  const base=data.find(r=>r.id==='van-ban');
+  if(!base)return null;
+  const row={...base,title:'Soạn văn bản từ mẫu PDF hoặc ảnh',docVariant:'transcribed-template'};
+  const answer=text=>({kind:'topic',rows:[row],intent:'how',short:true,text});
+  const layout=/^(?:(?:the|vay|con) )?(?:co )?(?:giu|sao lai|chep lai)(?: nguyen)? (?:bo cuc|chu ky|con dau|dau|bang)(?: (?:va )?(?:bo cuc|chu ky|con dau|dau|bang)){0,4}(?: duoc)?(?: khong| chua)?$/.test(s);
+  const format=/^(?:(?:the|vay|con) )?(?:co )?(?:xuat|tai|chon) (?:pdf|word)(?: tu mau nay| tu file nay)?(?: duoc)?(?: khong| chua)?$/.test(s);
+  const filing=/^(?:(?:the|vay|con) )?(?:(?:file|ban|mau) (?:nay|do) )?(?:co )?(?:(?:dung de|dung) )?nop(?: luon)?(?: duoc)?(?: khong| chua)?$/.test(s);
+  if(filing||named&&/\b(?:nop luon|nop duoc khong|nop duoc chua|dung de nop)\b/.test(s))
+   return answer('Mình không xác nhận bản chép dùng để nộp. Đây là bản Word để đối chiếu chữ và số, không xác minh tính pháp định của mẫu. Nếu thủ tục có mẫu bắt buộc, dùng đúng mẫu và kiểm yêu cầu nơi nhận.');
+  if(layout||named&&/\b(?:giu nguyen|bo cuc|chu ky|con dau)\b/.test(s))
+   return answer('Luồng này chỉ tạo bản chép Word. Web không bảo đảm giữ nguyên bố cục, bảng, hình ảnh, dấu hay chữ ký. Bạn cần so lại từng trang với tệp gốc rồi mới xuất.');
+  if(format||named&&/\b(?:xuat|tai ve|dinh dang)\b/.test(s))
+   return answer('Chọn Word (.docx) ở “Định dạng muốn nhận”. Khi dùng tệp mẫu PDF hoặc ảnh, mục này không xuất PDF; kết quả là bản chép Word sau khi bạn xác nhận đã đối chiếu.');
+  if(named&&/\b(?:soan|doc|chep|chuyen|dien|dung|lam|the nao|nhu nao)\b/.test(s))
+   return answer('Mở “Dùng tệp mẫu có sẵn”, chọn PDF hoặc ảnh, rồi chọn đầu ra Word. Web đọc chữ trên thiết bị và cho bạn so lại từng trang với tệp gốc. Xác nhận xong mới tải bản chép Word.');
+  return null;
+ }
  function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
@@ -394,6 +419,8 @@ const SkillHelp=(()=>{
   if(correction)return correction;
   const notice=invoiceNoticeReply(data,q,previous,previousDoc);
   if(notice)return notice;
+  const copied=copiedTemplateReply(data,q,previous,previousDoc);
+  if(copied)return copied;
   if(reply.kind==='feedback')return reply;
   const draftSaving=documentSaveReply(data,q,previous,previousDoc);
   if(draftSaving)return draftSaving;

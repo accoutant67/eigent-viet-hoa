@@ -331,7 +331,14 @@ const DocumentDraft=(()=>{
   return '<w:tbl><w:tblPr><w:tblW w:w="'+(left+right)+'" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="'+left+'"/><w:gridCol w:w="'+right+'"/></w:tblGrid>'+row(a,b)+(second?row(...second):'')+'</w:tbl>';
  }
  function subject(x){
-  return x.dossier.replace(/^(?:công văn|văn bản)(?:\s+(?:về việc|v\/v):?)?\s+/iu,'').replace(/^v\/v:\s*/iu,'').replace(/^(giải trình|trình bày|đề nghị)\s+(?:gửi kèm|đính kèm)\s+/iu,'$1 ');
+  // The common letter already prints “V/v:”; do not repeat a caller-supplied label.
+  const raw=x.dossier;
+  let brief=raw.replace(/^(?:công văn|văn bản)\s*:\s*(?=\S)/iu,'')
+    .replace(/^(?:công văn|văn bản)(?:\s+(?:về việc|v\/v):?)?\s+/iu,'')
+    .replace(/^(?:về việc|v\/v)\s*:\s*(?=\S)/iu,'');
+  // The only bare-label titles supported without a colon are exact scheduling subjects.
+  if(schedulingTitle(fold(brief)))brief=brief.replace(/^(?:về việc|v\/v)\s+(?=\S)/iu,'');
+  return (brief||raw).replace(/^(giải trình|trình bày|đề nghị)\s+(?:gửi kèm|đính kèm)\s+/iu,'$1 ');
  }
  function identityLines(x){
   return ['Tên doanh nghiệp: '+x.company.replace(/\r?\n/g,' '),...(x.taxId?['Mã số thuế: '+x.taxId]:[]),
