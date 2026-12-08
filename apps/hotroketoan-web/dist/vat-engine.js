@@ -12,6 +12,20 @@ const VatDraft=(()=>{
   if(Object.values(x.summary).some(v=>v!==null&&!fitsExcel(v))||x.rows.some(r=>![r.net,r.vat,r.gross].every(fitsExcel)))throw Error(precisionMessage);
  };
  const norm=v=>String(v??'').trim();
+ function specialColumns(head){
+  return head.flatMap((v,i)=>{
+   const k=norm(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+   const m=/^(?:(?:ct|chi tieu)[ _-]*)?(?:\[\s*(32b|34a)\s*\]|(32b|34a))(?=$|[\s:_(.-])/.exec(k);
+   return m?[[i,m[1]??m[2]]]:[];
+  });
+ }
+ function rejectSpecial(row,columns,source,line){
+  for(const [i,code] of columns){
+   const val=norm(row[i]);
+   if(val&&!/^0+$/.test(val))
+    throw Error(source+' dòng '+line+' · ['+code+']: bảng kê này chưa xử lý chỉ tiêu đặc thù có số liệu. Không tự bỏ cột hoặc thay bằng 0.');
+  }
+ }
  const idok=s=>/^\d{10}(?:-?\d{3})?$/.test(s);
  const idkey=s=>s.replace(/-/g,'');
  function validDate(s){
@@ -39,9 +53,10 @@ const VatDraft=(()=>{
     const heads=s.rows[top].map(x=>norm(x).toLowerCase());
     if(header.some(h=>heads.filter(x=>x===h).length!==1))throw Error('Có tiêu đề cột dữ liệu bị lặp.');
     const indexes=Object.fromEntries(header.map(h=>[h,heads.indexOf(h)]));
-    const lines=[];
+    const lines=[], special=specialColumns(s.rows[top]);
     for(let n=top+1;n<s.rows.length;n++){
      const r=s.rows[n];
+     rejectSpecial(r,special,s.name,n+1);
      if(!Object.values(indexes).some(i=>norm(r[i])))continue;
      lines.push({ref:s.name+':'+(n+1),...Object.fromEntries(header.map(h=>[h,norm(r[indexes[h]])]))});
     }
@@ -63,7 +78,6 @@ const VatDraft=(()=>{
   summary['22']=opening;summary['25']=deductible;
   for(const r of lines){
    const e=[];
-   const declaredRate=norm(r.declaredRate);
    const day=norm(r.ngay), series=norm(r.ky_hieu), no=norm(r.so), sell=norm(r.mst_ban), buy=norm(r.mst_mua), code=norm(r.ct_hang), taxCode=norm(r.ct_thue);
    const owner=idkey(mst), sellOwn=idkey(sell)===owner,buyOwn=idkey(buy)===owner;
    const dir=sellOwn!==buyOwn?(sellOwn?'Bán':'Mua'):'';
@@ -84,15 +98,8 @@ const VatDraft=(()=>{
    }catch(x){e.push(x.message);}
    if(!allowed.includes(code)||map[code]!==taxCode)e.push('Cặp mã chỉ tiêu không hỗ trợ; xem tệp mẫu');
    if(dir==='Mua'&&!['23','23a'].includes(code)||dir==='Bán'&&['23','23a'].includes(code))e.push('Chỉ tiêu không khớp chiều mua/bán');
-   if(ver==='TT80'&&dir==='Bán'&&/^5(?:[.,]0+)?\s*%$/u.test(declaredRate)&&(code!=='30'||taxCode!=='31'))
-    e.push('Thuế suất nguồn ghi 5%; cặp mã 01/GTGT TT80 phải là [30]/[31]. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
-   if(ver==='TT80'&&dir==='Bán'&&/^0(?:[.,]0+)?\s*%$/u.test(declaredRate)&&(code!=='29'||taxCode!==''))
-    e.push('Thuế suất nguồn ghi 0%; 01/GTGT TT80 dùng [29], không điền mã thuế. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
-   if(ver==='TT80'&&dir==='Bán'&&/^10(?:[.,]0+)?\s*%$/u.test(declaredRate)&&(code!=='32'||taxCode!=='33'))
-    e.push('Thuế suất nguồn ghi 10%; 01/GTGT TT80 dùng [32]/[33]. Kiểm tra cột nguồn và mã đã chọn; không tự đổi chỉ tiêu.');
-   if(declaredRate.length>64)e.push('Thuế suất nguồn vượt 64 ký tự; kiểm chứng từ trước khi so tiếp.');
    if(!taxCode&&vat>0)e.push('Có thuế nhưng không có chỉ tiêu thuế');
-   checked.push({ref:r.ref,day,series,no,sell,buy,dir,key,code,taxCode,net,vat,gross,declaredRate,e});
+   checked.push({ref:r.ref,day,series,no,sell,buy,dir,key,code,taxCode,net,vat,gross,e});
   }
   const accepted=[],errors=[];
   for(const r of checked){
@@ -162,11 +169,7 @@ const VatDraft=(()=>{
  function xlsx(x){
   if(!x.complete)throw Error('Chưa thể xuất khi còn ngoại lệ.');
   assertExportPrecision(x);
-  const ledger=(dir)=>{
-   const set=x.rows.filter(r=>r.dir===dir), hasRate=set.some(r=>r.declaredRate);
-   return [[...header,'Dòng nguồn',...(hasRate?['Thuế suất GTGT']:[])],...set.map(r=>
-    [r.day,r.no,r.series,r.sell,r.buy,'NORMAL',r.net,r.vat,r.gross,r.code,r.taxCode,r.ref,...(hasRate?[r.declaredRate]:[])])];
-  };
+  const ledger=(dir)=>[[...header,'Dòng nguồn'],...x.rows.filter(r=>r.dir===dir).map(r=>[r.day,r.no,r.series,r.sell,r.buy,'NORMAL',r.net,r.vat,r.gross,r.code,r.taxCode,r.ref])];
   return workbook({
    'ChiTieu':[['Mã chỉ tiêu','Diễn giải','VND (dự thảo)','Trạng thái'],...order.map(k=>[k,labels[k],x.summary[k],x.summary[k]===null?'Chưa xác nhận':'Soát xét'])],
    'Mua vào':ledger('Mua'),'Bán ra':ledger('Bán'),
@@ -180,6 +183,6 @@ const VatDraft=(()=>{
  ['2026-07-16','001','TESTB','0000000004','0000000001','NORMAL','3000000','240000','3240000','23','24'],
  ['2026-07-21','001','TESTC','0000000005','0000000001','NORMAL','1000000','100000','1100000','23a','24a']
  ];
- return {header,order,labels,scope,note,fromSheets,review,xml,xlsx,workbook,zip,pair,sample};
+ return {header,order,labels,scope,note,specialColumns,rejectSpecial,fromSheets,review,xml,xlsx,workbook,zip,pair,sample};
 })();
 if(typeof module!=='undefined')module.exports=VatDraft;
