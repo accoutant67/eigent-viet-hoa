@@ -133,6 +133,26 @@ const BctcReadiness=(()=>{
   for(const [field,key,period] of periods)if(!nz(exact(parts.B01?.[field]),totals[key])||!nz(exact(financial?.amounts?.[field]),totals[key]))
    issue('B09_STATE_PAYABLES_LINE','B01a-DNN [313] và thuyết minh '+period+' phải khớp tổng dư Có TK 333 đã rà ('+totals[key]+' VND); không cấn với dư Nợ.');
  }
+ // Narrow TT133 B01a [316]: only same-scope loans/financial leases recorded under 3411/3412.
+ function checkBorrowingsAndFinanceLeases(parts,financial,matches,issue){
+  const proof=financial?.borrowingsAndFinanceLeases;
+  const periods=[['borrowingsAndFinanceLeasesOpen','open','đầu kỳ'],['borrowingsAndFinanceLeasesClose','close','cuối kỳ']];
+  if(proof===undefined&&!periods.some(([k])=>parts.B01?.[k]!==undefined||financial?.amounts?.[k]!==undefined))return;
+  if(proof?.reviewed!==true||proof.noDebtClassifiedPreferenceShares!==true||
+    !matches(proof.scope)||!nonblank(proof.ref,240)||
+    [financial?.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())){
+   issue('B09_BORROWINGS_EVIDENCE','Cần sổ độc lập đã rà cùng đơn vị, kỳ và chế độ. Chỉ kiểm [316] khi đã xác nhận không có cổ phiếu ưu đãi phân loại là nợ ở TK 4111.');return;
+  }
+  for(const [field,key,period] of periods){
+   const b=proof[key], loan=exact(b?.credit3411), lease=exact(b?.credit3412);
+   if(!b||Object.keys(b).some(k=>!['credit3411','credit3412'].includes(k))||loan===null||lease===null||loan<0n||lease<0n){
+    issue('B09_BORROWINGS_SOURCE','Cần đủ số dư Có TK 3411 và 3412 '+period+' đã rà; ghi rõ 0, không lấy số gộp hoặc dòng tiền.');continue;
+   }
+   const expected=loan+lease;
+   if(!nz(exact(parts.B01?.[field]),expected)||!nz(exact(financial?.amounts?.[field]),expected))
+    issue('B09_BORROWINGS_LINE','B01a-DNN [316] và thuyết minh '+period+' chưa khớp số dư Có TK 3411 và 3412 độc lập: '+expected+' VND.');
+  }
+ }
  // Narrow two-component rollforward. A broader equity schedule remains outside this check.
  function checkEquityComponents(parts,financial,matches,issue){
   const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
@@ -235,6 +255,7 @@ const BctcReadiness=(()=>{
    checkFixedAssetBalances(parts,byId.get('financial-position'),matches,issue);
    checkReceivableAllowance(parts,byId.get('financial-position'),matches,issue);
    checkStatePayables(parts,byId.get('financial-position'),matches,issue);
+   checkBorrowingsAndFinanceLeases(parts,byId.get('financial-position'),matches,issue);
    checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
    checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }

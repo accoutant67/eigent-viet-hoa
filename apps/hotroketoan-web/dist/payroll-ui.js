@@ -52,6 +52,11 @@
   for(const row of entries){
    const refAt=col=>XLSX.utils.encode_cell({r:row.line-1,c:col});
    const idCell=nativeSheet[refAt(idCol)];
+   // Reject ambiguous visually identical codes; never strip or merge them.
+   // Check native text before trimming (including a BOM pasted into a cell).
+   if(idCell?.t==='s'&&typeof idCell.v==='string'&&/[\p{Cc}\p{Cf}]/u.test(idCell.v))
+    throw Error('Mã nhân viên tại ô '+refAt(idCol)+' có ký tự điều khiển hoặc không nhìn thấy. Đối chiếu mã nhân viên gốc rồi nhập lại dạng Văn bản; không tự gộp dòng.');
+
    if(row.ma_nv&&(idCell?.t!=='s'||typeof idCell.v!=='string'||idCell.v.trim()!==row.ma_nv))
     throw Error('Mã nhân viên ở dòng Excel '+row.line+' không lưu dạng Văn bản. Đối chiếu mã gốc (kể cả số 0 đầu), rồi nhập lại dạng Văn bản; không chỉ đổi định dạng ô.');
    for(const [name,col] of amountCols){
