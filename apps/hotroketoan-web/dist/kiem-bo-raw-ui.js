@@ -117,7 +117,7 @@
    if(!b.b03&&ev.fxLedger?.length)throw Error('Đã có SoDoiChieuTyGia; bật kiểm B03 trực tiếp để sử dụng căn cứ.');
    if(b.b03){
     x.fx=r.compareFx(b.b03,x.scope,ev.fxLedger);
-    x.count+=b.b03.differences+(x.fx.current.state==='difference'?1:0);
+    x.count+=b.b03.differences+[x.fx.current,x.fx.prior].filter(q=>q.state==='difference').length;
    }
    if(b.b02)x.count+=b.b02.differences;
    if($('b02-ledger').checked){
@@ -126,6 +126,7 @@
    }
    status.textContent=x.count?'Có '+x.count+' sai lệch hoặc dòng thiếu căn cứ.':'Không thấy sai lệch trong các phép kiểm này.';
    if(x.fx?.current.state==='unverified')status.textContent+=' [61] năm nay chưa đối chứng.';
+   if(x.fx?.prior.state==='unverified')status.textContent+=' [61] năm trước chưa đối chứng.';
    result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
    table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
    if(x.supplier)table('B01a [132]/[311]: đối chiếu số dư TK 331 theo từng nhà cung cấp',sums,x.supplier.checks.map(sumRow));

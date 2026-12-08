@@ -91,16 +91,21 @@ const RawBundle=(()=>{
   const unresolved=q=>({state:'unverified',observed:q.amount,expected:null,delta:null,source:q.cell});
   const out={current:unresolved(fx.current),prior:unresolved(fx.prior)};
   if(!items?.length)return out;
-  if(items.length!==1)throw Error(fxSheet+': chỉ nhận một dòng đã rà cho toàn đơn vị trong năm nay.');
-  const d=items[0];
-  if(d.mst!==s.mst||d.tu_ngay!==s.tu_ngay||d.den_ngay!==s.den_ngay||d.tien_te!=='VND'||
-    d.pham_vi!=='TOAN_BO_TIEN_VA_TUONG_DUONG' || !/^-?\d{1,14}$/.test(d.so_vnd) ||
-    !id.test(d.tham_chieu_so)||!id.test(d.nguoi_ra_soat))
-   throw Error(d.loc+': cần số đánh giá lại có dấu, căn cứ và mã người rà cho toàn bộ tiền/tương đương tiền cùng MST và kỳ.');
-  const expected=BigInt(d.so_vnd),observed=fx.current.amount;
-  const amountCell='F'+d.loc.split('!').at(-1);
-  out.current={state:observed===expected?'match':'difference',observed,expected,delta:observed-expected,
-    source:fx.current.cell+' | '+fxSheet+'!'+amountCell+' · '+d.tham_chieu_so+' · '+d.nguoi_ra_soat};
+  if(items.length>2)throw Error(fxSheet+': nhận tối đa một dòng căn cứ cho mỗi năm nay/năm trước.');
+  const prior=String(Number(s.den_ngay.slice(0,4))-1);
+  for(const d of items){
+   const period=d.tu_ngay===s.tu_ngay&&d.den_ngay===s.den_ngay?'current':
+    d.tu_ngay===prior+'-01-01'&&d.den_ngay===prior+'-12-31'?'prior':null;
+   if(!period||d.mst!==s.mst||d.tien_te!=='VND'||
+     d.pham_vi!=='TOAN_BO_TIEN_VA_TUONG_DUONG' || !/^-?\d{1,14}$/.test(d.so_vnd) ||
+     !id.test(d.tham_chieu_so)||!id.test(d.nguoi_ra_soat))
+    throw Error(d.loc+': cần số đánh giá lại có dấu, căn cứ và mã người rà cho toàn bộ tiền/tương đương tiền cùng MST, đủ năm nay/năm trước.');
+   if(out[period].state!=='unverified')throw Error(d.loc+': trùng kỳ đối chứng tỷ giá [61].');
+   const expected=BigInt(d.so_vnd),observed=fx[period].amount;
+   const amountCell='F'+d.loc.split('!').at(-1);
+   out[period]={state:observed===expected?'match':'difference',observed,expected,delta:observed-expected,
+     source:fx[period].cell+' | '+fxSheet+'!'+amountCell+' · '+d.tham_chieu_so+' · '+d.nguoi_ra_soat};
+  }
   return out;
  }
  function compare(b01, journal, e){
