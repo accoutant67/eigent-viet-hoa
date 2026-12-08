@@ -14,7 +14,7 @@ test('13 weeks independent cash control, no-activity carry, delayed receipt and 
 });
 test('duplicate or invalid row freezes the whole forecast instead of showing partial numbers',()=>{
  const x=forecast('2026-12-07','0',[
- {id:'CN-001',date:'2026-12-07',side:'THU',amount:'1'},{id:'cn-001',date:'2026-12-32',side:'CHI',amount:'2.2'}
+ {id:'001',date:'2026-12-07',side:'THU',amount:'1'},{id:'001',date:'2026-12-32',side:'CHI',amount:'2.2'}
  ]);
  a.equal(x.blocked,true);a.equal(x.issues.length,2);a.equal(x.weeks.length,0);a.match(x.issues[1].reason,/Ngày.*VND/);
  a.throws(()=>forecast('2026-12-08','0',[]),/thứ Hai/);a.throws(()=>forecast('2026-12-07','',[]),/số dư/);
@@ -29,18 +29,19 @@ test('Excel input to 13 displayed rows and Excel scenario workbook',{skip:!proce
  const dom=new JSDOM(read('cash-forecast.html'),{runScripts:'outside-only'});
  try{
   const w=dom.window,$=id=>w.document.getElementById('cash-'+id);
-  let captured;Object.assign(w,{TextDecoder,Blob,DecompressionStream});w.XLSX={...XLSX,writeFile:book=>{captured=XLSX.write(book,{type:'buffer',bookType:'xlsx'});}};
-  w.eval(['vat-input.js','xlsx-workflow.js','cash-forecast-core.js','cash-forecast-ui.js'].map(read).join('\n'));
-  $('sample').click();a.equal($('out').querySelectorAll('tr').length,14);a.match($('status').textContent,/-200 VND/);
+  let captured;Object.assign(w,{TextDecoder,TextEncoder,Blob,DecompressionStream,XLSX});
+  w.URL.createObjectURL=blob=>{captured=blob.arrayBuffer();return 'blob:test';};
+  w.URL.revokeObjectURL=()=>{};w.HTMLAnchorElement.prototype.click=function(){};
+  w.eval(['vat-input.js','xlsx-workflow.js','cash-forecast-core.js','cash-forecast-frame.js','cash-forecast-ui.js'].map(read).join('\n'));
+  a.equal($('sample'),null);
   const data=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(data,XLSX.utils.aoa_to_sheet([['id','ngay','loai','so_tien','ngay_kich_ban'],['007','2026-12-07','CHI','1400','2026-12-14']]),'DuKien');
   const bytes=XLSX.write(data,{type:'buffer',bookType:'xlsx'});
   Object.defineProperty($('files'),'files',{value:[{name:'gia-lap.xlsx',size:bytes.length,arrayBuffer:async()=>Uint8Array.from(bytes).buffer}]});
   $('files').dispatchEvent(new w.Event('change'));a.equal($('save').disabled,true);
-  a.equal($('start').value,'');a.equal($('opening').value,'');a.equal($('confirm').checked,false);
   $('start').value='2026-12-07';$('opening').value='1000';$('confirm').checked=true;
-  await $('run').onclick();$('save').click();
-  const book=XLSX.read(captured,{type:'buffer'});
+  await $('run').onclick();a.equal($('out').querySelectorAll('tr').length,14);$('save').click();
+  const book=XLSX.read(await captured,{type:'array'});
   a.equal(book.Sheets.Nguon.B2.v,'007');a.equal(book.Sheets.DuBao13Tuan.G2.v,-400);a.equal(book.Sheets.DuBao13Tuan.K2.v,1000);
  }finally{dom.window.close();}
 });

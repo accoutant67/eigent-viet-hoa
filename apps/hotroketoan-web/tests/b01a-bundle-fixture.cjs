@@ -60,6 +60,9 @@ function copy(mode){
    if(mode==='b03-sign')b('R41',15e6);
    if(mode==='b03-id'){b('G6','0123456700');delete a.G6.f;}
    if(mode==='b03-date')a.R41.z='dd/mm/yyyy';
+   if(mode==='b03-percent')a.R40.z='0%';
+   if(mode==='b03-usd')a.R40.z='[$USD-409]#,##0';
+   if(mode==='b03-vnd')a.R40.z='[$VND-42A]#,##0';
    if(mode==='b03-badformula')a.R65.f='R62+R63';
    if(mode==='b03-indirect')w.Sheets['01-2']=w.Sheets['01-3'];
  }
@@ -138,5 +141,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','percent','usd','vnd','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

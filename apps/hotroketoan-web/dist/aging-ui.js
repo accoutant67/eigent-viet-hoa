@@ -73,14 +73,14 @@ $('aging-run').onclick=async()=>{
   exp.disabled=false;
  }catch(e){if(token===rev)status.textContent=e.message;}
 };
-function download(name,sheet,rows){try{spread.save(name,{[sheet]:rows});}catch(e){status.textContent=e.message;}}
-$('aging-demo-invoices').onclick=()=>download('cong_no_mau.xlsx','Cong no',[L.invoiceHeaders]);
-$('aging-demo-payments').onclick=()=>download('khoan_thu_mau.xlsx','Khoan thu',[L.paymentHeaders]);
+function download(name,sheet,headers){try{AgingFrame.blank(name,sheet,headers);}catch(e){status.textContent=e.message;}}
+$('aging-demo-invoices').onclick=()=>download('cong_no_mau.xlsx','Cong no',L.invoiceHeaders);
+$('aging-demo-payments').onclick=()=>download('khoan_thu_mau.xlsx','Khoan thu',L.paymentHeaders);
 exp.onclick=()=>{
  if(!result?.ok||!$('aging-confirm').checked)return;
  try{
   const {cutoff,totals,grouped,paymentTrace,futureInvoices}=result;
-  spread.save((demo?'gia_lap_':'')+'tuoi_no_'+cutoff+'.xlsx',{
+  AgingFrame.save((demo?'gia_lap_':'')+'tuoi_no_'+cutoff+'.xlsx',{
    'Tuoi no':L.report(result),
    'Pham vi':[
     ['Chỉ tiêu','Giá trị','Đơn vị'],

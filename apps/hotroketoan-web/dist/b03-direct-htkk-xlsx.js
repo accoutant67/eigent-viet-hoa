@@ -67,6 +67,7 @@ const B03DirectHtkkXlsx=(()=>{
     const ref=col+r,c=records.get(ref), expr=parts[r]?.map(i=>col+i).join('+');
     const sum=parts[r]&&parts[r].every((x,i)=>i===0||parts[r][i-1]+1===x)
       ?'SUM('+col+parts[r][0]+':'+col+parts[r].at(-1)+')':null;
+    if(c?.kind==='wrongMonetaryUnit')throw Error('B03 trực tiếp '+ref+': ô ['+code(r)+'] có định dạng phần trăm hoặc ngoại tệ, không phải số VND đã xác nhận.');
     if(c?.kind!=='number'||!(/^-?\d{1,15}$/).test(c.v)||c.arrayFormula||
       (c.f!==undefined&&(!expr||c.f!==expr&&c.f!==sum)))
      throw Error('B03 trực tiếp '+ref+': thiếu VND nguyên đã lưu hoặc công thức không được hỗ trợ.');

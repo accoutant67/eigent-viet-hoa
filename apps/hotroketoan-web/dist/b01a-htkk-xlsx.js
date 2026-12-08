@@ -180,7 +180,7 @@ const B01aHtkkXlsx=(()=>{
    for(const e of els(st,'numFmt'))custom.set(Number(e.getAttribute('numFmtId')),e.getAttribute('formatCode'));
    xfs=[...(els(st,'cellXfs')[0]?.children??[])].filter(e=>e.localName==='xf').map(e=>Number(e.getAttribute('numFmtId')||'0'));
   }
-  async function readPart(path){
+  async function readPart(path, monetaryCells=null){
   const r=xmlDoc(await a(path));
   const allRows=els(r,'row');
   if(allRows.length>500)throw Error('Sheet HTKK 01 vượt 500 dòng; không đúng phạm vi hỗ trợ.');
@@ -210,6 +210,12 @@ const B01aHtkkXlsx=(()=>{
        const fmt=custom.get(n)??helpers.numberFormats?.[n];
        if(typeof fmt!=='string')kind='unverifiedStyle';
        else if(helpers.isDateFormat(fmt))kind='date';
+       else if(monetaryCells?.has(addr)){
+        const unit=fmt.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
+        if(/%|‰|‱/.test(unit)||[...unit.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+          /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(unit))
+         kind='wrongMonetaryUnit';
+       }
       }
     }
     records.set(addr,{kind,v:value??'',f,arrayFormula:!!fs[0]?.getAttribute('t')&&fs[0]?.getAttribute('t')!=='normal'});
@@ -227,7 +233,8 @@ const B01aHtkkXlsx=(()=>{
   }
   if(readB03Direct){
    const p=part('01-2',true);
-   const b03=await readPart(p);
+   const amounts=new Set(Object.keys(B03DirectHtkkXlsx.rows).flatMap(row=>['R'+row,'W'+row]));
+   const b03=await readPart(p,amounts);
    const b03Header=['G5','G6','I4'].some(c=>b03.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
    result.b03=B03DirectHtkkXlsx.compare(b03,result,p,b03Header);
   }
