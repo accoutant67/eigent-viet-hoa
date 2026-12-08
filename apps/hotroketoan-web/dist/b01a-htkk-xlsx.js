@@ -112,6 +112,15 @@ const B01aHtkkXlsx=(()=>{
    amounts[code]={label,opening:amt('W',r),closing:amt('R',r),row:Number(r),codeCell:'N'+r,
     openingCell:openCell,closingCell:endCell,openCached:!!raw(openCell).f,closeCached:!!raw(endCell).f};
   }
+  // TT133 App. 2: B01a [136] is the credit balance of TK 2293 shown as a
+  // deduction, not an asset. A positive value can keep every subtotal in balance.
+  if(raw('C52')?.kind!=='text'||raw('C52')?.f||
+     clean(value('C52'))!=='6. Dự phòng phải thu khó đòi (*)')
+   throw Error('Chỉ tiêu [136] không khớp nhãn HTKK tại ô C52.');
+  const positiveReserve=['W','R'].filter(col=>amt(col,52)>0n).map(col=>'01!'+col+'52');
+  if(positiveReserve.length)
+   throw Error('Chỉ tiêu [136] Dự phòng phải thu khó đòi phải ghi âm hoặc bằng 0. Kiểm tra '+positiveReserve.join(', ')+
+    ' với số dư Có TK 2293; hệ thống không tự đổi dấu.');
   const calc=(name,period,observed,value,source)=>{
    checks.push({name,period,observed,expected:value,delta:observed-value,ok:observed===value,source:trace(source)});
   };

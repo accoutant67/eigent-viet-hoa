@@ -124,8 +124,35 @@ try:
     with closing(load_workbook(BytesIO(dd.value.path().read_bytes()),read_only=True)) as w:
        assert list(w['SoDoiChieu331'].values)==[
          ('mst','tu_ngay','den_ngay','che_do','tien_te','tai_khoan','ma_ncc','no_dau','co_dau','no_cuoi','co_cuoi','tham_chieu_so','nguoi_ra_soat')]
+    # Data wholly independent of the validator: net receivables [130] stay 50m/60m
+    # even if [136] is positive, because the gross [131] compensates.
+    for opening,year_end,cells in [(-5,-10,()),(5,10,('W52','R52')),(5,-10,('W52',)),
+                                  (-5,10,('R52',)),(0,0,())]:
+      wf=load_workbook(d/'supplier-gross.xlsx')
+      sheet=wf['01']
+      sheet['G7']='ĐƠN VỊ TEST GIẢ LẬP'; sheet['G8']='0123456701'; sheet['J3']='Tại ngày 31 tháng 12 năm 2025'
+      assert sheet['N52'].value==136 and 'Dự phòng phải thu khó đòi' in sheet['C52'].value
+      for col,cash,net,provision in [('W',120,50,opening),('R',195,60,year_end)]:
+        for row in range(40,88):
+          if type(sheet['N'+str(row)].value) is int:
+            sheet[col+str(row)]=0
+        for row,value in [(40,cash),(46,net),(47,net-provision),(52,provision),
+                          (66,cash+net),(79,cash+net),(80,cash+net),(87,cash+net)]:
+          sheet[col+str(row)]=value*m
+      mode=f'reserve-{opening}-{year_end}'
+      wf.save(d/('supplier-'+mode+'.xlsx')); wf.close()
+      if cells:
+        verify(mode,'missing','[136]',wants=False,use=False)
+        for cell in cells:
+          expect(f('status')).to_contain_text(cell)
+        for cell in {'W52','R52'}-set(cells):
+          expect(f('status')).not_to_contain_text(cell)
+      else:
+        with closing(verify(mode,'missing','Không thấy sai lệch',use=False)) as w:
+          data=list(w['B01a'].values)[1:]
+          assert len(data)==22 and all(row[0]=='Khớp' for row in data)
     assert not faults and not outside,(faults,outside)
     b.close()
-    print('14 browser cases: netted balance sheet, sign flip, invalid sources, workbook and scope evidence')
+    print('19 browser cases, including 5 [136] sign cases and 7 Excel workbooks re-read')
 finally:
   srv.shutdown()
