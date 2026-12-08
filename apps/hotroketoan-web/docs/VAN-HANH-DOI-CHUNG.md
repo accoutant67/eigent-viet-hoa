@@ -54,3 +54,13 @@ CHROMIUM_PATH=/path/to/chromium python scripts/qa-annual-book-download.py http:/
   kể cả Excel còn lưu số hiển thị; năm ca sai bị chặn. Thử:
   `scripts/qa-tt133-empty-formula.py <mẫu sạch từ bộ cài>`. Chỉ decoder
   thử nghiệm, không chạy công thức Excel, chưa nghiệm thu nhập HTKK Windows.
+
+### 08/12 · Đơn vị tiền trên Excel và sổ chứng minh B02
+
+- Luồng đối chiếu BCTC/NKC/sao kê một tài khoản và bảng lương chặn ô tiền
+  có định dạng ngoại tệ, có địa chỉ ô và không tự quy đổi. Đã mở lại đầu ra
+  từ ca kiểm VND thường/VND có định dạng và mã có số 0 đầu.
+- Luồng thử đọc bộ TT133 gốc không được bỏ qua bảng `SoDoiChieuB02` đã
+  có dữ liệu. Phải bật kiểm B02 và xác nhận đối chiếu sổ, hoặc chọn lại bản
+  sao không có sheet này. Có đối chứng riêng tại B02 [23]: 8 triệu trên
+  báo cáo, 3 triệu theo sổ. Không thay đổi công thức, không nghiệm thu HTKK.

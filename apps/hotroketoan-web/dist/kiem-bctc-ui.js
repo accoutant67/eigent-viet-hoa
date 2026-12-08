@@ -13,6 +13,12 @@ const sourceColumns={
  PhamVi:new Set(core.head),NhatKy:new Set(['ngay','chung_tu','tk_no','tk_co','ma_sao_ke']),
  SaoKe:new Set(['ngay','ma_sao_ke','chieu']),TamDoiChieu:new Set(['ma'])
 };
+function nonVndNumberFormat(value){
+ const f=value.normalize('NFKC')
+  .replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
+ return /\[\$/.test(f)||[...f.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+  /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(f);
+}
 let revision=0, rendered=null;
 function invalidate(){
  revision++;rendered=null;save.disabled=true;run.disabled=false;
@@ -49,6 +55,8 @@ async function load(kind,file){
       throw Error(labels[kind]+' · '+sh.name+'!'+ref+': ô phần trăm không phải số tiền VND; đối chiếu lại chứng từ gốc.');
     if(raw&&numeric.has(k)&&native?.t==='n'&&typeof native.z==='string'&&XLSX.SSF.is_date(native.z))
       throw Error(labels[kind]+' · '+sh.name+'!'+ref+': ô ngày/giờ không phải số tiền.');
+    if(raw&&numeric.has(k)&&native?.t==='n'&&typeof native.z==='string'&&nonVndNumberFormat(native.z))
+      throw Error(labels[kind]+' · '+sh.name+'!'+ref+': ô có định dạng ngoại tệ hoặc đơn vị tiền chưa xác minh. Đối chiếu số VND gốc; không tự quy đổi.');
    });
   }
  }

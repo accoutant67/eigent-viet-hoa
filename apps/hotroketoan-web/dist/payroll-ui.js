@@ -60,6 +60,12 @@
     // In Excel a date/time can be a numeric serial, not a currency value.
     if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&XLSX.SSF.is_date(cell.z)))
      throw Error('Ô '+ref+' ('+name+') đang là ngày/giờ. Đối chiếu bảng lương gốc và nhập lại số tiền VND; không chỉ đổi định dạng ô.');
+    // Locale-only and explicit VND Excel tags are not foreign currency.
+    const style=cell?.t==='n'&&typeof cell.z==='string'?cell.z.normalize('NFKC'):'';
+    const units=style.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
+    if([...units.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+       /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(units))
+     throw Error('Ô '+ref+' ('+name+') có định dạng ngoại tệ. Đối chiếu bảng lương gốc và nhập số tiền VND đã xác minh; hệ thống không tự quy đổi hoặc đổi đơn vị.');
    }
   }
   return entries;
