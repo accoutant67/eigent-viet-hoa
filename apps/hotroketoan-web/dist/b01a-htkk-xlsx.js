@@ -181,9 +181,16 @@ const B01aHtkkXlsx=(()=>{
    for(const e of els(st,'numFmt'))custom.set(Number(e.getAttribute('numFmtId')),e.getAttribute('formatCode'));
    xfs=[...(els(st,'cellXfs')[0]?.children??[])].filter(e=>e.localName==='xf').map(e=>Number(e.getAttribute('numFmtId')||'0'));
   }
-  async function readPart(path, monetaryCells=null){
+  async function readPart(path, monetaryCells=null, visibleName=null){
   const r=xmlDoc(await a(path));
   const allRows=els(r,'row');
+  const hidden=e=>['1','true'].includes(e.getAttribute('hidden'));
+  const columnNumber=str=>[...str].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
+  const hiddenColumns=visibleName?els(r,'col').filter(hidden).map(e=>[
+   Number(e.getAttribute('min')),Number(e.getAttribute('max'))]):[];
+  if(hiddenColumns.some(([a,b])=>!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>b||b>16384))
+   throw Error(visibleName+': phạm vi cột ẩn không hợp lệ. Mở bản sao để kiểm lại cột.');
+
   if(allRows.length>500)throw Error('Sheet HTKK 01 vượt 500 dòng; không đúng phạm vi hỗ trợ.');
   const records=new Map(), usedRows=new Set();
   for(const row of allRows){
@@ -193,6 +200,13 @@ const B01aHtkkXlsx=(()=>{
    for(const c of els(row,'c')){
     const addr=c.getAttribute('r')||'';
     if(!/^[A-Z]{1,3}[1-9]\d{0,3}$/.test(addr)||addr.match(/\d+$/)[0]!==index||records.has(addr))throw Error('Địa chỉ ô bị lặp hoặc lệch dòng: '+addr+'.');
+    if(visibleName&&monetaryCells?.has(addr)){
+     const col=columnNumber(addr.match(/^[A-Z]+/)[0]),
+      hiddenColumn=hiddenColumns.some(([first,last])=>col>=first&&col<=last);
+     if(hidden(row)||hiddenColumn)
+      throw Error(visibleName+'!'+addr+': ô chỉ tiêu tiền nằm trong '+(hidden(row)?'dòng':'cột')+
+       ' đang ẩn; hiện lại phạm vi báo cáo rồi lưu bản sao để kiểm.');
+    }
     const t=c.getAttribute('t')||'n', idx=c.getAttribute('s')||'0', val=els(c,'v');
     const fs=els(c,'f');
     if(val.length>1||fs.length>1)throw Error('Ô Excel có nhiều giá trị hoặc công thức.');
@@ -225,17 +239,17 @@ const B01aHtkkXlsx=(()=>{
    return records;
   }
   const money=(rows,columns)=>new Set(rows.flatMap(row=>columns.map(col=>col+row)));
-  const records=await readPart(path,money(Object.keys(codes),['R','W']));
+  const records=await readPart(path,money(Object.keys(codes),['R','W']),'01');
   const header=['G7','G8','J3'].some(c=>records.get(c)?.f)?await readPart(part('Header',false)):null;
   const result=formatCheck(records,{expectedTaxId,expectedClosingDate,name:file.name,path,header,readSupplier,readCustomer});
   if(readB02){
-   const b02=await readPart(part('01-1',true),money(B02DnnHtkkXlsx.amountRows,['J','K']));
+   const b02=await readPart(part('01-1',true),money(B02DnnHtkkXlsx.amountRows,['J','K']),'01-1');
    const b02Header=['E4','E5','F3'].some(c=>b02.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
    result.b02=B02DnnHtkkXlsx.compare(b02,result,b02Header);
   }
   if(readB03Direct){
    const p=part('01-2',true);
-   const b03=await readPart(p,money(Object.keys(B03DirectHtkkXlsx.rows),['R','W']));
+   const b03=await readPart(p,money(Object.keys(B03DirectHtkkXlsx.rows),['R','W']),'01-2');
    const b03Header=['G5','G6','I4'].some(c=>b03.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
    result.b03=B03DirectHtkkXlsx.compare(b03,result,p,b03Header);
   }

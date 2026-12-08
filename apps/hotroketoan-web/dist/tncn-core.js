@@ -55,6 +55,11 @@ const TncnCore=(()=>{
      flag('SO',msg+' · ô Excel '+badCell+' có định dạng ngày/giờ. Đối chiếu số VND gốc rồi nhập lại; chỉ đổi định dạng không xác minh được số.');
      continue;
     }
+    const currencyCell=d.nativeAmountForeignCells?.[k];
+    if(currencyCell){
+     flag('SO',msg+' · ô Excel '+currencyCell+' có định dạng ngoại tệ hoặc đơn vị tiền không xác minh được. Đối chiếu số VND gốc; không tự quy đổi.');
+     continue;
+    }
     const percentCell=d.nativeAmountPercentCells?.[k];
     if(percentCell){
      flag('SO',msg+' · ô Excel '+percentCell+' có định dạng phần trăm. Đối chiếu số VND gốc rồi nhập lại; chỉ đổi định dạng không xác minh được số.');

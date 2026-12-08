@@ -21,8 +21,8 @@
    get('rows').append(tr);
   }
  }
- function download(name,data){
-  XlsxWorkflow.save(name,{KetQua:data});
+ function download(name,data,kind){
+  TncnFrame.save(name,data,kind);
  }
  async function readNativeAmounts(file){
   let raw,modelName;
@@ -55,6 +55,13 @@
     if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&XLSX.SSF.is_date(cell.z))){
      (row.nativeAmountDateCells??={})[k]=address;
     }
+    // Remove locale-only tokens and explicit đồng before checking other currency markers.
+    const fmt=typeof cell?.z==='string'?cell.z.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,''):'';
+    if(cell?.t==='n'&&(/\[\$/.test(fmt)||
+     [...fmt.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+     /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(fmt))){
+     (row.nativeAmountForeignCells??={})[k]=address;
+    }
     if(cell?.t==='n'&&typeof cell.z==='string'&&/%/.test(cell.z.replace(/"[^"]*"|\\.|_.|\*./g,''))){
      (row.nativeAmountPercentCells??={})[k]=address;
     }
@@ -85,8 +92,8 @@
  get('drop').addEventListener('dragover',e=>e.preventDefault());
  get('drop').addEventListener('drop',e=>{e.preventDefault();setFiles(e.dataTransfer.files);});
  get('run').onclick=run;
- get('template').onclick=()=>download('Mau-TNCN-nguon-luong-trong.xlsx',[TncnCore.header]);
- get('download').onclick=()=>{if(last&&last.totals.length)download('TNCN_SOAT_XET_'+last.year+'.xlsx',TncnCore.exportSummary(last));};
- get('trace').onclick=()=>{if(last)download('TNCN_NHAT_KY_DONG_'+last.year+'.xlsx',TncnCore.exportTrace(last));};
+ get('template').onclick=()=>download('Mau-TNCN-nguon-luong-trong.xlsx',[TncnCore.header],'source');
+ get('download').onclick=()=>{if(last&&last.totals.length)download('TNCN_SOAT_XET_'+last.year+'.xlsx',TncnCore.exportSummary(last),'summary');};
+ get('trace').onclick=()=>{if(last)download('TNCN_NHAT_KY_DONG_'+last.year+'.xlsx',TncnCore.exportTrace(last),'trace');};
  get('reset').onclick=()=>{setFiles([]);get('year').value='';};
 })();
