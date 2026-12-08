@@ -74,12 +74,23 @@ const DocumentDraft=(()=>{
  const requestVerb=/^(?:Công ty\s+)?(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s+/iu;
  const recipientHead=/^(?:(?:quý\s+)?(?:cơ quan(?:\s+thuế)?|đơn vị|công ty|đối tác)|anh\/chị)\s+/iu;
  const actionHead=/^(?:chấp nhận|xem xét|hướng dẫn|kiểm tra|hỗ trợ|phản hồi|xác nhận|đối chiếu|cung cấp|gia hạn|cho phép|bổ sung|tiếp nhận|chấp thuận|thông báo|phối hợp|sắp xếp|gửi|trả lời|giải đáp)(?=\s|[,.;:!?]|$)/iu;
- function splitRequest(raw){
+ function splitRequest(raw,plainLetter=false){
   // A clear request at the start of the line/sentence, or an explicit first-person request
   // appended to a rough note. Do not split embedded factual claims such as “đã có đề nghị”.
   if(requestVerb.test(raw))return ['',raw];
   let mark=raw.match(/[.;]\s+(?=(?:kính\s+đề nghị|đề nghị|mong(?: muốn)?(?: được)?|muốn được|xin được)\s)/iu);
   if(!mark)mark=raw.match(/\s+(?=muốn được\s+(?:quý\s+)?cơ quan(?:\s+thuế)?\s+(?:chấp nhận|xem xét|hướng dẫn|hỗ trợ))/iu);
+  // Ordinary correspondence often has a one-line fact followed by a direct, comma-delimited request.
+  // Require both an explicit recipient and a recognized action; do not split a reported/quoted statement.
+  if(!mark&&plainLetter){
+   for(const comma of raw.matchAll(/,\s+(?=mong\s|đề nghị\s)/giu)){
+    const fact=raw.slice(0,comma.index), ask=raw.slice(comma.index+comma[0].length), intent=ask.match(requestVerb)?.[0]??'';
+    const audience=ask.slice(intent.length).match(recipientHead)?.[0]??'';
+    if(intent&&audience&&actionHead.test(ask.slice(intent.length+audience.length))&&!/[“”"«»]/u.test(raw)&&!/\b(?:noi|bao|viet|nhan|tra loi|cho biet|de nghi|mong)(?:\s|$)/u.test(fold(fact))){
+     mark=comma;break;
+    }
+   }
+  }
   return mark?[raw.slice(0,mark.index+(mark[0].startsWith('.')?1:0)).trim(),raw.slice(mark.index+mark[0].length).trim()]:[raw,''];
  }
  function formalRequest(raw,companion,voice){
@@ -144,7 +155,7 @@ const DocumentDraft=(()=>{
   for(const item of facts){
    // Notices and minutes are not correspondence; retain their submitted sequence.
    if(titled){out.push(sentence(item));continue;}
-   const [raw,ask]=splitRequest(item);
+   const [raw,ask]=splitRequest(item,kind==='letter'&&!companion);
    if(ask)requests.push(formalRequest(ask,companion,voice));
    if(!raw)continue;
    const impact=raw.match(/^(.+?\s+mới (?:được )?thay thế)\s+dẫn đến\s+(.+)$/iu);

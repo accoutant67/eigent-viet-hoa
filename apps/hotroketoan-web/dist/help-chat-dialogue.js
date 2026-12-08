@@ -41,6 +41,11 @@
   if(reply.kind==='private'){add('answer',reply.text);return;}
   add('question',q);
   if(reply.resetContext){prior='';priorTax='';}
+  if(reply.kind==='document-example'){
+   prior='van-ban';priorTax='';
+   const card=add('answer','');card.append(el('p','',reply.text));link(card,reply.rows[0]);
+   scroll();return;
+  }
   if(reply.kind==='compare-tax'){
    const card=add('answer',reply.text);
    for(const row of reply.rows)link(card,row);

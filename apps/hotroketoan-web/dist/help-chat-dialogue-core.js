@@ -227,10 +227,39 @@ const SkillHelp=(()=>{
    'Bạn mở mục TNDN để rà cầu nối từ số liệu kế toán sang thuế. Có thể tải Excel để đối chiếu, nhưng chưa có tờ khai quyết toán để nộp.':
    'Bạn mở mục TNCN để rà nguồn lương và thuế đã khấu trừ. Có thể tải Excel để đối chiếu, nhưng chưa có tờ khai quyết toán để nộp.';
  }
+ // Wording help is local and deliberately narrow. Never repeat a user's
+ // free-text reason or assert a filing action, deadline or promised fix.
+ function documentWording(data,q,previous){
+  const s=fold(q);
+  const writing=/\b(?:viet|dien dat|dat cau|cau chu|vi du|goi y cau)\b/.test(s);
+  const isDocument=previous==='van-ban'||/\b(?:giai trinh|cong van|soan van ban)\b/.test(s);
+  if(!isDocument||!writing||/\b(?:thong tu|nghi dinh|mau bat buoc|hieu luc|can cu|nop|quy dinh|dieu khoan)\b/.test(s))return null;
+  const row=data.find(r=>r.id==='van-ban');
+  if(!row)return null;
+  const reasonOnly=s.replace(/ (?:viet|dien dat) (?:sao|the nao|nhu nao)(?: cho kheo)?(?: nhe| nha| di)?$/,'');
+  const sent=/^(?:do |vi )?nha cung cap (?:da )?gui hoa don (?:muon|cham|sau du kien)$/.test(reasonOnly);
+  const received=/^(?:(?:do|vi) )?(?:(?:ben minh|minh|don vi|chung toi) )?nhan (?:duoc )?hoa don (?:muon|cham|sau du kien) tu nha cung cap$/.test(reasonOnly);
+  if(!/["'“”‘’«»]/u.test(q)&&(sent||received)){
+   const phrase=sent?'Nhà cung cấp gửi hóa đơn muộn hơn dự kiến.':'Đơn vị nhận được hóa đơn từ nhà cung cấp muộn hơn dự kiến.';
+   const date=sent?'ngày gửi':'ngày nhận';
+   return {kind:'document-example',rows:[row],text:'Bạn có thể viết: “'+phrase+'” Nếu biết mốc thực tế, ghi thêm '+date+' và phần bị ảnh hưởng. Nếu thủ tục có mẫu bắt buộc, điền vào phần giải trình của đúng mẫu.'};
+  }
+  if(/^(?:(?:the|vay|roi|con) )?(?:(?:toi|minh|em|ban) )?(?:viet (?:sao|the nao|nhu nao|mau mot cau)|dien dat (?:sao|the nao|nhu nao)|dat cau (?:sao|the nao)|cho (?:minh |toi )?vi du(?: mot cau)?|vi du mot cau|goi y (?:mot )?cau)(?: (?:nhe|nha|di|cho kheo))?$/.test(s))
+   return {kind:'document-example',rows:[row],text:'Ví dụ, bạn có thể viết: “Tại thời điểm [mốc thực tế], [sự việc đã xảy ra]. Kính đề nghị Quý [đơn vị] xem xét [nội dung cần giải quyết].” Chỉ điền điều bạn biết chắc. Nếu có mẫu bắt buộc, dùng đúng phần giải trình của mẫu đó.'};
+  if(/^(?:(?:the|vay|roi|con) )?(?:viet sao|viet the nao|dien dat sao) (?:neu|vi|do)\b/.test(s))
+   return {kind:'document-example',rows:[row],text:'Bạn muốn trình bày sự việc hay đề nghị bên nhận làm gì tiếp? Cho mình một ý chính thôi, đừng gửi thông tin riêng hoặc cả hồ sơ vào đây.'};
+  return null;
+ }
  function converse(data,q,{previous='',previousTax='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
-  if(reply.kind==='private'||reply.kind==='coaching')return reply;
+  if(reply.kind==='private'||reply.kind==='coaching'||reply.kind==='feedback')return reply;
+  const example=documentWording(data,q,previous);
+  if(example)return example;
   const s=fold(q), explicit=taxVariant(s);
+  if(previous==='van-ban'&&/^(?:(?:the|vay|con) )?(?:nop )?mau nao bat buoc$/.test(s)){
+   const row=data.find(r=>r.id==='van-ban');
+   if(row)return {kind:'topic',rows:[row],intent:'overview',text:'Tùy đúng thủ tục và nơi nhận. Bạn mở nguồn tra cứu bên dưới để đối chiếu mẫu đang áp dụng, đừng dùng công văn chung thay mẫu bắt buộc.'};
+  }
   const taxRow=data.find(r=>r.id==='quyet-toan');
   // A short legal follow-up is not a topic change when tax context is unambiguous.
   const contextualLaw=previous==='quyet-toan'&&['tndn','tncn'].includes(previousTax)&&
