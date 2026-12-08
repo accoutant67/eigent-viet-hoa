@@ -4,7 +4,8 @@ const QttTT80Frame=(()=>{
  const keys=['residentIncome','residentTax','nonresidentIncome','nonresidentTax'];
  const bogus='GIA LAP - KHONG NOP', encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
  function mode(x){
-  const k=x.flatType??'nonresident';
+  const k=x.flatType;
+  if(k==null||k==='')throw Error('Xác nhận nhóm cá nhân ở phụ lục 05-2 trước khi tính.');
   if(!['nonresident','resident'].includes(k))throw Error('Nhóm cá nhân 05-2 ngoài phạm vi đã kiểm.');
   return k==='resident';
  }

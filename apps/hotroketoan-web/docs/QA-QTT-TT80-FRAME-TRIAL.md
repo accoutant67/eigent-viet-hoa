@@ -23,3 +23,11 @@ Cùng khung trắng, cùng kỳ TT80 2025, chỉ hai bản ghi nhân sự giả 
 | Hai người ghi rõ 0 | 2/1 | 0/0/0 | 0/0/0 |
 
 Đối chứng bốn tệp từ trình duyệt, 14 ô tờ chính, các ô hỗ trợ và quy tắc phần chưa xét vẫn không có giá trị lưu đệm ([21]/[22]/[26]/[27]). Dạng XML nội tại của công thức giữ nguyên, gồm ký tự `&gt;`; lần chạy trình duyệt đầu đã từ chối thay vì ghi vào ô khi so sai biểu diễn XML, sau đó sửa phép đối chiếu và chạy lại. Cỡ điện thoại 390px, chặn ô thiếu và tệp sai dấu, không gọi mạng ngoài. Chưa kiểm tính lại trên Excel/HTKK Windows, chưa mở XML, chưa đủ mọi chỉ tiêu hay nhiều người.
+
+## Bổ sung 08:00 ICT, 08/12: không tự chọn cư trú ở 05-2
+
+Theo [phụ lục 05-2 TT80 trên Công báo, tr. PDF 51](https://congbao.chinhphu.vn/tai-ve-van-ban-so-80-2021-tt-btc-34774-37502?format=pdf#page=51), trạng thái không cư trú là ô riêng. Chưa chọn nhóm trên bản thử: không hiện tổng, không mở tải Excel. Bản cũ tự chọn không cư trú và sai cơ cấu nếu người thứ hai là cư trú. Không nạp số tự động trên giao diện; số thử do bộ kiểm thử nhập. Nhóm trên 05-2 phải được xác nhận, không suy từ tên, giấy tờ hoặc số đã khấu trừ. Đổi nhóm xóa số đã khấu trừ của 05-2 và vô hiệu kết quả cũ.
+
+Ca độc lập: 05-1 TNCT 31.000.011 và thuế đã khấu trừ 1.100.003; 05-2 TNCT 8.200.030 và thuế đã khấu trừ 820.003. Tổng [23] giữ 39.200.041, [31] giữ 1.920.006. Chỉ khi xác nhận không cư trú mới điền X tại I24 và chuyển 8.200.030 sang [25]/[30], 820.003 sang [33]. Ca 05-2 cư trú để I24 trống, các khoản thuộc nhóm cư trú; chưa mở ca 05-2 cư trú với số khấu trừ 0. Không tính thuế từ tiền thực lãnh.
+
+6 kiểm thử Node; Chromium 390px tải và mở bằng openpyxl 8 XLSX đúng dấu khung, kiểm 14 chỉ tiêu, công thức, kiểu ô và các phần gói không liên quan. Chặn chưa chọn nhóm, xóa lựa chọn, thiếu số, sai khung; không mở XML. Chỉ thử 2 dòng số liệu, năm 2025 lần đầu; vẫn là bản kiểm thử, chưa phát hành, chưa thử Excel/HTKK trên Windows hoặc hỗ trợ cả bộ hồ sơ.

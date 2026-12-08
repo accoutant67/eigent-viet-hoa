@@ -34,7 +34,18 @@ with sync_playwright() as p,TemporaryDirectory() as d:
     g=lambda k:page.locator('#qf-'+k)
     bad=Path(d)/'wrong.xlsx';bad.write_bytes(src+b'X')
     g('template').set_input_files(bad)
-    g('demo').click();g('run').click();g('choice').click();g('xlsx').click()
+    expect(g('demo')).to_have_count(0)
+    expect(g('flatType')).to_have_value('')
+    for key,value in (('residentIncome','30000000'),('residentTax','1200000'),('nonresidentIncome','8000000'),('nonresidentTax','1600000')):
+        expect(g(key)).to_have_value('')
+        g(key).fill(value)
+    g('run').click()
+    expect(g('status')).to_contain_text('Xác nhận nhóm')
+    expect(g('choice')).to_be_disabled()
+    g('flatType').select_option('nonresident')
+    expect(g('nonresidentTax')).to_have_value('')
+    g('nonresidentTax').fill('1600000')
+    g('run').click();g('choice').click();g('xlsx').click()
     expect(g('error')).to_contain_text('Mẫu không trùng')
     g('cancel').click()
     g('template').set_input_files(blank)
@@ -47,6 +58,8 @@ with sync_playwright() as p,TemporaryDirectory() as d:
     cases=[('nonresident','8000000',*x) for x in cases]+[
         ('resident','8000000','30000000','1200000','800000',(2,1,2,2,0,38000000,38000000,0,38000000,38000000,0,2000000,2000000,0)),
         ('resident','8500000','30000000','1200000','850000',(2,1,2,2,0,38500000,38500000,0,38500000,38500000,0,2050000,2050000,0)),
+        ('resident','8200030','31000011','1100003','820003',(2,1,2,2,0,39200041,39200041,0,39200041,39200041,0,1920006,1920006,0)),
+        ('nonresident','8200030','31000011','1100003','820003',(2,1,2,1,1,39200041,31000011,8200030,39200041,31000011,8200030,1920006,1100003,820003)),
     ]
     for mode,amount,resident,tax,other,expected in cases:
         g('flatType').select_option(mode);g('nonresidentIncome').fill(amount)
@@ -94,12 +107,15 @@ with sync_playwright() as p,TemporaryDirectory() as d:
     g('residentTax').fill('');g('run').click()
     expect(g('status')).to_contain_text('Điền đủ')
     expect(g('choice')).to_be_disabled()
-    g('residentTax').fill('1200000');g('nonresidentTax').fill('0');g('run').click()
+    g('flatType').select_option('resident');g('residentTax').fill('1200000');g('nonresidentTax').fill('0');g('run').click()
     expect(g('status')).to_contain_text('chưa xác nhận trường hợp 0')
     expect(g('choice')).to_be_disabled()
     g('nonresidentTax').fill('850000');g('run').click();g('choice').click()
-    g('cancel').click();g('flatType').select_option('nonresident')
+    g('cancel').click();g('flatType').select_option('')
     expect(g('choice')).to_be_disabled()
     expect(g('nonresidentTax')).to_have_value('')
+    g('nonresidentTax').fill('850000');g('run').click()
+    expect(g('status')).to_contain_text('Xác nhận nhóm')
+    expect(g('choice')).to_be_disabled()
     assert not outside and not errors,(outside,errors)
     b.close()
