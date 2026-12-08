@@ -30,7 +30,8 @@ t('Single request fills address and textual tax number, but never falls back for
  const q={...basic,dossier:'Công văn đề nghị bổ sung chứng từ',body:'Nội dung kiểm thử.',taxId:'0012345678-012',address:'Địa chỉ & thử',place:'Đồng Nai',date:'2026-11-04',format:'docx'};
  let parts;D.make(D.makeRequest(q),v=>parts=v);
  a.match(parts['word/document.xml'],/Mã số thuế: 0012345678-012/);a.match(parts['word/document.xml'],/Địa chỉ trụ sở: Địa chỉ &amp; thử/);
- for(const dossier of ['Mẫu 03/TNDN','Hồ sơ điều chỉnh','Công văn kèm mẫu số 01','Công văn đăng ký thuế'])a.throws(()=>D.makeRequest({...q,dossier}),/Chưa có mẫu/);
+ for(const dossier of ['Mẫu 03/TNDN','Công văn kèm mẫu số 01','Công văn đăng ký thuế'])a.throws(()=>D.makeRequest({...q,dossier}),/nhập mã mẫu hoặc số thông báo/);
+ a.throws(()=>D.makeRequest({...q,dossier:'Hồ sơ điều chỉnh'}),/Ghi tên văn bản cụ thể/);
  a.throws(()=>D.makeRequest({...q,taxId:'9'}),/mã số thuế/);a.throws(()=>D.makeRequest({...q,format:'xlsx'}),/không có mẫu Excel/);
 });
 t('Public evidence lookup sends only a fixed anonymous GET and stops on a changed source hash',async()=>{
@@ -59,4 +60,22 @@ t('Invoice and tax-return correction are distinguished; a similar-looking code n
  a.match(D.invoiceResult({...x,notice:'01/TB-BSTT-NNT'}).issue,/không phải một mẫu Word/);
  const opts={fetcher:async(url,o)=>{a.equal(url,D.invoiceEvidence.url);a.ok(!('body' in o));a.ok(!url.includes(x.notice));return new Response(new Uint8Array(D.invoiceEvidence.size),{headers:{'content-type':'application/pdf'}})},digest:{digest:async()=>Buffer.from(D.invoiceEvidence.sha256,'hex')}};
  a.equal(await D.verifySource({...opts,kind:'invoice'}),true);
+});
+
+
+t('Only exact ordinary scheduling titles omit the document prefix; short reason remains sufficient',()=>{
+ const q={...basic,dossier:'Dời lịch làm việc',body:'Người phụ trách đi công tác, xin dời lịch sang 18/12.',taxId:'0012345678-012',address:'Địa chỉ thử',place:'Đồng Nai',date:'2026-12-08',format:'docx'};
+ a.equal(D.selectRequest(q.dossier,q.body),'letter');
+ const plain=D.generalRequest(q),fallback=D.makeRequest(q);
+ for(const draft of [plain,fallback]){
+  a.match(draft.body,/Người phụ trách đi công tác\.\nCông ty kính đề nghị xem xét dời lịch sang 18\/12\./u);
+  a.doesNotMatch(draft.body,/18\/12\/2026|đã đồng ý|đã được chấp thuận/u);
+ }
+ a.match(D.generalRequest({...q,dossier:'Đổi lịch họp',body:'Bận.'}).body,/Do có việc bận, kính đề nghị xem xét đổi lịch họp\./u);
+ a.throws(()=>D.generalRequest({...q,body:''}),/Thiếu nội dung/);
+ a.equal(D.generalRequest({...q,dossier:'Dời lịch'}),null);
+ for(const bad of [{notice:'01/TB-CQT'},{body:'Theo thông báo của Cục Thuế'},{body:'Xin dời lịch kê khai thuế'},{body:'Xin dời lịch lập hồ sơ BHXH 600'}]){
+  a.equal(D.generalRequest({...q,...bad}),null);
+  a.throws(()=>D.makeRequest({...q,...bad}),/mã mẫu hoặc số thông báo/);
+ }
 });

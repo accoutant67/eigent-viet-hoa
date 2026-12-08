@@ -70,7 +70,7 @@ const SkillHelp=(()=>{
  function lawRoute(q,row){
   const s=fold(q);
   if(privacyFlag(q)||!(/\b(tra luat|phap luat|can cu|thong tu|nghi dinh|hieu luc|quy dinh|ap dung|dieu khoan|luat nao|mau chuan|mau nao|bat buoc)\b/.test(s)||row?.id==='phap-luat'))return '';
-  const key=row?.id==='quyet-toan'&&/\b(tndn|03 tndn)\b/.test(s)?'tndn':lawKeys[row?.id];
+  const key=row?.id==='quyet-toan'&&(row.variant==='tndn'||taxVariant(s)==='tndn')?'tndn':lawKeys[row?.id];
   return '/tra-luat'+(key?'#'+key:'');
  }
  function natural(row,intent,q,follow=false){
@@ -106,9 +106,82 @@ const SkillHelp=(()=>{
  const hello=['Mình đây 🙂 Bạn đang muốn làm gì trên web?','Chào bạn! Cứ nói bạn đang cần làm gì, mình chỉ từng bước nha.','Mình nghe đây. Bạn đang vướng ở bước nào?'];
  const thanks=['Không có gì nha.','Ừ, cần mình chỉ thêm bước nào thì cứ hỏi nhé.'];
  const unknown=['Mình chưa bắt được ý đoạn này. Bạn đang muốn biết cách làm hay đang vướng ở một bước trên web?','Bạn kể thêm một chút bạn đang làm gì nhé, mình sẽ chỉ đúng chỗ cho bạn.'];
- const pick=(arr,turn)=>arr[(Math.max(1,turn)-1)%arr.length];
- function converse(data,q,{previous='',turn=1}={}){
+ const pick=(arr,turn)=>arr[(Math.max(1,turn)-1)%arr.length]; // Respond to an observed symptom, not an assumed cause. Feedback stays local;
+ // only documented help topics may be handed to the optional AI.
+ const unable='(?:khong|ko|k|chua) (?:tai|download|lay|luu) (?:duoc )?(?:file|tep|excel|xlsx|xls|xml|word|docx|pdf|ve)(?: (?:ve|duoc))?';
+ const downloadAfter='(?:tai|download|xuat|luu)(?: ve)?(?: (?:file|tep|excel|xlsx|xls|xml|word|docx|pdf)){0,2} (?:khong|ko|k|chua) duoc';
+ const downloadError=new RegExp('\\b(?:'+unable+'|'+downloadAfter+'|loi (?:tai|download|xuat) (?:file|tep|excel|xlsx|xls|xml|word|docx|pdf)|(?:bam|nhan) (?:tai|download|xuat)(?: (?:file|tep|excel|xlsx|xls|xml|word|docx|pdf|ve)){0,2} (?:ma )?(?:khong|ko|k) (?:thay|co)(?: (?:file|tep|gi|phan hoi))?|(?:tai|download|xuat)(?: (?:file|tep|excel|xlsx|xls|xml|word|docx|pdf|ve)){0,2} (?:bi |bao )?loi)\\b');
+ const fileContext=/\b(file|tep|excel|xlsx|xls|xml|word|docx|pdf|ket qua|so lieu|chi tieu|tong tien|cong thuc|bao cao|bctc|bang luong|mau)\b/;
+ const resultConcern=/\b(sai (?:so lieu|so|tong|ket qua|cong thuc|chi tieu|mau|cot|dong|ky)|(?:so lieu|ket qua|chi tieu|tong tien|cong thuc|file|excel|xml)(?: [a-z0-9]+){0,3} (?:sai|lech|khong khop|ko khop|khong dung)|(?:ra|tinh|dien) sai|(?:khong|ko) (?:chinh xac|khop so)|(?:tai|xuat) (?:duoc|ra)(?: (?:file|tep|excel|xml))? (?:nhung|ma) (?:van |lai )?sai)\b/;
+ const writingConcern=/\b(kho khan|cung nhac|may moc|thieu tu nhien|khong tu nhien|khong kheo|chua kheo|chua lich su|kem lich su|khong lich su|qua gat|do loi|hua qua tay|lang nhang|dai dong|chua du y|khong du y)\b/;
+ const stall=/\b(web|trang|man hinh|nut|he thong) (?:nay )?(?:bi )?(?:do|dung im|treo|khong phan hoi|ko phan hoi|khong vao duoc|ko vao duoc|khong mo duoc)\b|\b(quay mai|loading mai|tai trang mai|bam khong an)\b/;
+ const portalReject=/\b(htkk|vnpt) (?:bao loi|tu choi|khong nhan|ko nhan|khong nhap duoc|ko nhap duoc)\b|\b(?:dua|nhap|nap|nop) (?:file |tep |xml |excel ){0,2}(?:vao |len )?(?:htkk|vnpt) (?:bi loi|bao loi|khong duoc|ko duoc)\b/;
+ const vagueFeedback=/^(?:(?:minh|toi|em) )?(?:chua on|khong on|ko on|co loi|bi loi|van loi|khong dung y|chua dung y|khong hai long|chua hai long|toi co gop y|muon gop y|gop y|phan anh|chan qua|khong duoc|ko duoc)(?: (?:nua|roi|nha|nhe|a|vay|the|ban|oi|qua|lam))*$/;
+ function respondFeedback(q,rows,old){
+  const x=fold(q);
+  if(!x||/\b(banh|mon an|thuc an|nhac|video|anh dep|bao mang)\b/.test(x))return null;
+  let issue, text;
+  if(portalReject.test(x)){
+   const named=/\bhtkk\b/.test(x)?'HTKK':'VNPT';
+   issue='portal';text=named+' không nhận file, mình hiểu là bạn đang kẹt ở bước nhập. Mình chưa thấy thông báo lỗi nên chưa thể kết luận do mẫu hay phiên bản. Bạn cho mình biết mã mẫu, phiên bản '+named+' và tên lỗi đã che thông tin riêng. Nếu file ghi “soát xét nội bộ”, đừng dùng nó để nộp.';
+  }else if(resultConcern.test(x)&&!/\b(?:khong|ko|chua) (?:thay|phat hien) sai\b|\b(?:co|co thay|co bi) sai (?:so|so lieu|ket qua)(?: [a-z0-9]+){0,2} (?:khong|ko|chua|a)$/.test(x)){
+   issue='accuracy';text='Nếu số trong file chưa khớp, bạn khoan dùng file đó để nộp hay gửi khách. Mình chưa đối chiếu được hồ sơ của bạn. Bạn cho mình tên chỉ tiêu hoặc cột bị lệch và bước tạo file; chỉ cần mô tả, đừng gửi số thật hay hồ sơ gốc vào chat.';
+  }else if(writingConcern.test(x)){
+   issue='writing';
+   const mentionsDraft=/\b(van ban|cong van|email|nhan khach|ban nhap|giai trinh)\b/.test(x);
+   const mentionsBot=/\b(chatbot|bot|hoi dap|tra loi|cau tra loi)\b/.test(x);
+   if(!mentionsDraft&&(mentionsBot||old?.id!=='van-ban')){
+    text='Mình hiểu, bạn cần câu trả lời nghe tự nhiên hơn chứ không phải đọc hướng dẫn máy móc. Bạn nói giúp mình đang vướng chuyện gì, mình nói gọn theo đúng tình huống và chỉ rõ bước tiếp theo.';
+   }else{
+    text='Mình hiểu, bản nháp chưa ra giọng bạn muốn dùng. Nếu bạn mới kiểm thấy thiếu hóa đơn, thử nói “Em chưa tìm thấy hóa đơn trong hồ sơ” thay vì “Bên anh chưa gửi”. Bạn muốn sửa theo giọng nhắn khách hay giọng công văn?';
+   }
+  }else if(downloadError.test(x)&&!/(?:^| )(?:duoc|duoc khong) khong\b|\b(?:co the|co cach nao|cach nao de)\b/.test(x)){
+   issue='download';text='Bạn bấm tải mà chưa lấy được file. Mình chưa biết lỗi ở khâu tạo file hay tải xuống. Bạn xem mục Tải xuống của trình duyệt: nếu không có file, cho mình biết tên màn hình và sau khi bấm nút có hiện gì không. Không cần gửi file gốc.';
+  }else if(stall.test(x)){
+   issue='stalled';text='Bạn đang bị kẹt vì màn hình không phản hồi. Mình chưa biết trang dừng ở bước nào; nếu còn dữ liệu chưa lưu thì đừng tải lại vội. Bạn cho mình tên trang và nút vừa bấm để mình chỉ cách kiểm tra mà không làm mất phần đang nhập.';
+  }else if(vagueFeedback.test(x)||/\b(?:muon|can|co) (?:gop y|phan anh)\b/.test(x)){
+   issue='vague';text='Mình nghe đây. Chỗ nào chưa ổn nhất: thao tác trên web, số trong file hay cách diễn đạt? Bạn nói tên mục và điều bạn muốn thấy khác đi; không cần nêu tên khách hay gửi hồ sơ.';
+  }
+  if(!issue)return null;
+  // A generic complaint (e.g. "chưa ổn") may not even be about the last topic.
+  let candidate=rows.length===1?rows[0]:null;
+  if(!candidate&&old&&fileContext.test(x)&&issue!=='writing'&&['accuracy','download','portal'].includes(issue))candidate=old;
+  if(issue==='writing'&&candidate?.id!=='van-ban')candidate=null;
+  return {kind:'feedback',issue,text,rows:candidate?[candidate]:[]};
+ }
+
+ // Shared fixed training cases. No customer data, model training, or network lookup.
+ const lessons=Object.freeze([
+  Object.freeze({id:'invoice',title:'Chưa thấy hóa đơn',client:'Sao hồ sơ vẫn chưa xong?',student:'Anh/chị chưa gửi hóa đơn nên bên em chưa làm được.',teacher:'Nói điều mình kiểm được, không quy lỗi. Xin khách xác nhận một việc cụ thể.',chat:'Em đã rà hồ sơ và chưa thấy hóa đơn cần đối chiếu. Anh/chị giúp em kiểm tra xem hóa đơn đã được gửi qua kênh nào chưa ạ? Có bản đối chiếu, em sẽ cập nhật lại phần còn thiếu.',formal:'Qua rà soát hồ sơ hiện có, chúng tôi chưa ghi nhận hóa đơn cần đối chiếu. Kính đề nghị Quý đơn vị xác nhận kênh đã gửi hoặc cung cấp lại bản hóa đơn để hai bên tiếp tục đối chiếu.',pattern:/\b(thieu hoa don|chua thay hoa don|bo sung hoa don|chua co hoa don)\b/,check:/chưa (thấy|ghi nhận)/i}),
+  Object.freeze({id:'mismatch',title:'Số liệu chưa khớp',client:'Sao bảng bạn gửi khác số của tôi?',student:'Bảng của anh/chị sai rồi, bên em tính đúng.',teacher:'Ghi nhận chênh lệch, không kết luận nguyên nhân. Nêu nguồn cần đối chiếu và không dùng bản đang rà.',chat:'Em thấy hai bản đang lệch số. Mình khoan dùng bản này để gửi hoặc nộp nhé. Anh/chị cho em biết tên chỉ tiêu đang lệch để em đối chiếu với bảng nguồn ạ?',formal:'Qua đối chiếu ban đầu, số liệu giữa hai bảng còn chênh lệch. Kính đề nghị Quý đơn vị xác nhận chỉ tiêu cần rà soát và cung cấp bảng đối chiếu tương ứng. Các bên chưa sử dụng số liệu đang rà để lập hồ sơ chính thức.',pattern:/\b(lech so|sai so lieu|so lieu chua khop|so lieu khong khop|chenh lech)\b/,check:/lệch số|chênh lệch/i}),
+  Object.freeze({id:'delay',title:'Hồ sơ đang chậm',client:'Bao giờ có kết quả? Tôi đang cần gấp.',student:'Anh/chị chờ đi. Chắc chắn xong hôm nay.',teacher:'Ghi nhận sự gấp gáp. Tách giờ cập nhật khỏi thời điểm hoàn tất, không hứa khi chưa có căn cứ.',chat:'Em hiểu anh/chị đang cần kết quả gấp. Hồ sơ vẫn đang được rà, nên em chưa chốt giờ hoàn tất. Em sẽ báo lại tình trạng khi xác minh xong bước đang vướng.',formal:'Chúng tôi ghi nhận đề nghị cập nhật tiến độ của Quý đơn vị. Hồ sơ hiện đang được rà soát và chưa có thời điểm hoàn tất được xác nhận. Chúng tôi sẽ thông tin lại sau khi xác minh các nội dung còn vướng.',pattern:/\b(cham ho so|ho so cham|cham tien do|xin loi cham|khach doi ket qua|can gap)\b/,check:/chưa (chốt|có) (giờ|thời điểm) hoàn tất/i}),
+  Object.freeze({id:'correction',title:'Đính chính bản đã gửi',client:'Tôi đã nhận file cũ, giờ dùng bản nào?',student:'Cứ bỏ bản cũ đi, bản mới chắc chắn đúng rồi.',teacher:'Nói rõ bản nào tạm ngưng sử dụng và kiểm lại bản thay thế; không nói hồ sơ đã sửa nếu chưa xác minh.',chat:'Em xin lỗi vì anh/chị phải kiểm tra lại file. Anh/chị giúp em tạm ngưng dùng bản đã nhận nhé. Khi đối chiếu xong, em sẽ ghi rõ phiên bản thay thế để mình không dùng nhầm.',formal:'Kính đề nghị Quý đơn vị tạm ngừng sử dụng tài liệu đã nhận trong thời gian hai bên rà soát. Tài liệu thay thế, nếu có, sẽ ghi rõ phiên bản sau khi hoàn tất đối chiếu.',pattern:/\b(dinh chinh|gui nham file|ban cu|ban thay the)\b/,check:/tạm (ngưng|ngừng)/i}),
+  Object.freeze({id:'template',title:'Hỏi về mẫu bắt buộc',client:'Dùng công văn thường thay biểu mẫu này được không?',student:'Mẫu nào cũng được, làm công văn chung là nộp được.',teacher:'Tách soạn nội dung với kiểm biểu mẫu. Chưa đủ căn cứ thì xin tên thủ tục, cơ quan nhận và kỳ.',chat:'Em có thể giúp anh/chị soạn phần trình bày trước. Còn có cần mẫu bắt buộc hay không, mình kiểm theo thủ tục nhé. Anh/chị cho em tên thủ tục, cơ quan tiếp nhận và kỳ hồ sơ là được, không cần gửi hồ sơ thật vào chat.',formal:'Kính đề nghị Quý đơn vị xác nhận tên thủ tục, cơ quan tiếp nhận và kỳ hồ sơ để đối chiếu biểu mẫu áp dụng. Dự thảo công văn không thay thế biểu mẫu bắt buộc.',pattern:/\b(mau bat buoc|thay bieu mau|thay mau bat buoc)\b/,check:/thủ tục.*(kỳ hồ sơ|biểu mẫu)/i})
+ ]);
+ const badPromise=/\b(chac chan|dam bao|da nop thanh cong)\b/;
+ function checkLesson(id,voice,text){
+  const item=lessons.find(s=>s.id===id), expected=voice==='formal'?'Kính đề nghị|Chúng tôi':'anh/chị';
+  if(!item||!['formal','chat'].includes(voice))return {ok:false,checks:[]};
+  const checks=[
+   {label:'Giữ tình trạng đã biết, không đoán nguyên nhân',ok:item.check.test(text)},
+   {label:'Dùng đúng giọng của người nhận',ok:new RegExp(expected,'i').test(text)},
+   {label:'Không cam kết quá căn cứ',ok:!badPromise.test(fold(text))}
+  ];
+  return {ok:checks.every(x=>x.ok),checks};
+ }
+ function coaching(q){
+  const x=fold(q);
+  if(!/\b(viet|soan|nhan|noi|tra loi|dien dat|goi y|cau chu|dong vai)\b/.test(x))return null;
+  if(!/\b(khach|anh chi|cong van|van ban|quy don vi|email|tin nhan|lich su|kheo)\b/.test(x))return null;
+  const s=lessons.find(one=>one.pattern.test(x));
+  if(!s)return null;
+  const voice=/\b(cong van|van ban hanh chinh|quy don vi)\b/.test(x)?'formal':'chat';
+  return {kind:'coaching',id:s.id,voice,text:s[voice],teacher:s.teacher};
+ }
+
+ function converseBase(data,q,{previous='',turn=1}={}){
   if(privacyFlag(q))return {kind:'private',text:'Hình như có số định danh hoặc email trong câu hỏi. Mình không đưa phần đó vào chat nha. Bạn che thông tin riêng rồi hỏi lại là được.'};
+  const training=coaching(q);if(training)return training;
   const x=fold(q), old=data.find(row=>row.id===previous), intent=identifyIntent(q);
   if(!x)return {kind:'smalltalk',text:'Mình đây. Bạn muốn hỏi mình chuyện gì trên web?'};
   if(/^(?:e|ay|hey|hi|hello|helo|he lo|alo|a lo|lo|chao|xin chao)(?: (?:ban|ad|em|anh|nha|oi|nhe|bot)){0,3}$/.test(x))return {kind:'smalltalk',text:pick(hello,turn)};
@@ -121,6 +194,8 @@ const SkillHelp=(()=>{
   }
   if(/^(?:ban sai roi|minh thay sai|ban hieu sai roi|khong dung y minh|khong dung y toi|noi gi vay|khong phai|ko phai)(?: (?:do|nha|roi))?$/.test(x))return {kind:'smalltalk',text:'À, có thể mình hiểu nhầm ý bạn. Bạn nói mình nghe chỗ nào chưa đúng nhé.'};
   if(/^(?:ban (?:lam duoc gi|giup duoc gi|giup minh duoc khong)|web nay dung de lam gi)$/.test(x))return {kind:'smalltalk',text:'Bạn cứ nói việc cần làm, mình sẽ chỉ đúng chỗ. Chẳng hạn, muốn lọc người chưa có MST, làm Excel BHXH hay soạn công văn đều hỏi mình được.'};
+  const feedback=respondFeedback(q,lookup(data,q),old);
+  if(feedback)return feedback;
   const rows=lookup(data,q,previous);
   if(!rows.length&&old){
    if(/^(?:(?:the|vay|con|roi) )?(?:(?:no|cai nay|cai do|mau nay|mau do|file nay|file do|ban nay|phan nay) )?(?:co )?(?:nhap|nop|dung|tai|xuat)(?: [a-z0-9]+){0,6}$/.test(x)&&!/\b(banh|mon an|thuc an|nhac|video|anh dep|bao mang)\b/.test(x)){
@@ -133,6 +208,50 @@ const SkillHelp=(()=>{
   const main=rows[0];
   return {kind:'topic',rows,intent,text:natural(main,intent,q,false)};
  }
- return {fold,build,lookup,identifyIntent,privacyFlag,answer,intents,lawRoute,natural,converse};
+ function taxMentions(q){
+  const s=fold(q);
+  return [
+   ...(/\b(?:tndn|thu nhap doanh nghiep)\b/.test(s)?['tndn']:[]),
+   ...(/\b(?:tncn|thu nhap ca nhan|05 qtt)\b/.test(s)?['tncn']:[])
+  ];
+ }
+ function taxVariant(q){
+  const mentions=taxMentions(q);
+  return mentions.length===1?mentions[0]:'';
+ }
+ function taxReply(row,intent){
+  const t=row.variant==='tndn'?'TNDN':'TNCN';
+  if(intent==='verify')return 'Chưa dùng để nộp bạn nhé. File ở đây chỉ để đối chiếu số liệu '+t+'; web chưa xuất tờ khai quyết toán '+t+' để nộp.';
+  if(intent==='output')return 'Bạn tải Excel đối chiếu '+t+' ở mục bên dưới. File này để rà số liệu, không dùng để nộp.';
+  return row.variant==='tndn'?
+   'Bạn mở mục TNDN để rà cầu nối từ số liệu kế toán sang thuế. Có thể tải Excel để đối chiếu, nhưng chưa có tờ khai quyết toán để nộp.':
+   'Bạn mở mục TNCN để rà nguồn lương và thuế đã khấu trừ. Có thể tải Excel để đối chiếu, nhưng chưa có tờ khai quyết toán để nộp.';
+ }
+ function converse(data,q,{previous='',previousTax='',turn=1}={}){
+  const reply=converseBase(data,q,{previous,turn});
+  if(reply.kind==='private'||reply.kind==='coaching')return reply;
+  const s=fold(q), explicit=taxVariant(s);
+  const taxRow=data.find(r=>r.id==='quyet-toan');
+  // A short legal follow-up is not a topic change when tax context is unambiguous.
+  const contextualLaw=previous==='quyet-toan'&&['tndn','tncn'].includes(previousTax)&&
+   /^(?:(?:the|vay|con) )?(?:thong tu nao|nghi dinh nao|luat nao|can cu nao|dieu khoan nao)(?: (?:dang )?(?:ap dung|con hieu luc))?$/.test(s);
+  const source=contextualLaw?taxRow:reply.rows?.[0];
+  if(source?.id!=='quyet-toan')return reply;
+  if(taxMentions(s).length===2&&reply.kind==='topic')
+   return {kind:'compare-tax',resetContext:true,
+    rows:['tncn','tndn'].map(variant=>({...source,variant,route:'/'+variant,title:'Rà nguồn quyết toán '+variant.toUpperCase()})),
+    text:'TNCN rà bảng lương và thuế đã khấu trừ; TNDN rà chênh lệch từ kế toán sang thuế. Cả hai có Excel để đối chiếu, chưa xuất tờ khai để nộp.'};
+  const bare=/\bquyet toan thue\b/.test(s)&&!explicit;
+  const variant=explicit||(!bare&&previous==='quyet-toan'&&['tndn','tncn'].includes(previousTax)?previousTax:'');
+  if(!variant&&reply.kind==='topic')
+   return {kind:'clarify',resetContext:true,text:'Bạn đang hỏi quyết toán TNCN hay TNDN? Hai mục dùng dữ liệu khác nhau, mình chỉ đúng chỗ cho bạn.'};
+  if(!variant)return reply;
+  const row={...source,variant,route:'/'+variant,title:'Rà nguồn quyết toán '+variant.toUpperCase()};
+  const rows=[row,...(reply.rows??[]).slice(1)];
+  if(contextualLaw)return {kind:'topic',rows,intent:'overview',text:'Bạn có thể mở chỗ tra căn cứ '+variant.toUpperCase()+' bên dưới. Mình chưa biết kỳ và trường hợp cụ thể, nên chưa chốt văn bản áp dụng cho bạn.'};
+  if(reply.kind!=='topic')return {...reply,rows};
+  return {...reply,rows,text:taxReply(row,reply.intent)};
+ }
+ return {fold,build,lookup,identifyIntent,privacyFlag,answer,intents,lawRoute,natural,converse,lessons,checkLesson};
 })();
 if(typeof module!=='undefined')module.exports=SkillHelp;

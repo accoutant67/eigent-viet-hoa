@@ -10,11 +10,11 @@
  header.append(title,close);
  const feed=el('div','sk-chat-feed');feed.setAttribute('role','log');feed.setAttribute('aria-live','polite');
  const shortcut=el('div','sk-chat-shortcuts');
- const form=el('form','sk-chat-form'), input=el('input','sk-chat-input');input.type='text';input.maxLength=240;input.required=true;input.autocomplete='off';input.placeholder='Bạn đang cần làm gì?';input.setAttribute('aria-label','Câu hỏi cho trợ lý');input.setAttribute('aria-describedby','sk-chat-privacy');
+ const form=el('form','sk-chat-form'), input=el('input','sk-chat-input');input.type='text';input.maxLength=240;input.required=true;input.autocomplete='off';input.placeholder='Bạn đang cần làm gì hoặc muốn góp ý?';input.setAttribute('aria-label','Câu hỏi cho trợ lý');input.setAttribute('aria-describedby','sk-chat-privacy');
  const send=el('button','sk-chat-send','Gửi');send.type='submit';form.append(input,send);
  const note=el('p','sk-chat-note','Không nhập tên, MST, CCCD hoặc nội dung hồ sơ. Câu bạn gõ chỉ xử lý trên thiết bị.');note.id='sk-chat-privacy';
  panel.append(header,feed,shortcut,note,form);document.body.append(trigger,panel);
- let prior='', turn=0, aiReady=false, capability;
+ let prior='', priorTax='', turn=0, aiReady=false, capability;
  function scroll(){feed.scrollTop=feed.scrollHeight;}
  function add(role,text){const x=el('div','sk-chat-message '+role,text);feed.append(x);while(feed.children.length>24)feed.firstElementChild.remove();scroll();return x;}
  function link(card,row){const a=el('a','sk-chat-link','Mở mục '+row.title+' ↗');a.href=row.route;card.append(a);}
@@ -37,21 +37,44 @@
   if(open){check();if(!matchMedia('(pointer: coarse)').matches)input.focus({preventScroll:true});}else trigger.focus({preventScroll:true});
  }
  function render(q){
-  const reply=SkillHelp.converse(data,q,{previous:prior,turn:++turn});
+  const reply=SkillHelp.converse(data,q,{previous:prior,previousTax:priorTax,turn:++turn});
   if(reply.kind==='private'){add('answer',reply.text);return;}
   add('question',q);
+  if(reply.resetContext){prior='';priorTax='';}
+  if(reply.kind==='compare-tax'){
+   const card=add('answer',reply.text);
+   for(const row of reply.rows)link(card,row);
+   scroll();return;
+  }
+  if(reply.kind==='coaching'){
+   const card=add('answer','');card.append(el('p','',reply.text));
+   card.append(el('p','',reply.teacher));
+   link(card,{title:'Lớp cô và trò',route:'/lop-van-ban.html#'+reply.id});
+   scroll();return;
+  }
+  if(reply.kind==='feedback'){
+   const card=add('answer','');card.append(el('p','',reply.text));
+   const item=reply.rows[0];
+   if(item){
+    prior=item.id;priorTax=item.variant||'';
+    const row=item.id==='quyet-toan'&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
+    link(card,row);
+   }
+   scroll();return;
+  }
   if(reply.kind!=='topic'){
    if(reply.kind!=='unknown'||!legalCard(q,null))add('answer',reply.text);
    scroll();return;
   }
   const results=reply.rows, intent=reply.intent;
-  prior=results[0].id;
+  prior=results[0].id;priorTax=results[0].variant||'';
   // Respond like one conversation. Add a second route only if the user explicitly compares.
   const count=/\b(so sanh|khac nhau|ca hai|ca .* va)\b/.test(SkillHelp.fold(q))?2:1;
   for(const [i,item] of results.slice(0,count).entries()){
    const row=item.id==='quyet-toan'&&/\btndn\b/.test(SkillHelp.fold(q))?{...item,route:'/tndn'}:item;
    const card=add('answer','');card.append(el('p','',i===0?reply.text:SkillHelp.natural(row,intent,q)));link(card,row);
-   if(i===0){
+   // The optional AI knows only the shared public topic, not this tax branch.
+   if(i===0&&!row.variant){
     const enable=()=>{if(!card.isConnected)return;
     const more=el('button','sk-chat-ai','Nhờ AI giải thích thêm');more.type='button';more.title='Chỉ gửi chủ đề và mục hướng dẫn công khai tới AI, không gửi câu bạn gõ';card.append(more);
     more.addEventListener('click',async()=>{
@@ -75,5 +98,5 @@
  for(const q of ['Đăng ký MST cần file gì?','BHXH 600 nhập được chưa?','Soạn văn bản xuất Word thế nào?']){
   const b=el('button','',q);b.type='button';b.addEventListener('click',()=>render(q));shortcut.append(b);
  }
- add('answer','Chào bạn, mình đây 🙂 Bạn đang làm việc gì? Cứ kể như bình thường, mình chỉ từng bước nhé.');
+ add('answer','Chào bạn, mình đây 🙂 Bạn đang cần làm gì, hay có chỗ nào trên web chưa ổn? Cứ kể như bình thường nhé.');
 })();

@@ -111,9 +111,9 @@ for(const [dossier,body,point] of letters)for(const [label,extra,want] of letter
 const issues=[
  ['Không có tên văn bản',{dossier:''},'tên văn bản'],
  ['Tên văn bản toàn khoảng trắng',{dossier:' \n\t '},'tên văn bản'],
- ['Tên hồ sơ hợp đồng không xác định',{dossier:'Hợp đồng chưa rõ tên'},'chưa'],
+ ['Tên hồ sơ hợp đồng không xác định',{dossier:'Hợp đồng chưa rõ tên'},'ghi tên văn bản cụ thể'],
  ['Thông báo chưa xác định cơ quan nhận',{notice:'ABC-13/ME'},'đối chiếu'],
- ['Mã mẫu bắt buộc ở nội dung',{body:'Điền mẫu bắt buộc của cơ quan theo yêu cầu.'},'chưa'],
+ ['Mã mẫu bắt buộc ở nội dung',{body:'Điền mẫu bắt buộc của cơ quan theo yêu cầu.'},'mã mẫu hoặc số thông báo của cơ quan nhận'],
  ['Mã thuế 9 chữ số',{taxId:'123456789'},'mã số thuế'],
  ['Mã thuế 11 chữ số',{taxId:'12345678901'},'mã số thuế'],
  ['Mã thuế thiếu hậu tố chi nhánh',{taxId:'0123456789-00'},'mã số thuế'],
@@ -147,7 +147,7 @@ const issues=[
  ['Định dạng dạng chuỗi sai hoa/thường',{format:'DOCX'},'không có mẫu Excel'],
  ['Định dạng kiểu dữ liệu sai',{format:{}},'không có mẫu Excel'],
  ['Dòng chức danh vượt giới hạn',{signRole:'A'.repeat(151)},'chức danh'],
- ['Giấy ủy quyền không được biến thành công văn',{dossier:'Công văn lập giấy ủy quyền nhận hộ'},'chưa'],
+ ['Giấy ủy quyền không được biến thành công văn',{dossier:'Công văn lập giấy ủy quyền nhận hộ'},'mã mẫu hoặc số thông báo của cơ quan nhận'],
  ['Thông báo hóa đơn điều chỉnh chưa cho phép xuất trực tiếp',{dossier:'Công văn làm việc',notice:'04/SS-HĐĐT'},'đối chiếu','invoice']
 ];
 for(const [scenario,extra,check,want] of issues)

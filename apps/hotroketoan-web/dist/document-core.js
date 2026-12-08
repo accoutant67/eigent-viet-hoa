@@ -43,9 +43,23 @@ const DocumentDraft=(()=>{
  const invoiceRules='https://vanban.chinhphu.vn/?docid=219006&pageid=27160';
  const invoiceGate=/(?:\b04\s*[/.-]\s*ss\s*[- ]?\s*hddt\b|\b01\s*[/.-]\s*tb\s*[- ]?\s*(?:bstt|rsdt)|(?:sai sot|sua|dieu chinh|thay the|huy|ra soat)\s+(?:hoa don|hddt)|hoa don[^.\n]{0,45}\b(?:lap sai|xuat sai|bi sai|co sai sot|xuat nham|lap nham|sai thong tin|sai ngay|sai ky|sai ma so thue)\b|hddt[^.\n]{0,35}\b(?:lap sai|bi sai|sai sot)\b)/;
  function needsInvoiceCheck(text){return invoiceGate.test(fold(text));}
+ // These exact, ordinary subjects can be written without the leading document name.
+ const schedulingTitle=d=>/^(?:(?:ve viec|v\/v)\s*:?\s+)?(?:(?:de nghi|xin)\s+)?(?:doi|doi lai|lui|dieu chinh|sap xep lai) lich (?:lam viec|hop|trao doi)[.!]?$/.test(d);
+ const officialSubject=/\b(?:thu tuc|giay moi|theo (?:thong bao|quyet dinh)|cuc thue|thanh tra|kiem tra thue|hoa don|bhxh|hop dong lao dong|mau\s+(?:so|bat buoc)|phu luc\s+(?:[ivx]+|\d+))\b/;
+ const schedulingAlias=(title,body)=>schedulingTitle(title)&&category(body)==='unknown'&&!officialSubject.test(body);
+ function schedulingBody(raw,kind,dossier){
+  if(kind!=='letter'||!schedulingAlias(fold(dossier),fold(raw)))return raw;
+  // With a bare reason and an exact scheduling subject, repeat only the submitted subject.
+  if(/^bận[.!]?$/iu.test(raw.trim())){
+   const goal=dossier.replace(/^(?:(?:về việc|v\/v)\s*:?\s+)?(?:(?:đề nghị|xin)\s+)?/iu,'').replace(/[.!]$/,'').trim().toLocaleLowerCase('vi');
+   return 'Do có việc bận, kính đề nghị xem xét '+goal+'.';
+  }
+  // Only rephrase an explicit appended request, never infer a date or promise the change is approved.
+  return raw.replace(/[,;]\s*xin (?=(?:dời|đổi|lùi|điều chỉnh|sắp xếp lại) lịch\b)/iu,'. Đề nghị xem xét ');
+ }
  function selectRequest(dossier,body=''){
   const d=fold(dossier), detail=fold(body), both=d+' '+detail;
-  if(!/^cong van(?:\s|$)/.test(d)||/mau\s+(?:so|bat buoc)|form\s+\d|phu luc\s+(?:[ivx]+|\d+)\b/.test(both)||needsInvoiceCheck(both)||gates.test(detail)||classify('letter',dossier).kind==='prescribed')return 'prescribed';
+  if((!/^cong van(?:\s|$)/.test(d)&&!schedulingAlias(d,detail))||/mau\s+(?:so|bat buoc)|form\s+\d|phu luc\s+(?:[ivx]+|\d+)\b/.test(both)||needsInvoiceCheck(both)||gates.test(detail)||classify('letter',dossier).kind==='prescribed')return 'prescribed';
   return /giai trinh/.test(d)?'explanation':'letter';
  }
  const endSentence=s=>/[.!?…;:]$/.test(s)?s:s+'.';
@@ -217,10 +231,16 @@ const DocumentDraft=(()=>{
   return true;
  }
  function makeRequest(x){
-  if(!clean(x?.dossier))throw Error('Nhập tên văn bản cần soạn.');
-  if(clean(x.notice)||needsInvoiceCheck(x.dossier+' '+x.body))throw Error('Cần đối chiếu thông báo, thủ tục và mẫu đang áp dụng trước khi xuất. Web không dùng công văn chung thay thế.');
+  const askTitle='Ghi tên văn bản cụ thể, ví dụ “Dời lịch làm việc” hoặc “Công văn đề nghị bổ sung chứng từ”.';
+  const askOfficial='Ghi tên thủ tục và nhập mã mẫu hoặc số thông báo của cơ quan nhận để đối chiếu trước khi xuất.';
+  if(!clean(x?.dossier))throw Error(askTitle);
+  if(clean(x.notice))throw Error('Đã có mã mẫu hoặc số thông báo. Ghi thêm tên thủ tục cơ quan nhận yêu cầu để đối chiếu thông báo trước khi xuất.');
+  if(needsInvoiceCheck(x.dossier+' '+x.body))throw Error('Nhập mã mẫu hoặc số thông báo của cơ quan thuế để đối chiếu thông báo trước khi xuất.');
   const kind=selectRequest(x.dossier,x.body);
-  if(kind==='prescribed')throw Error('Chưa có mẫu đã đối chiếu cho yêu cầu này. Web không tự lấy công văn chung thay thế.');
+  if(kind==='prescribed'){
+   const both=fold(x.dossier+' '+x.body);
+   throw Error(gates.test(both)||category(both)!=='unknown'||officialSubject.test(both)?askOfficial:askTitle);
+  }
   if(!output(kind,x.dossier,x.format).direct)throw Error('Công văn này có thể xuất Word hoặc PDF, không có mẫu Excel phù hợp.');
   const taxId=short(x.taxId,'mã số thuế',14), address=short(x.address,'địa chỉ công ty',450);
   if(!/^\d{10}(?:-\d{3})?$/.test(taxId))throw Error('Kiểm tra lại mã số thuế: nhập 10 chữ số hoặc 10 số-3 số.');
@@ -228,7 +248,7 @@ const DocumentDraft=(()=>{
   const issued=short(x.date,'ngày lập văn bản',10);date(issued);
   const body=short(x.body,'nội dung',8000), enclosures=clean(x.enclosures);
   if(enclosures.length>700)throw Error('Danh sách hồ sơ kèm theo quá dài.');
-  return prepare({...x,kind,confirmed:true,taxId,address,place,body:administrativeBody(body,{kind,enclosures,company:short(x.company,'tên công ty',180)})});
+  return prepare({...x,kind,confirmed:true,taxId,address,place,body:administrativeBody(schedulingBody(body,kind,x.dossier),{kind,enclosures,company:short(x.company,'tên công ty',180)})});
  }
  function classify(kind,dossier){
   const k=Object.hasOwn(routes,kind)?kind:'prescribed',d=fold(dossier);
@@ -399,6 +419,7 @@ const DocumentDraft=(()=>{
    return {kind:/giai trinh/.test(title)?'explanation':'letter',companion:true,titled:false};
   if(hasChecklist||clean(x.notice)||routing(x)==='invoice'||needsInvoiceCheck(title+' '+text)||gates.test(text)||category(title)!=='unknown'
    ||/\b(?:khai bo sung|quyet toan thue|hoan thue|bao hiem|dang ky|cap phep|nha nuoc cap)\b/.test(title))return null;
+  if(schedulingAlias(title,text))return {kind:'letter',companion:false,titled:false};
   if(/^(?:cong van|van ban|giai trinh|de nghi|xin)\b/.test(title))return {kind:/giai trinh/.test(title)?'explanation':'letter',companion:false,titled:false};
   if(/^(?:thong bao|bao cao|thu moi|to trinh|bien ban)\b/.test(title))return {kind:'letter',companion:false,titled:true};
   return null;
@@ -413,7 +434,7 @@ const DocumentDraft=(()=>{
   if(address.length>450||enclosures.length>700)throw Error('Địa chỉ hoặc danh sách tài liệu vượt giới hạn.');
   const place=short(x.place,'địa danh lập văn bản',80), issued=short(x.date,'ngày lập văn bản',10);date(issued);
   const details=g.kind==='explanation'?explanationDetails(x):{};
-  const prose=administrativeBody(body,{...g,enclosures,company,details});
+  const prose=administrativeBody(schedulingBody(body,g.kind,title),{...g,enclosures,company,details});
   const draft=prepare({...x,dossier:'Công văn trao đổi',kind:g.kind,confirmed:true,company,body:prose,place,taxId,address});
   return {...draft,dossier:title,companion:g.companion,titled:g.titled,review:[...chronologyNotes([body,...Object.values(details)].join('\n')),...explanationReview(body,details,g.companion)],
    draftNumber:/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
