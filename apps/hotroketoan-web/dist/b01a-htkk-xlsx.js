@@ -231,6 +231,11 @@ const B01aHtkkXlsx=(()=>{
         if(/%|‰|‱/.test(unit)||[...unit.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
           /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(unit))
          kind='wrongMonetaryUnit';
+        else if(visibleName==='01-1'&&/^[JK]36$/.test(addr)&&/^-[1-9]\d*$/.test(v??'')){
+         const sections=fmt.split(';').map(x=>x.trim());
+         if(sections.length>=2&&/^[#0,]+$/.test(sections[0])&&sections[1]===sections[0])
+          kind='hiddenTaxSign';
+        }
        }
       }
     }
