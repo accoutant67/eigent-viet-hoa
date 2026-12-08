@@ -104,11 +104,11 @@ out.onclick=()=>{
  }catch(e){$('bank-status').textContent=e.message;}
 };
 // Independent balance control: no reuse of the filtered collections-only feed.
-let balanceRevision=0, balanceDemo=false;
+let balanceRevision=0, balanceDemo=false, latestBalance=null;
 const amountIds=['bank-balance-start','bank-balance-end'];
 const balanceConfirm=$('bank-balance-confirm'),balanceFile=$('bank-balance-file');
-const balanceStatus=$('bank-balance-status'),balanceTarget=$('bank-balance-result');
-function resetBalance(){balanceRevision++;balanceTarget.replaceChildren();balanceStatus.textContent='Chưa kiểm.';}
+const balanceStatus=$('bank-balance-status'),balanceTarget=$('bank-balance-result'),balanceExport=$('bank-balance-export');
+function resetBalance(){balanceRevision++;latestBalance=null;balanceExport.disabled=true;balanceTarget.replaceChildren();balanceStatus.textContent='Chưa kiểm.';}
 function leaveBalanceDemo(keep=null){
  if(balanceDemo)for(const key of amountIds)if(key!==keep)$(key).value='';
  balanceDemo=false;
@@ -138,10 +138,30 @@ $('bank-balance-run').onclick=async()=>{
    balanceTarget.append(ul);balanceStatus.textContent='Không tính số dư khi còn lỗi dòng nguồn.';return;
   }
   balanceStatus.textContent=(balanceDemo?'Giả lập: ':'')+(r.ok?'Khớp số học; không xác nhận tính đầy đủ của sao kê.':'Lệch số dư. Kiểm tra khoản thiếu, ghi trùng hoặc số dư đã nhập.');
+  const amounts=balanceAmounts(r);
   const ul=node('ul',null);
-  for(const [label,value] of [['Đầu kỳ',r.start],['Tiền vào',r.totals.VAO],['Tiền ra chưa tính phí riêng',r.totals.RA],['Phí riêng',r.totals.PHI],['Cuối kỳ tính lại',r.calculated],['Cuối kỳ theo sao kê',r.end],['Chênh lệch (theo sao kê trừ tính lại)',r.difference]])ul.append(node('li',label+': '+format.format(value)+' VND'));
+  for(const [label,value] of amounts)ul.append(node('li',label+': '+format.format(value)+' VND'));
+  if(!balanceDemo){latestBalance={r,amounts};balanceExport.disabled=false;}
   balanceTarget.append(node('p',r.count+' giao dịch'),ul);
  }catch(e){if(token===balanceRevision)balanceStatus.textContent=e.message;}
+};
+const balanceAmounts=r=>[['Đầu kỳ',r.start],['Tiền vào',r.totals.VAO],
+ ['Tiền ra chưa tính phí riêng',r.totals.RA],['Phí riêng',r.totals.PHI],
+ ['Cuối kỳ tính lại',r.calculated],['Cuối kỳ theo sao kê',r.end],
+ ['Chênh lệch (theo sao kê trừ tính lại)',r.difference]];
+balanceExport.onclick=()=>{
+ if(!latestBalance||!balanceConfirm.checked||balanceDemo)return;
+ const {r,amounts}=latestBalance;
+ try{
+  BankFrame.save(r.ok?'soat_xet_so_du_sao_ke.xlsx':'soat_xet_so_du_sao_ke_CON_LECH.xlsx',{
+   'So du sao ke':[['Chỉ tiêu','Giá trị','Đơn vị'],
+    ...amounts.map(([label,value])=>[label,value,'VND']),
+    ['Số giao dịch đã tính',r.count,'dòng'],
+    ['Kết quả',r.ok?'Khớp số học':'Còn lệch số dư'],
+    ['Giới hạn','Không xác nhận tính đầy đủ của sao kê; không khóa sổ hoặc nộp hồ sơ.'],
+    ['Độ chính xác','Số vượt 15 chữ số lưu dưới dạng Văn bản để giữ nguyên giá trị.']]
+  });
+ }catch(e){balanceStatus.textContent=e.message;}
 };
 $('bank-balance-demo').onclick=()=>{
  balanceDemo=true;$('bank-balance-file').value='';globalThis.WorkDraftFiles?.note('bank-balance-file',[]);$('bank-balance-start').value='1000000';$('bank-balance-end').value='1500000';$('bank-balance-confirm').checked=true;$('bank-balance-run').click();

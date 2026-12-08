@@ -1,7 +1,7 @@
 'use strict';
 // Only formats new bank review workbooks. Uploaded workbooks and result values are never modified.
 const BankFrame=(()=>{
- const widths={'Sao ke':[23,26,22],'Cong no':[23,26,22],'Kiem so du':[23,18,22],'Doi chieu':[12,36,26,18,16,24,23],'Pham vi':[78],'Truy vet':[12,18,33,24,17,19,28,28]};
+ const widths={'So du sao ke':[46,59,18],'Sao ke':[23,26,22],'Cong no':[23,26,22],'Kiem so du':[23,18,22],'Doi chieu':[12,36,26,18,16,24,23],'Pham vi':[78],'Truy vet':[12,18,33,24,17,19,28,28]};
  const textCols={'Sao ke':['A','B'],'Cong no':['A','B'],'Kiem so du':['A','B'],'Doi chieu':['C','F'],'Truy vet':['F','G','H']};
  const edge=['left','right','top','bottom'].map(x=>`<${x} style="thin"><color rgb="FFBDD2E0"/></${x}>`).join('');
  function save(filename,tables,{blank=false}={}){
@@ -12,7 +12,7 @@ const BankFrame=(()=>{
    sh['!cols']=cols.map(wch=>({wch}));
    const rowCount=blank?25:tables[name].length;
    if(blank)sh['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:24,c:cols.length-1}});
-   sh['!rows']=Array.from({length:rowCount},(_,i)=>({hpt:i===0?26:name==='Doi chieu'?25:21}));
+   sh['!rows']=Array.from({length:rowCount},(_,i)=>({hpt:i===0?26:name==='So du sao ke'?33:name==='Doi chieu'?25:21}));
    if(name==='Doi chieu'&&rowCount>1)sh['!autofilter']={ref:sh['!ref']};
   }
   const zip=XLSX.CFB.read(new Uint8Array(XLSX.write(book,{type:'array',bookType:'xlsx'})),{type:'array'});
