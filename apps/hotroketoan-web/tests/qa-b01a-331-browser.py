@@ -176,8 +176,62 @@ try:
         with closing(verify(mode,'missing','Không thấy sai lệch',use=False)) as w:
           data=list(w['B01a'].values)[1:]
           assert len(data)==22 and all(row[0]=='Khớp' for row in data)
+    # Independently calculated: A owes 60m at opening, pays 30m in advance at close;
+    # B pays 22m in advance at opening, owes 90m at close. Netting masks four cells.
+    for option in ('gross','net','missing','hidden','dup','balance-missing','period','disabled'):
+      net=option in ('net','disabled')
+      wf=load_workbook(d/'supplier-gross.xlsx');sh=wf['01']
+      sh['G7']='ĐƠN VỊ TEST GIẢ LẬP';sh['G8']='0123456701';sh['J3']='Tại ngày 31 tháng 12 năm 2025'
+      for col,cash,debit,credit,equity in [('W',120,60,22,158),('R',195,90,30,255)]:
+        vals=[(40,cash),(46,debit-credit if net else debit),(47,debit-credit if net else debit),
+              (66,cash+debit-(credit if net else 0)),(68,0 if net else credit),(70,0 if net else credit),
+              (79,equity),(80,equity),(87,equity+(0 if net else credit))]
+        for i in range(40,88):
+          if type(sh['N'+str(i)].value) is int:sh[col+str(i)]=0
+        for i,value in vals:sh[col+str(i)]=value*m
+      bf=d/('customers-b01-'+option+'.xlsx');wf.save(bf);wf.close()
+      ef=bank(d,'customers-evidence-'+option)
+      if option!='missing':
+        w=load_workbook(ef);sh=w.create_sheet('SoDoiChieu131')
+        sh.append(['mst','tu_ngay','den_ngay','che_do','tien_te','tai_khoan','ma_kh','no_dau','co_dau','no_cuoi','co_cuoi','tham_chieu_so','nguoi_ra_soat'])
+        scope=['0123456701','2025-01-01','2025-12-31','TT133','VND','131']
+        sh.append([*scope,'000A',60*m,0,0,30*m,'SC-131-A','RA1'])
+        sh.append([*scope,'000B',0,22*m,90*m,0,'SC-131-B','RA1'])
+        if option=='hidden':sh.sheet_state='hidden'
+        if option=='dup':sh['G3']='000a'
+        if option=='balance-missing':sh['I2']=None
+        if option=='period':sh['B2']='2024-01-01'
+        w.save(ef);w.close()
+      f('b01').set_input_files(bf);f('nkc').set_input_files(j);f('evidence').set_input_files(ef)
+      expect(f('save')).to_be_disabled()
+      expect(f('with-131')).not_to_be_checked()
+      if option=='gross':page.get_by_text('So số dư khách hàng TK 131 (tùy chọn)',exact=True).click()
+      f('with-131').set_checked(option!='disabled');f('confirm').check();f('run').click()
+      note={'gross':'Không thấy sai lệch','net':'Có 4 sai lệch','disabled':'Không thấy sai lệch',
+            'hidden':'phải hiển thị','missing':'cần 1–1.000','dup':'không hợp lệ hoặc trùng',
+            'balance-missing':'cần số nguyên','period':'cùng MST'}[option]
+      expect(f('status')).to_contain_text(note)
+      if option not in ('gross','net','disabled'):
+        expect(f('save')).to_be_disabled()
+        continue
+      with page.expect_download() as dl:f('save').click()
+      with closing(load_workbook(BytesIO(dl.value.path().read_bytes()),read_only=True,data_only=True)) as w:
+        assert all(r[0]=='Khớp' for r in list(w['B01a'].values)[1:])
+        if option=='disabled':
+          assert 'B01aDoiChieu131' not in w
+          expect(f('result')).to_contain_text('[131]/[312] chưa đối chiếu')
+          continue
+        vals=list(w['B01aDoiChieu131'].values)[1:]
+        assert tuple(r[3] for r in vals)==(60*m,22*m,90*m,30*m)
+        assert tuple(r[4] for r in vals)==((-22*m,-22*m,-30*m,-30*m) if net else (0,0,0,0))
+        assert [r[5].split()[0] for r in vals]==['01!W47','01!W70','01!R47','01!R70']
+        assert [r[:2] for r in list(w['NguonTK131'].values)[1:]]==[('SoDoiChieu131!2','000A'),('SoDoiChieu131!3','000B')]
+    f('with-131').check()
+    with page.expect_download() as dl:f('blank').click()
+    with closing(load_workbook(BytesIO(dl.value.path().read_bytes()),read_only=True)) as w:
+      assert [r[6] for r in w['SoDoiChieu131'].values]==['ma_kh']
     assert not faults and not outside,(faults,outside)
     b.close()
-    print('23 browser cases, including 9 sign cases [136]/[152] and 9 Excel workbooks re-read')
+    print('32 browser cases, including 9 for TK 131; 13 Excel workbooks re-read')
 finally:
   srv.shutdown()

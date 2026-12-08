@@ -7,6 +7,7 @@ const B01aHtkkXlsx=(()=>{
   66:['200','TỔNG CỘNG TÀI SẢN (200=110+120+130+140+150+160+170+180)'],
   68:['300','I. Nợ phải trả'],79:['400','II. Vốn chủ sở hữu'],
   87:['500','TỔNG CỘNG NGUỒN VỐN (500=300+400)']};
+ const customerLines={47:['131','1. Phải thu của khách hàng'],70:['312','2. Người mua trả tiền trước']};
  const supplierLines={48:['132','2. Trả trước cho người bán'],69:['311','1. Phải trả người bán']};
  const codes={
   40:'110',41:'120',42:'121',43:'122',44:'123',45:'124',46:'130',47:'131',48:'132',49:'133',50:'134',
@@ -41,7 +42,7 @@ const B01aHtkkXlsx=(()=>{
   return m?iso(m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')):null;
  }
  function formatCheck(records,spec){
-  const selected={...formRows,...(spec.readSupplier?supplierLines:{})};
+  const selected={...formRows,...(spec.readSupplier?supplierLines:{}),...(spec.readCustomer?customerLines:{})};
   const raw=ref=>records.get(ref);
   const value=ref=>raw(ref)?.v;
   const trace=addresses=>addresses.map(a=>spec.path+'!'+a);
@@ -142,7 +143,7 @@ const B01aHtkkXlsx=(()=>{
    differences:checks.filter(c=>!c.ok).length,bank:'NOT_CHECKED',
    statementCash:'[110] là tổng tiền và tương đương tiền, không phải số dư một ngân hàng.'};
  }
- async function decode(file,{expectedTaxId,expectedClosingDate,readB03Direct=false,readB02=false,readSupplier=false},helpers){
+ async function decode(file,{expectedTaxId,expectedClosingDate,readB03Direct=false,readB02=false,readSupplier=false,readCustomer=false},helpers){
   if(!file||!/^.+\.xlsx$/i.test(file.name)||!file.size||file.size>maxima)
    throw Error('Chỉ đọc bản Excel .xlsx, tối đa 5 MiB. Tệp .xls chưa được hỗ trợ ở đây.');
   const bytes=await file.arrayBuffer();
@@ -218,7 +219,7 @@ const B01aHtkkXlsx=(()=>{
   }
   const records=await readPart(path);
   const header=['G7','G8','J3'].some(c=>records.get(c)?.f)?await readPart(part('Header',false)):null;
-  const result=formatCheck(records,{expectedTaxId,expectedClosingDate,name:file.name,path,header,readSupplier});
+  const result=formatCheck(records,{expectedTaxId,expectedClosingDate,name:file.name,path,header,readSupplier,readCustomer});
   if(readB02){
    const b02=await readPart(part('01-1',true));
    const b02Header=['E4','E5','F3'].some(c=>b02.get(c)?.f!==undefined)?header??await readPart(part('Header',false)):null;
