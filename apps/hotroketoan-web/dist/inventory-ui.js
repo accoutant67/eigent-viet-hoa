@@ -14,6 +14,26 @@
   }};
   const rows=await XlsxWorkflow.readRows(file,{reader});
   const clean=v=>String(v??'').trim().normalize('NFC');
+  // Accept either the legacy first-row schema or the exact framed template.
+  // Preserve indices so validation and the audit report cite the physical Excel row.
+  const isMovement=fields.includes('so_ct');
+  const pre=isMovement?[
+    ['PHÁT SINH NHẬP XUẤT'],
+    ['Ngày ghi dạng YYYY-MM-DD. Mã hàng và số chứng từ giữ nguyên số 0 đầu.'],
+    ['Chọn NHAP hoặc XUAT. Số dòng là số nguyên dương; không dùng ngày hoặc %.'],
+    ['Ngày chứng từ','Số chứng từ','Dòng số','Mã hàng','Đơn vị tính','Nhập / Xuất','Số lượng']
+   ]:[
+    ['TỒN ĐẦU VÀ KIỂM KÊ'],
+    ['Mã mới: ghi tồn đầu bằng 0.'],
+    ['Chưa kiểm kê: để trống cột tồn kiểm kê.'],
+    ['Mã hàng','Đơn vị tính','Số lượng tồn đầu','Tồn kiểm kê (nếu có)']
+   ];
+  if(clean(rows[0]?.[0])===pre[0][0]){
+   if(nativeName!==(isMovement?'NhapXuat':'TonDau')||!pre.every((p,i)=>
+    Array.isArray(rows[i])&&p.every((v,j)=>clean(rows[i][j])===v)&&!rows[i].slice(p.length).some(v=>clean(v))))
+    throw Error(label+': dòng 1–4 của mẫu gốc đã đổi. Chỉ nhập số liệu từ dòng 6; giữ nguyên phần hướng dẫn và tên sheet.');
+   rows.fill([],0,4);
+  }
   const head=rows.findIndex(r=>r.some(v=>clean(v)));
   const cols=fields.map(field=>[field,rows[head].findIndex(v=>clean(v).toLowerCase()===field)]);
   if(cols.some(([,i])=>i<0))return rows; // Main schema validator reports the exact missing column.
@@ -59,7 +79,5 @@
   reset();const job=seq, period=$('inv-period').value;status.textContent='Đang đối chiếu…';
   try{const inputs=await Promise.all([readSource(files['inv-opening'],['ma_hang'],['ton_dau','ton_cuoi_doi_chieu'],'Tồn đầu'),readSource(files['inv-moves'],['ma_hang','so_ct'],['so_luong'],'Nhập xuất')]);if(seq===job)show(inputs,period);}catch(e){if(seq===job)status.textContent=e.message;}
  };
- $('inv-opening-sample').onclick=()=>XlsxWorkflow.save('Mau-kho-ton-dau.xlsx',{TonDau:[Inventory.definitions[0]]});
- $('inv-moves-sample').onclick=()=>XlsxWorkflow.save('Mau-kho-nhap-xuat.xlsx',{NhapXuat:[Inventory.definitions[1]]});
- $('inv-save').onclick=()=>{if(!result)return;const book=XLSX.utils.book_new();for(const [name,table] of result.tables){const sheet=XLSX.utils.aoa_to_sheet(table);XLSX.utils.book_append_sheet(book,sheet,name);}XLSX.writeFile(book,'Doi-chieu-kho-'+result.period+'.xlsx');};
+ $('inv-save').onclick=()=>{if(!result)return;const book=XLSX.utils.book_new();for(const [name,table] of result.tables){const sheet=XLSX.utils.aoa_to_sheet(table);const widths={NhapXuatTon:[16,12,15,13,13,15,17,14,24],DongDaTinh:[13,15,16,12,16,12,12,14,14],CanRa:[13,12,16,63],PhamVi:[32,80]};sheet['!cols']=widths[name].map(wch=>({wch}));if(name!=='PhamVi'&&table.length>1)sheet['!autofilter']={ref:sheet['!ref']};XLSX.utils.book_append_sheet(book,sheet,name);}XLSX.writeFile(book,'Doi-chieu-kho-'+result.period+'.xlsx');};
 })();
