@@ -96,20 +96,11 @@ save.addEventListener('click',()=>{
  if(!rendered||!confirm.checked)return;
  const {scope,checks,movements}=rendered;
  try{
-  XlsxWorkflow.save('kiem-bctc-'+scope.den_ngay+'.xlsx',{
+  BctcReportFrame.save('kiem-bctc-'+scope.den_ngay+'.xlsx',{
      PhamVi:[['Phạm vi','Giá trị'],...core.head.map(k=>[k,scope[k]]),
       ['Giới hạn','Chỉ soát xét các phép kiểm đã nêu; không ký, nộp, sửa báo cáo hoặc tệp nguồn.']],
-     TongHoa:[summaryHead,...checks.map(marks)],GiaoDich:[detailHead,...movements.map(pair)]
+     TongHoa:[summaryHead,...checks.map(marks)],GiaoDich:[detailHead,...(movements.length?movements.map(pair):[['','Không có giao dịch trong phạm vi đã xác nhận.','','','','','','','','']])]
   });
  }catch(e){status.textContent='Chưa xuất được Excel: '+e.message;}
-});
-for(const k of kinds)$(k+'-blank').addEventListener('click',()=>{
- const tables={};
- for(const [sheet,heads] of Object.entries(core.specs[k])){
-  tables[sheet]=[heads];
-  if(sheet==='TamDoiChieu')tables[sheet].push(...core.keys.map(x=>[x,'','']));
- }
- try{XlsxWorkflow.save('mau-trang-'+k+'-kiem-bctc.xlsx',tables);}
- catch(e){status.textContent='Chưa tải được mẫu: '+e.message;}
 });
 })();
