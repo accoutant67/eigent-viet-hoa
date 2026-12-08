@@ -65,7 +65,7 @@ function analyze(invoiceCsv,paymentCsv,cutoff,csv){
  });
  const lookup=new Map(invoices.map(x=>[x.id.toUpperCase(),x]));
  let omittedPayments=0,omittedInvoices=0;
- const paymentTrace=[],futureInvoices=[];
+ const paymentTrace=[],futureInvoices=[], byInvoiceAndDay=new Map();
  const badPay=(p,reason)=>errors.push({source:'Khoản thu',line:p.line,reason});
  for(const p of payments){
   const linked=lookup.get(p.invoice.toUpperCase());
@@ -74,8 +74,27 @@ function analyze(invoiceCsv,paymentCsv,cutoff,csv){
   const included=p.received<=asOf;
   paymentTrace.push({...p,canonicalInvoice:linked.id,included});
   if(!included){omittedPayments++;continue;}
-  linked.paid+=p.amount;
-  if(linked.paid>linked.amount)badPay(p,'Tổng đã thu đến ngày chốt vượt số phải thu; không tự phân bổ.');
+  if(!byInvoiceAndDay.has(linked.id))byInvoiceAndDay.set(linked.id,{linked,days:new Map()});
+  const days=byInvoiceAndDay.get(linked.id).days;
+  if(!days.has(p.received))days.set(p.received,{sum:0n,rows:[]});
+  const day=days.get(p.received);
+  day.sum+=p.amount;
+  day.rows.push(p);
+ }
+ // Identify the date when the cumulative amount first exceeds the receivable.
+ // Sheet row order is not transaction chronology; Excel has only a date here.
+ for(const {linked,days} of byInvoiceAndDay.values()){
+  for(const [,day] of [...days].sort((a,b)=>a[0]-b[0])){
+   const previous=linked.paid;
+   linked.paid+=day.sum;
+   if(linked.paid<=linked.amount)continue;
+   const first=day.rows[0], ids=day.rows.slice(0,8).map(r=>r.line).join(', ');
+   const more=day.rows.length>8?' và '+(day.rows.length-8)+' dòng cùng ngày':'';
+   badPay(first,'Tổng đã thu đến ngày chốt vượt số phải thu lần đầu vào '+first.when+
+    ' (trước ngày: '+previous+'; thu trong ngày: '+day.sum+'; phải thu: '+linked.amount+
+    ' VND). Rà các dòng '+ids+more+'; không xác định thứ tự trong ngày hoặc tự phân bổ.');
+   break;
+  }
  }
  if(errors.length)return {ok:false,errors};
  const rows=[],totals={amount:0n,paid:0n,outstanding:0n};

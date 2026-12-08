@@ -95,6 +95,9 @@
    // An uploaded, populated ledger is explicit evidence; do not silently omit it and signal no differences.
    if(ev.b02Ledger?.length&&(!$('with-b02').checked||!$('b02-ledger').checked))
     throw Error('Tệp căn cứ có dữ liệu SoDoiChieuB02. Bật Kiểm công thức B02 và xác nhận đối chiếu B02 với sổ; nếu không dùng, lưu bản sao đã bỏ sheet này.');
+   // Keep an uploaded reviewed B03 classifier from turning into a formula-only pass.
+   if(ev.classified?.length&&(!$('with-b03').checked||!$('with-class').checked))
+    throw Error('Tệp căn cứ có dữ liệu PhanLoaiB03. Bật kiểm B03 trực tiếp và đối chiếu mã dòng tiền; nếu không dùng, lưu bản sao đã bỏ sheet này.');
    const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay,readB03Direct:$('with-b03').checked,readB02:$('with-b02').checked,readSupplier:$('with-331').checked,readCustomer:$('with-131').checked},
     {...VatInput,numberFormats:XLSX.SSF.get_table(),isDateFormat:XLSX.SSF.is_date});
    if(at!==epoch)return;
