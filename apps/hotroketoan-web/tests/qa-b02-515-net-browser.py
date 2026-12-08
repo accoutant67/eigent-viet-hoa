@@ -81,23 +81,31 @@ def bank(d,name,mode='base'):
           for year,code,value in [('2025','23',3*m),('2024','23',0),('2025','24',11*m),('2024','24',4*m)]:
              if mode=='ledger-642-missing' and year=='2024' and code=='24':continue
              t.append(['0123456701',year,'TT133','VND',code,value,'FAKE-'+code+'-'+year,'KT1'])
-       if mode.startswith(('ledger-635','ledger-515','ledger-711')):
+       if mode.startswith(('ledger-635','ledger-515','ledger-711','ledger-811')):
           for year,code,value in [('2025','23',3*m),('2024','23',0),('2025','24',11*m),('2024','24',4*m),('2025','22',10*m),('2024','22',2*m)]:
              if mode=='ledger-635-missing' and year=='2024' and code=='22':continue
              if mode=='ledger-635-negative' and year=='2025' and code=='22':value=-value
              t.append(['0123456701',year,'TT133','VND',code,value,'FAKE-'+code+'-'+year,'KT1'])
-       if mode.startswith(('ledger-515','ledger-711')):
+       if mode.startswith(('ledger-515','ledger-711','ledger-811')):
           if mode == 'ledger-515-only':
              t.delete_rows(12,2)
           for year,value in [('2025',3*m),('2024',0)]:
              if mode=='ledger-515-missing' and year=='2024':continue
              if mode=='ledger-515-negative' and year=='2025':value=-value
              t.append(['0123456701',year,'TT133','VND','21',value,'FAKE-515-'+year,'KT1'])
-       if mode.startswith('ledger-711'):
+       if mode.startswith(('ledger-711','ledger-811')):
           for year,value in [('2025',5*m),('2024',m)]:
              if mode=='ledger-711-missing' and year=='2024':continue
              if mode=='ledger-711-negative' and year=='2025':value=-value
              t.append(['0123456701',year,'TT133','VND','31',value,'FAKE-711-'+year,'KT1'])
+       if mode.startswith('ledger-811'):
+          t['F16']=3*m
+          if mode=='ledger-811-only':
+             t.delete_rows(16,2)
+          for year,value in [('2025',9*m),('2024',4*m)]:
+             if mode=='ledger-811-missing' and year=='2024':continue
+             if mode=='ledger-811-negative' and year=='2025':value=-value
+             t.append(['0123456701',year,'TT133','VND','32',value,'FAKE-811-'+year,'KT1'])
        if mode=='ledger-year':t['B2']='2026'
        if mode=='ledger-mst':t['A2']='0123456700'
        if mode=='ledger-duplicate':t['E3']='01'
@@ -124,7 +132,7 @@ try:
     wrong=nkc(d,'wrongJournal',unit='ĐƠN VỊ KHÁC')
     nofoot=nkc(d,'withoutFooter',footer=False)
     unbalanced=nkc(d,'halfVoucher',imbalance=True)
-    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier','ledger-good','ledger-missing','ledger-year','ledger-mst','ledger-duplicate','ledger-date','ledger-zero','ledger-empty-value','ledger-formula','ledger-hidden','ledger-interest','ledger-interest-missing','ledger-642','ledger-642-missing','ledger-635','ledger-635-missing','ledger-635-negative','ledger-515','ledger-515-only','ledger-515-missing','ledger-515-negative','ledger-711','ledger-711-missing','ledger-711-negative')}
+    cases={k:bank(d,k,k) for k in ('base','swapped','missing','duplicate','shift','voucher','date','date-style','masked','class-good','class-omit','class-key','class-dir','class-dup','class-number','class-other','class-excluded-supplier','ledger-good','ledger-missing','ledger-year','ledger-mst','ledger-duplicate','ledger-date','ledger-zero','ledger-empty-value','ledger-formula','ledger-hidden','ledger-interest','ledger-interest-missing','ledger-642','ledger-642-missing','ledger-635','ledger-635-missing','ledger-635-negative','ledger-515','ledger-515-only','ledger-515-missing','ledger-515-negative','ledger-711','ledger-711-missing','ledger-711-negative','ledger-811','ledger-811-only','ledger-811-missing','ledger-811-negative')}
     browser=p.chromium.launch(executable_path=str(chrome.resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=browser.new_page(accept_downloads=True,viewport={'width':390,'height':840})
     faults=[];outside=[]
@@ -209,8 +217,18 @@ try:
     assert len(list(w['B02DoiChieuSo'].values))==19;w.close()
     verify('ledger-711-missing','[31] thì cần số từ sổ đã rà của cả hai năm',bfile='b02-other-reviewed.xlsx',b02=True,ledger=True,out=False)
     verify('ledger-711-negative','[31] âm ngoài phạm vi',bfile='b02-other-reviewed.xlsx',b02=True,ledger=True,out=False)
+    for mode,bfile,codes,rows in [('ledger-811','b02-loss-reviewed.xlsx',[],22),('ledger-811-only','b02-loss-shifted.xlsx',['32'],20),('ledger-811','b02-loss-shifted.xlsx',['31','32'],22)]:
+       w=verify(mode,'Có '+str(len(codes))+' sai lệch' if codes else 'Không thấy sai lệch',bfile=bfile,b02=True,ledger=True)
+       data=list(w['B02DoiChieuSo'].values)[1:]
+       want={'31':('Cần rà','2025 · B02 [31]',10*m,3*m,7*m,'01-1!J32 · SoDoiChieuB02!16 (FAKE-711-2025; KT1)'),
+             '32':('Cần rà','2025 · B02 [32]',16*m,9*m,7*m,'01-1!J33 · SoDoiChieuB02!'+('16' if mode=='ledger-811-only' else '18')+' (FAKE-811-2025; KT1)')}
+       assert len(data)==rows and [r for r in data if r[0]=='Cần rà']==[want[k] for k in codes],data
+       assert len(list(w['B02CongThuc'].values))==13 and all(r[0]=='Khớp' for r in list(w['B02CongThuc'].values)[1:])
+       assert w['B02Nguon']['C17'].value==5*m; w.close()
+    verify('ledger-811-missing','[32] thì cần số từ sổ đã rà của cả hai năm',bfile='b02-loss-reviewed.xlsx',b02=True,ledger=True,out=False)
+    verify('ledger-811-negative','[32] âm ngoài phạm vi',bfile='b02-loss-reviewed.xlsx',b02=True,ledger=True,out=False)
     assert not faults and not outside,(faults,outside)
-    print('22 Chromium scenarios, 14 real XLSX downloads reopened: J27/J28/J29/J30/J32 mismatches traced, missing/unsupported scopes held.')
+    print('27 Chromium scenarios, 17 real XLSX downloads reopened: J27/J28/J29/J30/J32/J33 mismatches traced, missing/unsupported scopes held.')
     browser.close()
 finally:
   srv.shutdown()
