@@ -354,6 +354,37 @@ const SkillHelp=(()=>{
   if(!text)return null;
   return {kind:'topic',rows:[{...row,docVariant:previous==='van-ban'?previousDoc:''}],intent:'how',short:true,text};
  }
+ // This is the scope of the site's 04/SS Word exporter, not a decision
+ // about which legal procedure the user's invoice requires.
+ function invoiceNoticeReply(data,q,previous,previousDoc){
+  const s=fold(q);
+  if(/["'“”‘’«»]/u.test(q)||/\b(?:khong phai|ko phai|cong van giai trinh|cong van gui kem|bhxh|tncn|tndn|thong tu|nghi dinh|quy dinh|dieu khoan|hieu luc)\b/.test(s))return null;
+  const named=/\b04 ss (?:hddt|hd dt)\b/.test(s);
+  const inContext=previous==='van-ban'&&previousDoc==='invoice-notice-04';
+  if(!named&&!inContext)return null;
+  const base=data.find(r=>r.id==='van-ban');
+  if(!base)return null;
+  const row={...base,title:'Mẫu 04/SS-HĐĐT trong Soạn văn bản',docVariant:'invoice-notice-04'};
+  const answer=text=>({kind:'topic',rows:[row],intent:'overview',short:true,text});
+  const scope='Web chỉ xuất Word cho bên bán, với hóa đơn điện tử thông thường chưa điều chỉnh hoặc thay thế, chỉ sai tên, địa chỉ hoặc số tiền bằng chữ, và các nội dung khác đều đúng.';
+  if(/^(?:(?:the|vay|con) )?(?:(?:file|ban|mau) (?:nay|do) )?(?:co )?(?:(?:dung de|dung) )?nop(?: duoc)?(?: chua| khong)?$/.test(s)||
+     (named&&/\b(?:nop duoc khong|nop duoc chua|dung de nop|nop dien tu)\b/.test(s)))
+   return answer('File ở đây là Word chưa ký, không thay tệp nộp điện tử. Mình không thể kết luận hồ sơ của bạn phải nộp theo thủ tục nào.');
+  if(/^(?:(?:neu|con) )?(?:sai (?:so tien bang so|ma so thue|mst)|(?:ma so thue|mst) sai)(?: thi sao| co xuat duoc khong)?$/.test(s)||
+     /^(?:neu )?da (?:thay the|dieu chinh)(?: roi)?(?: thi)? (?:xuat duoc khong|thi sao|sao)$/.test(s))
+   return answer('Trường hợp này không dùng nút xuất 04/SS-HĐĐT trên web. Phạm vi hỗ trợ chỉ gồm sai tên, địa chỉ hoặc số tiền bằng chữ khi phần còn lại đúng và hóa đơn chưa thay thế/điều chỉnh. Kiểm lại thủ tục thực tế trước khi nộp.');
+  if(/^(?:(?:neu|con) )?chi sai (?:so tien bang chu|ten nguoi mua|dia chi nguoi mua)(?: thi sao| co xuat duoc khong)?$/.test(s))
+   return answer('Web có thể điền Word chưa ký cho bên bán, nếu các nội dung khác đều đúng và đây là hóa đơn điện tử thông thường chưa điều chỉnh hoặc thay thế. Đây là giới hạn tính năng, không phải kết luận hồ sơ cần nộp.');
+  if(inContext&&/^(?:(?:the|vay|con|neu) )?(?:(?:minh|toi|em) la )?ben mua(?: thi sao| xuat duoc khong)?$/.test(s))
+   return answer('Luồng xuất Word 04/SS-HĐĐT này dành cho bên bán. Nếu bạn là bên mua, không dùng nút này để lập thay; kiểm lại thủ tục phù hợp.');
+  if(inContext&&/^(?:(?:the|vay) )?(?:(?:truong hop cua (?:minh|toi|em)|hoa don nay|file nay) )?(?:co )?du dieu kien(?: xuat)?(?: chua| khong)$/.test(s))
+   return answer('Mình chưa xem hóa đơn nên không xác nhận trường hợp này đủ điều kiện. '+scope+' Đối chiếu chứng từ trước khi chọn trên web.');
+  if(named&&/\b(?:xuat|tai|word|pdf|xml|soan|dien)\b/.test(s))
+   return answer(scope+' Kết quả là Word chưa ký, không thay tệp nộp điện tử.');
+  if(inContext&&/^(?:(?:the|vay|con) )?(?:co )?(?:xuat|tai)(?: (?:word|pdf|xml))?(?: duoc khong| duoc chua)?$/.test(s))
+   return answer(scope+' Kết quả là Word chưa ký, không thay tệp nộp điện tử.');
+  return null;
+ }
  function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
@@ -361,6 +392,8 @@ const SkillHelp=(()=>{
   if(concise)return concise;
   const correction=taxCorrection(data,q,previous);
   if(correction)return correction;
+  const notice=invoiceNoticeReply(data,q,previous,previousDoc);
+  if(notice)return notice;
   if(reply.kind==='feedback')return reply;
   const draftSaving=documentSaveReply(data,q,previous,previousDoc);
   if(draftSaving)return draftSaving;

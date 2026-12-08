@@ -164,7 +164,9 @@ const DocumentDraft=(()=>{
  }
  function administrativeBody(body,{kind='letter',companion=false,enclosures='',titled=false,company='Công ty',details={}}={}){
   const voice=/^công ty(?:\s|$)/iu.test(company)?'Công ty':company;
-  const detail=String(body??'').split(/\r?\n/).map(s=>spoken(s,voice)).filter(Boolean);
+  const evidenceMarker=/^([ \t]*)([-–•]|[1-9]\d{0,2}[.)])[ \t]+(\S.*)$/u;
+  const keepEvidenceList=kind==='letter'&&!companion&&!titled;
+  const detail=String(body??'').split(/\r?\n/).map(s=>keepEvidenceList&&evidenceMarker.test(s)?s:spoken(s,voice)).filter(Boolean);
   const out=[], requests=[];
   const explanation=kind==='explanation';
   const labels={'nguyen nhan':'docCause','anh huong':'docImpact','cach xu ly':'docHandling','xu ly':'docHandling','de nghi':'docRequest','kien nghi':'docRequest'};
@@ -178,6 +180,14 @@ const DocumentDraft=(()=>{
   for(const item of facts){
    // Notices and minutes are not correspondence; retain their submitted sequence.
    if(titled){out.push(sentence(item));continue;}
+   const bullet=keepEvidenceList&&item.match(evidenceMarker);
+   if(bullet){
+    const [,indent,marker,tail]=bullet;
+    const content=spoken(tail,voice);
+    if(content)out.push(indent+marker+' '+sentence(content));
+    else out.push(item);
+    continue;
+   }
    const [raw,ask]=splitRequest(item,kind==='letter'&&!companion);
    if(ask)requests.push(formalRequest(ask,companion,voice));
    if(!raw)continue;
