@@ -56,6 +56,7 @@ const auditedSource=async(file,{accountSheet=false}={})=>{
  if(header.length!==cols.length||new Set(header).size!==header.length||cols.some(c=>!header.includes(c)))throw Error(label+' · tiêu đề cần: '+cols.join(', ')+'.');
  const top=rows.findIndex(r=>r.some(v=>v.trim())), valid=[];
  const voucherCol=header.indexOf('chung_tu');
+ const codeCols=(accountSheet||legs?['tai_khoan']:['tai_khoan_no','tai_khoan_co']).map(key=>[key,header.indexOf(key)]);
  const moneyCols=(accountSheet?['du_no_dau','du_co_dau']:['so_tien']).map(key=>[key,header.indexOf(key)]);
  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
  const native=book.Sheets[sheetName];
@@ -67,6 +68,13 @@ const auditedSource=async(file,{accountSheet=false}={})=>{
    const address=XLSX.utils.encode_cell({r:i,c:col}), cell=native[address];
    if(cell?.t==='d'||(cell?.t==='n'&&typeof cell.z==='string'&&XLSX.SSF.is_date(cell.z)))
     throw Error(label+' · ô Excel '+address+' ('+key+'): không dùng ô ngày/giờ làm số tiền. Đối chiếu chứng từ và nhập lại số tiền đúng.');
+  }
+  for(const [key,col] of codeCols){
+   const address=XLSX.utils.encode_cell({r:i,c:col}), cell=native[address];
+   const value=row[col]?.trim();
+   if(cell?.t==='n'&&(!/^\d+$/.test(value||'')||!Number.isSafeInteger(cell.v)||
+      String(cell.v)!==value||XLSX.SSF.format(cell.z||'General',cell.v)!==value))
+    throw Error(label+' · ô Excel '+address+' ('+key+'): mã tài khoản dạng số không hiển thị đúng như giá trị gốc. Đối chiếu mã và nhập lại dưới dạng Văn bản để giữ số 0 đầu hoặc ký hiệu.');
   }
   const voucher=accountSheet?null:row[voucherCol]?.trim();
   if(voucher){

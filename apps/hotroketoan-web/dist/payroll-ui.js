@@ -109,7 +109,7 @@
  }
  $('run').onclick=run;
  $('demo').onclick=()=>{file=null;demo=true;$('file').value='';$('file-status').textContent='Đang dùng bảng lương giả lập.';$('period').value=demoPeriod;$('confirm').checked=true;return run();};
- $('sample').onclick=()=>X.save('bang_luong_gia_lap.xlsx',{[sheet]:[heads,...demoRows]});
+ $('sample').onclick=()=>PayrollFrame.blank('Mau-bang-luong-trong.xlsx',sheet,heads);
  const reportHead=['dong_excel','ma_nv','ky_luong','trang_thai',...heads.slice(2),'tong_thu_nhap','tong_khau_tru','thuc_nhan_tinh_lai','chenh_khai_bao_tru_tinh_lai','ly_do'];
  // Excel preserves numeric cells up to 15 significant digits; keep larger exact values as text.
  const exactCell=value=>/^-?\d{1,15}$/.test(value)?Number(value):value;
@@ -120,7 +120,7 @@
    ...x.invalid.map(r=>[r.rowNumber,r.employeeId,r.period,'Không tính',...amounts.map(()=>''),issues(r,rowMap)])].sort((a,b)=>a[0]-b[0]);
   for(const line of audited)line[0]=rowMap[line[0]-1];
   if(x.totals)audited.push(['','',x.period,x.scope==='partial'?'Tổng các dòng tính được':'Tổng',...amounts.map(k=>exactCell(x.totals[k])),'']);
-  X.save((isDemo?'gia_lap_':'')+'doi_chieu_luong_'+x.period+'.xlsx',{
+  PayrollFrame.save((isDemo?'gia_lap_':'')+'doi_chieu_luong_'+x.period+'.xlsx',{
    DoiChieu:[reportHead,...audited],
    GhiChu:[['Kỳ','Phạm vi','Diễn giải'],[x.period,x.scope==='partial'?'Chỉ gồm dòng tính được':'Tất cả dòng tính được',
     'Chênh = thực nhận khai báo trừ thực nhận tính lại. Số vượt 15 chữ số lưu dạng văn bản để giữ chính xác.']]

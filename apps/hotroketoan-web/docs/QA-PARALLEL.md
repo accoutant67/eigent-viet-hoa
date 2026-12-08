@@ -20,3 +20,10 @@ SKILL_TEST_JSDOM=/path/to/node_modules/jsdom node --test tests/*.test.cjs
 NODE_PATH=/path/to/node_modules node scripts/qa-document-download.cjs
 node scripts/qa-38.cjs --verify
 ```
+
+### 08/12: Mã tài khoản Excel và khung đối chiếu lương
+
+- /journal: ca độc lập 45.000 đồng cho mã `00111` (cả `00111` và `111` tồn tại trong danh mục) từng bị gán nhầm sang `111` nếu mã lưu số và dùng định dạng `00000`, dù tổng Nợ/Có vẫn cân. Nay giữ hồ sơ và chỉ đúng ô trong nhật ký hai cột, sổ nhiều chân và danh mục. Giữ nguyên mã dạng chữ và số cùng cách hiển thị. Bảy ca sau vá, tải lại XLSX ca hợp lệ.
+- /payroll: mẫu một sheet có 24 dòng nhập trống, giữ nguyên tiêu đề và kiểu văn bản của mã/kỳ; hai sheet kết quả có khung, cố định dòng đầu. Lọc chi tiết không giấu dòng tổng. Không đổi kết quả đối chiếu lương, không tạo biểu mẫu nộp thuế. Kiểm Chromium 390 px: điền lại chính mẫu tải được; mở báo cáo thấy 3.440 đồng thực nhận, lệch +1 đồng, hai dòng bị giữ và mã có số 0 đầu. Dữ liệu giả trong kiểm thử riêng, không có nút tạo thử ở bản công khai.
+
+Chạy `scripts/qa-journal-native-account.py <url>` và `scripts/qa-payroll-frames.py <url>` bằng Chromium kiểm thử. Dùng `--draft` cho nhánh nội bộ có kiểm thử demo cũ; không dùng khi kiểm web công khai.
