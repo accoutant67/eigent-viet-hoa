@@ -5,8 +5,9 @@
  const mk=(t,x)=>{const n=document.createElement(t);n.textContent=x;return n;};
  const pretty=x=>typeof x==='bigint'?fmt.format(x):x??'';
  function clear(){epoch++;current=null;save.disabled=true;run.disabled=false;result.replaceChildren();status.textContent='Chưa kiểm.';}
- labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;$('class-full').checked=false;$('b02-ledger').checked=false;clear();}));
+ labels.forEach(n=>$(n).addEventListener('change',()=>{confirmed.checked=false;$('class-full').checked=false;$('b02-ledger').checked=false;$('with-331').checked=false;clear();}));
  confirmed.addEventListener('change',clear);
+ $('with-331').addEventListener('change',clear);
  $('with-b02').addEventListener('change',()=>{$('b02-ledger').checked=false;clear();});
  $('b02-ledger').addEventListener('change',clear);
  $('with-b03').addEventListener('change',()=>{$('with-class').checked=false;$('class-full').checked=false;clear();});
@@ -21,14 +22,14 @@
   if(z.entries.some(p=>/vbaProject|macrosheet|externalLinks|connections\.xml|^_xmlsignatures|^xl\/embeddings\//i.test(p)))
    throw Error('Không đọc tệp ký, có macro, dữ liệu ngoài hoặc tệp nhúng.');
   const tables=await VatInput.getSheets(asFile);
-  const native=XLSX.read(bytes,{type:'array',raw:true,cellNF:true,cellHTML:false,cellFormula:false,cellText:true});
+  const native=XLSX.read(bytes,{type:'array',raw:true,cellNF:true,cellHTML:false,cellFormula:true,cellText:true});
   return {tables,native};
  }
  async function bankRead(file){
   const data=await loaded(file), found=r.evidence(data.tables);
   for(const sh of data.tables){
-   const t=data.native.Sheets[sh.name], cols=r.specs[sh.name]??(sh.name===r.b02Sheet?r.b02Cols:sh.name===r.fxSheet?r.fxCols:r.classCols);
-   if([r.b02Sheet,r.fxSheet].includes(sh.name)&&data.native.Workbook?.Sheets?.[data.native.SheetNames.indexOf(sh.name)]?.Hidden)throw Error(sh.name+': sheet căn cứ phải hiển thị.');
+   const t=data.native.Sheets[sh.name], cols=r.columns(sh.name);
+   if([r.b02Sheet,r.fxSheet,r.supplierSheet].includes(sh.name)&&data.native.Workbook?.Sheets?.[data.native.SheetNames.indexOf(sh.name)]?.Hidden)throw Error(sh.name+': sheet căn cứ phải hiển thị.');
    if(!t)throw Error('Không kiểm được kiểu dữ liệu của sheet '+sh.name+'.');
    for(let i=1;i<sh.rows.length;i++){
     const row=sh.rows[i];
@@ -36,7 +37,8 @@
     for(const [j,k] of cols.entries()){
      const addr=XLSX.utils.encode_cell({r:i,c:j}),cell=t[addr],v=String(row[j]??'').trim();
      const loc=sh.name+'!'+addr;
-     if(sh.name==='SoDu'||k==='so_tien'||k==='dong_nhat_ky'||k==='so_vnd'){
+     if(sh.name===r.supplierSheet&&(cell?.f||cell?.F))throw Error(loc+': không dùng công thức trong căn cứ TK 331.');
+     if(r.supplierMoney.includes(k)||sh.name==='SoDu'||k==='so_tien'||k==='dong_nhat_ky'||k==='so_vnd'){
       const style=cell?.z??'General';
       if(cell?.t!=='n'||!Number.isSafeInteger(cell.v)||String(cell.v)!==v||!(/^(?:General|[#0, ]+(?:\.0+)?)$/i.test(style))||XLSX.SSF.is_date(style))
        throw Error(loc+': cần số nguyên đúng dạng, không dùng ô ngày, ngoại tệ hay số hiển thị đã làm tròn.');
@@ -59,6 +61,7 @@
   const j=JournalS03a.read(sh.rows,{book:native,sheet:t,sheetName:sh.name,filename:file.name,X:XLSX,anchor:at});
   return {...j,entity:units[0],year:years[0],name:file.name,sheet:sh.name};
  }
+ const supplierCols=['Dòng nguồn','Mã nhà cung cấp','Dư Nợ đầu năm','Dư Có đầu năm','Dư Nợ cuối năm','Dư Có cuối năm','Mã tra nguồn','Mã người rà'];
  const sums=['Trạng thái','Phép kiểm','Số quan sát','Số đối chiếu','Chênh lệch','Nguồn'];
  const movement=['Trạng thái','Mã sao kê','Lý do','Sheet/dòng sao kê','Ngày sao kê','Chiều sao kê','Tiền sao kê','Sheet/dòng Nhật ký','Số chứng từ','Ngày ghi sổ','Chiều sổ','Tiền trong sổ','Dòng ghép'];
  const sumRow=x=>[x.ok?'Khớp':'Cần rà',x.name,x.observed,x.expected,x.delta,x.source];
@@ -87,10 +90,14 @@
   run.disabled=true;status.textContent='Đang đọc Excel tại thiết bị…';
   try{
    const [ev,j]=await Promise.all([bankRead(input[2]),journalRead(input[1])]);
-   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay,readB03Direct:$('with-b03').checked,readB02:$('with-b02').checked},
+   const b=await B01aHtkkXlsx.decode(input[0],{expectedTaxId:ev.scope.mst,expectedClosingDate:ev.scope.den_ngay,readB03Direct:$('with-b03').checked,readB02:$('with-b02').checked,readSupplier:$('with-331').checked},
     {...VatInput,numberFormats:XLSX.SSF.get_table(),isDateFormat:XLSX.SSF.is_date});
    if(at!==epoch)return;
    const x=r.compare(b,j,ev);
+   if($('with-331').checked){
+    x.supplier=r.supplierB01(b,x.scope,ev.supplierLedger);
+    x.count+=x.supplier.checks.filter(q=>!q.ok).length;
+   }
    if($('with-class').checked){
     x.classified=r.classification(b.b03,x,ev.classified,$('class-full').checked);
     x.count+=x.classified.results.filter(q=>q.missing).length;
@@ -109,6 +116,8 @@
    if(x.fx?.current.state==='unverified')status.textContent+=' [61] năm nay chưa đối chứng.';
    result.append(mk('p','Cùng phạm vi '+x.scope.tu_ngay+' đến '+x.scope.den_ngay+' · Nhật ký: '+x.source.journal+' · Căn cứ: '+x.source.bank));
    table('Kiểm B01a độc lập với phạm vi ngân hàng',sums,b.checks.map(b01Row));
+   if(x.supplier)table('B01a [132]/[311]: đối chiếu số dư TK 331 theo từng nhà cung cấp',sums,x.supplier.checks.map(sumRow));
+   else result.append(mk('p','B01a [132]/[311] chưa đối chiếu với sổ chi tiết TK 331.'));
    if(b.b03)table('B03 trực tiếp: công thức và nối tiền với B01a',sums,b.b03.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
    if(x.fx)table('Chỉ tiêu [61] B03: so với số đánh giá lại từ sổ đã rà',sums,fxRows(x.fx));
    if(b.b02)table('B02: kiểm công thức năm nay và năm trước',sums,b.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name})));
@@ -128,8 +137,10 @@
   try{XlsxWorkflow.save('soat-xet-bo-nguon-'+x.scope.den_ngay+'.xlsx',{
    PhamVi:[['Trường','Giá trị'],...Object.entries(x.scope).filter(([k])=>k!=='loc'),
     ['B01a',x.b01.source+' / '+x.b01.sheet],['Nhật ký',x.source.journal],['Căn cứ ngân hàng',x.source.bank],
+    ['TK 331',x.supplier?'Đã so [132]/[311] với bảng số dư do người rà xác nhận.':'[132]/[311] chưa đối chiếu với sổ chi tiết TK 331.'],
     ['Giới hạn','Không xác nhận toàn bộ BCTC hay phân loại dòng tiền; không dùng [110] cho một tài khoản, không ký/nộp.']],
    B01a:[sums,...x.b01.checks.map(b01Row)],
+   ...(x.supplier?{B01aDoiChieu331:[sums,...x.supplier.checks.map(sumRow)],NguonTK331:[supplierCols,...x.supplier.details]}:{}),
    ...(x.b02Ledger?{B02DoiChieuSo:[sums,...x.b02Ledger.map(sumRow)]}:{}),
    ...x.b01.b02?{B02CongThuc:[sums,...x.b01.b02.checks.map(q=>sumRow({...q,name:q.period+' · '+q.name}))],
     B02Nguon:[['Chỉ tiêu','Tên chỉ tiêu','Năm nay','Năm trước','Ô năm nay','Ô năm trước'],
@@ -139,7 +150,7 @@
   });}catch(e){status.textContent='Chưa xuất được: '+e.message;}
  };
  $('blank').onclick=()=>{
-  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries({...r.specs,...($('with-b03').checked?{[r.fxSheet]:r.fxCols}:{}),...($('with-class').checked?{PhanLoaiB03:r.classCols}:{}),...($('b02-ledger').checked?{[r.b02Sheet]:r.b02Cols}:{})}).map(([k,h])=>[k,[h]])));}
+  try{XlsxWorkflow.save('mau-can-cu-ngan-hang-trong.xlsx',Object.fromEntries(Object.entries({...r.specs,...($('with-331').checked?{[r.supplierSheet]:r.supplierCols}:{}),...($('with-b03').checked?{[r.fxSheet]:r.fxCols}:{}),...($('with-class').checked?{PhanLoaiB03:r.classCols}:{}),...($('b02-ledger').checked?{[r.b02Sheet]:r.b02Cols}:{})}).map(([k,h])=>[k,[h]])));}
   catch(e){status.textContent='Chưa tải được mẫu: '+e.message;}
  };
 })();

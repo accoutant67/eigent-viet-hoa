@@ -24,6 +24,17 @@ function copy(mode){
       [68,liab],[69,liab],[79,equity1+equity2],[80,equity1],[86,equity2],[87,liab+equity1+equity2]])set(col+r,v);
   }
  }
+ if(mode.startsWith('supplier-')){
+   // Oracle: B01a cash 120/195; gross 132 = 20/30, 311 = 50/70.
+   // Netting both sides still balances 200/500; bank sheet is unchanged.
+   const net=mode==='supplier-net', flip=mode==='supplier-flip';
+   for(const [c,cash,advance,pay,equity] of [['W',120,20,50,90],['R',195,30,flip?5:70,flip?220:155]]){
+    const d=net?0:advance,k=net?pay-advance:pay;
+    for(let r=40;r<=87;r++)if(s['N'+r]?.t==='n')set(c+r,0);
+    for(const [r,v] of [[40,cash],[46,d],[48,d],[66,cash+d],[68,k],[69,k],[79,equity],[80,equity],[87,k+equity]])set(c+r,v*1e6);
+   }
+   if(mode==='supplier-wrong-label')set('C48','Trả trước khác');
+ }
  if(mode.startsWith('b03-')){
    const a=w.Sheets['01-2'],h=w.Sheets.Header;
    const b=(r,v)=>{a[r]={...a[r],v,t:typeof v==='number'?'n':'s'};};
@@ -127,5 +138,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','badformula','indirect','class-ok','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

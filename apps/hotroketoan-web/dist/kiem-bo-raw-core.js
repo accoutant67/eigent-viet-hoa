@@ -3,6 +3,8 @@
 const RawBundle=(()=>{
  const b02Sheet='SoDoiChieuB02', b02Cols=['mst','nam','che_do','tien_te','ma_b02','so_vnd','tham_chieu_so','nguoi_ra_soat'];
  const fxSheet='SoDoiChieuTyGia', fxCols=['mst','tu_ngay','den_ngay','tien_te','pham_vi','so_vnd','tham_chieu_so','nguoi_ra_soat'];
+ const supplierSheet='SoDoiChieu331', supplierMoney=['no_dau','co_dau','no_cuoi','co_cuoi'];
+ const supplierCols=['mst','tu_ngay','den_ngay','che_do','tien_te','tai_khoan','ma_ncc',...supplierMoney,'tham_chieu_so','nguoi_ra_soat'];
  const classCols=['ma_sao_ke','dong_nhat_ky','so_chung_tu','ma_b03','tham_chieu_chung_tu','nguoi_ra_soat'];
  const specs={
   PhamVi:['mst','tu_ngay','den_ngay','tien_te','ma_tai_khoan','tk_nhat_ky'],
@@ -18,16 +20,18 @@ const RawBundle=(()=>{
   return BigInt(v);
  };
  const pair=(x,y)=>JSON.stringify([x,y]);
+ const columns=name=>specs[name]??({[b02Sheet]:b02Cols,[fxSheet]:fxCols,[supplierSheet]:supplierCols,PhanLoaiB03:classCols}[name]);
  function evidence(book){
   const names=Object.keys(specs), cls='PhanLoaiB03', withClass=Array.isArray(book)&&book.some(s=>s.name===cls);
   if(withClass)names.push(cls);
   if(Array.isArray(book)&&book.some(s=>s.name===b02Sheet))names.push(b02Sheet);
   if(Array.isArray(book)&&book.some(s=>s.name===fxSheet))names.push(fxSheet);
+  if(Array.isArray(book)&&book.some(s=>s.name===supplierSheet))names.push(supplierSheet);
   if(!Array.isArray(book)||book.length!==names.length||names.some(n=>book.filter(s=>s.name===n).length!==1))
-   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03, SoDoiChieuB02 và SoDoiChieuTyGia (tùy chọn).');
+   throw Error('Excel căn cứ cần bốn sheet chuẩn; chỉ hỗ trợ thêm PhanLoaiB03, SoDoiChieuB02, SoDoiChieuTyGia và SoDoiChieu331 (tùy chọn).');
   const parsed={};
   for(const sh of book){
-   const cols=specs[sh.name]??(sh.name===b02Sheet?b02Cols:sh.name===fxSheet?fxCols:classCols), rows=sh.rows;
+   const cols=columns(sh.name), rows=sh.rows;
    if(rows.length>10001||!rows[0]||rows[0].length!==cols.length||!cols.every((k,i)=>val(rows[0][i])===k))
     throw Error(sh.name+': tiêu đề, vị trí cột hoặc số dòng không đúng khung.');
    parsed[sh.name]=rows.slice(1).flatMap((row,i)=>{
@@ -43,7 +47,35 @@ const RawBundle=(()=>{
    !id.test(s.ma_tai_khoan)||!/^112[0-9A-Za-z./-]{1,32}$/.test(s.tk_nhat_ky))
    throw Error('PhamVi: yêu cầu cùng MST, năm dương lịch trọn kỳ, VND, mã ngân hàng và tài khoản sổ chi tiết dưới 112.');
   if(parsed.SoDu.length!==1)throw Error('SoDu cần một dòng số dư đầy đủ, lấy sao kê và sổ kế toán từ hai nguồn độc lập.');
-  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null,b02Ledger:parsed[b02Sheet]??null,fxLedger:parsed[fxSheet]??null};
+  return {scope:s, balances:parsed.SoDu[0],bank:parsed.SaoKe,links:parsed.DoiChieu,classified:parsed.PhanLoaiB03??null,b02Ledger:parsed[b02Sheet]??null,fxLedger:parsed[fxSheet]??null,supplierLedger:parsed[supplierSheet]??null};
+ }
+ function supplierB01(b01,scope,records){
+  if(b01?.scope!=='B01A_ONLY'||b01.taxId!==scope?.mst||b01.closingDate!==scope?.den_ngay||
+     !b01.amounts['132']||!b01.amounts['311'])throw Error('Cần đúng B01a-DNN TT133 cùng MST và ngày chốt để so TK 331.');
+  if(!Array.isArray(records)||!records.length||records.length>1000)
+   throw Error(supplierSheet+': cần 1–1.000 dòng người bán đã rà cả hai thời điểm.');
+  const seen=new Set(), totals=[0n,0n,0n,0n], details=[];
+  for(const z of records){
+   const key=z.ma_ncc.toUpperCase();
+   if(z.mst!==scope.mst||z.tu_ngay!==scope.tu_ngay||z.den_ngay!==scope.den_ngay||
+      z.che_do!=='TT133'||z.tien_te!=='VND'||z.tai_khoan!=='331')
+    throw Error(z.loc+': cần cùng MST, kỳ, TT133, VND và TK 331.');
+   if(!id.test(z.ma_ncc)||seen.has(key)||!id.test(z.tham_chieu_so)||!id.test(z.nguoi_ra_soat))
+    throw Error(z.loc+': mã nhà cung cấp không hợp lệ hoặc trùng, hoặc thiếu căn cứ/mã người rà.');
+   seen.add(key);
+   const v=supplierMoney.map(k=>money(z[k],z.loc+' · '+k));
+   if((v[0]!==0n&&v[1]!==0n)||(v[2]!==0n&&v[3]!==0n))
+    throw Error(z.loc+': có đồng thời dư Nợ và Có của một nhà cung cấp cùng thời điểm; cần soát chi tiết, không tự bù trừ.');
+   v.forEach((x,i)=>{totals[i]+=x;});
+   details.push([z.loc,z.ma_ncc,...v,z.tham_chieu_so,z.nguoi_ra_soat]);
+  }
+  const checks=[['132','opening','Đầu năm','H'],['311','opening','Đầu năm','I'],['132','closing','Cuối năm','J'],['311','closing','Cuối năm','K']].map(([code,when,period,col],i)=>{
+   const report=b01.amounts[code], observed=report[when],expected=totals[i];
+   if(observed<0n)throw Error('B01a ['+code+'] '+period+': số dư âm ngoài phạm vi đối chứng.');
+   return {name:period+' · B01a ['+code+']',observed,expected,delta:observed-expected,ok:observed===expected,
+    source:'01!'+report[when+'Cell']+' · '+supplierSheet+' cột '+col+' ('+details.length+' dòng, xem NguonTK331)'};
+  });
+  return {checks,details};
  }
  function compareFx(b03,s,items){
   const fx=b03.reportedFx;
@@ -191,6 +223,6 @@ const RawBundle=(()=>{
   }
   return results;
  }
- return {specs,classCols,b02Cols,b02Sheet,fxSheet,fxCols,evidence,compare,compareFx,classification,ledgerB02};
+ return {specs,columns,supplierSheet,supplierCols,supplierMoney,supplierB01,classCols,b02Cols,b02Sheet,fxSheet,fxCols,evidence,compare,compareFx,classification,ledgerB02};
 })();
 if(typeof module!=='undefined')module.exports=RawBundle;
