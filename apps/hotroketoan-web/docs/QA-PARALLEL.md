@@ -27,3 +27,11 @@ node scripts/qa-38.cjs --verify
 - /payroll: mẫu một sheet có 24 dòng nhập trống, giữ nguyên tiêu đề và kiểu văn bản của mã/kỳ; hai sheet kết quả có khung, cố định dòng đầu. Lọc chi tiết không giấu dòng tổng. Không đổi kết quả đối chiếu lương, không tạo biểu mẫu nộp thuế. Kiểm Chromium 390 px: điền lại chính mẫu tải được; mở báo cáo thấy 3.440 đồng thực nhận, lệch +1 đồng, hai dòng bị giữ và mã có số 0 đầu. Dữ liệu giả trong kiểm thử riêng, không có nút tạo thử ở bản công khai.
 
 Chạy `scripts/qa-journal-native-account.py <url>` và `scripts/qa-payroll-frames.py <url>` bằng Chromium kiểm thử. Dùng `--draft` cho nhánh nội bộ có kiểm thử demo cũ; không dùng khi kiểm web công khai.
+
+### 08/12 13:30 — Khung Excel ngân hàng, nhật ký và chốt đơn vị VND
+
+- Đối soát ngân hàng: Chromium 390 px mở lại được ba mẫu kẻ sẵn 24 dòng trống và báo cáo lọc theo cột. Giữ tham chiếu có số 0 đầu, số dòng nguồn và tiền dạng số. Kiểm lại số dư 100.000 + 45.000 − 20.000 − 3.000 = 122.000 đồng. Phiên bản nháp giữ sheet truy vết và các ô tham chiếu.
+- Lỗi bản công khai trước đó: ô Excel C2 hiển thị 100% nhưng được tính như 1 đồng, có thể báo khớp 1–1 sai. Giữ chặn dòng ẩn và bổ sung đúng kiểm đơn vị đã kiểm ở nhánh: báo ô phần trăm hoặc ngoại tệ; không đổi đơn vị hay tỷ giá. Ca 1 đồng bình thường và 6.500 đồng có định dạng VND vẫn xuất số đúng.
+- Nhật ký: mẫu cặp Nợ/Có, nhiều dòng và danh mục có 24 dòng trống kẻ sẵn. Tải và điền chính mẫu mới rồi mở lại báo cáo: hai dòng phát sinh 90.000 đồng mỗi bên có cảnh báo phải rà; khi duyệt, dư cuối 90.010 đồng mỗi bên. Ca nhiều chân 45.000 đồng không có số dư đầu để trống đầu/cuối. Không đổi cổng cảnh báo, số 0 đầu hoặc vị trí ô; tổng nằm ngoài bộ lọc. S03a và sheet truy vết chỉ xác minh trên nhánh thử, không phát hành cùng bản vá.
+
+Chạy `qa-bank-frames.py`, `qa-bank-xlsx-amount-units.py`, `qa-journal-frames.py` và `qa-journal-native-account.py` với URL bản cần kiểm. Dùng `--draft` cho bài thử S03a riêng.

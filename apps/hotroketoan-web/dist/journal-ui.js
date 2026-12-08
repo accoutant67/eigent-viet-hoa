@@ -127,13 +127,13 @@ $('jour-run').onclick=async()=>{
   draw(r);
  }catch(e){if(run===rev)$('jour-status').textContent=e.message;}
 };
-function save(name,rows,sheet){XlsxWorkflow.save(name,{[sheet]:rows});}
-$('jour-sample-posts').onclick=()=>save('Mau-nhat-ky-trong.xlsx',[Journal.cols],'Nhat ky');
-$('jour-sample-accounts').onclick=()=>save('Mau-tai-khoan-trong.xlsx',[Journal.accounts],'Danh muc');
-if($('jour-sample-legs'))$('jour-sample-legs').onclick=()=>save('Mau-nhat-ky-nhieu-dong-trong.xlsx',[Journal.legCols],'Nhat ky');
+function save(name,heads,sheet){JournalFrame.blank(name,sheet,heads);}
+$('jour-sample-posts').onclick=()=>save('Mau-nhat-ky-trong.xlsx',Journal.cols,'Nhat ky');
+$('jour-sample-accounts').onclick=()=>save('Mau-tai-khoan-trong.xlsx',Journal.accounts,'Danh muc');
+if($('jour-sample-legs'))$('jour-sample-legs').onclick=()=>save('Mau-nhat-ky-nhieu-dong-trong.xlsx',Journal.legCols,'Nhat ky');
 check.querySelector('input').onchange=e=>{btn.disabled=!r?.out||r.warnings.length>50||!e.target.checked;};
 btn.onclick=()=>{try{if(!r?.out||r.warnings.length>50)return;const approval=check.querySelector('input').checked;
- XlsxWorkflow.save((r.isDemo?'gia_lap_':'')+'can_doi_phat_sinh_soat_xet_'+r.period+'.xlsx',{
+ JournalFrame.save((r.isDemo?'gia_lap_':'')+'can_doi_phat_sinh_soat_xet_'+r.period+'.xlsx',{
  'Can doi':Journal.resultRows(r,approval),
  'Pham vi':[['Kỳ',r.period],['Nguồn',r.isDemo?'Dữ liệu giả lập, không ghi sổ':'Tệp nguồn đã cung cấp'],
  ['Số dư đầu kỳ',r.opening?'Có, theo dữ liệu nhập':'Không có; dư đầu và cuối để trống'],

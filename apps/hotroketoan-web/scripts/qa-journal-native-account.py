@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import sys
 from openpyxl import Workbook, load_workbook
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect as pw_expect
 
 def xlsx(rows, fmt=None):
     b=Workbook();s=b.active
@@ -28,7 +28,7 @@ def run():
             for sel,body in [('#jour-posts',journal),('#jour-accounts',danhmuc)]:
                 p.locator(sel).set_input_files({'name':sel[1:]+'.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':body})
             p.locator('#jour-run').click()
-            p.wait_for_function("""!['','Đang kiểm…'].includes(document.querySelector('#jour-status').textContent)""")
+            pw_expect(p.locator("#jour-status")).to_contain_text(cell if cell else "Đã đối chiếu tổng")
             if cell:
                 assert cell in p.locator('#jour-status').inner_text(),p.locator('#jour-status').inner_text()
                 assert p.locator('#jour-export').is_disabled()

@@ -90,17 +90,17 @@ $('bank-run').onclick=async()=>{
   draw(result);
  }catch(e){if(token===rev)$('bank-status').textContent=e.message;}
 };
-function download(name,sheet,rows,status=$('bank-status')){try{spread.save(name,{[sheet]:rows});}catch(e){status.textContent=e.message;}}
+function download(name,sheet,rows,status=$('bank-status')){try{BankFrame.blank(name,sheet,rows[0]);}catch(e){status.textContent=e.message;}}
 $('bank-example').onclick=()=>{sample=true;files={};confirm.checked=true;for(const id of periodIds){$(id).value='';$(id+'-name').textContent='Đang dùng dữ liệu giả lập.';}$('bank-run').click();};
-$('bank-xlsx-source').onclick=()=>download('sao_ke_gia_lap.xlsx','Sao ke',[L.headers,...L.samples.bank]);
-$('bank-xlsx-invoices').onclick=()=>download('hoa_don_cong_no_gia_lap.xlsx','Cong no',[L.headers,...L.samples.invoices]);
+$('bank-xlsx-source').onclick=()=>download('Mau-sao-ke-trong.xlsx','Sao ke',[L.headers,...L.samples.bank]);
+$('bank-xlsx-invoices').onclick=()=>download('Mau-hoa-don-cong-no-trong.xlsx','Cong no',[L.headers,...L.samples.invoices]);
 out.onclick=()=>{
  if(!result?.ok||!confirm.checked)return;
  try{
   const sheets={'Doi chieu':L.report(result)};
   if(result.trace)sheets['Truy vet']=result.trace;
   if(sample)sheets['Pham vi']=[['Phạm vi'],[demoLabel]];
-  spread.save(sample?'doi_soat_thu_tien_gia_lap.xlsx':'doi_soat_thu_tien_soat_xet.xlsx',sheets);
+  BankFrame.save(sample?'doi_soat_thu_tien_gia_lap.xlsx':'doi_soat_thu_tien_soat_xet.xlsx',sheets);
  }catch(e){$('bank-status').textContent=e.message;}
 };
 // Independent balance control: no reuse of the filtered collections-only feed.
@@ -157,5 +157,5 @@ document.addEventListener('workbench:draft-import',event=>{
  balanceDemo=false;$('bank-balance-start').value=read(saved?.opening);$('bank-balance-end').value=read(saved?.closing);
  $('bank-balance-confirm').checked=false;resetBalance();
 });
-$('bank-balance-download').onclick=()=>download('sao_ke_kiem_so_du_gia_lap.xlsx','Kiem so du',[L.balanceHeaders,...L.balanceSample],balanceStatus);
+$('bank-balance-download').onclick=()=>download('Mau-sao-ke-kiem-so-du-trong.xlsx','Kiem so du',[L.balanceHeaders,...L.balanceSample],balanceStatus);
 })();
