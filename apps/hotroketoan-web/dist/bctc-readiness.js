@@ -35,6 +35,33 @@ const BctcReadiness=(()=>{
     issue('B09_CUSTOMER_GROSS','B01a-DNN ['+indicator+'] và thuyết minh phải khớp tổng theo đối tượng; không bù phải thu với người mua trả trước.');
   }
  }
+ // B01a [132]/[311] close: do not net one supplier's advance against another supplier's payable.
+ function checkSupplierBalanceClose(parts,financial,matches,issue){
+  const fields=[['supplierAdvancesClose','132'],['supplierPayablesClose','311']];
+  const proof=financial?.supplierBalancesClose;
+  if(proof===undefined&&!fields.some(([k])=>parts.B01?.[k]!==undefined||financial?.amounts?.[k]!==undefined))return;
+  if(proof?.reviewed!==true||!matches(proof.scope)||!nonblank(proof.ref,240)||
+     [financial?.ref,parts.B01?.ref].some(x=>typeof x==='string'&&x.trim()===proof.ref.trim())||
+     !Array.isArray(proof.rows)||proof.rows.length>2000||
+     (!proof.rows.length&&proof.confirmedZero!==true)||(proof.rows.length&&proof.confirmedZero===true)){
+   issue('B09_SUPPLIER_EVIDENCE','Cần bảng riêng đã duyệt cùng đơn vị và kỳ cho TK 331 theo từng người bán; không coi thiếu là 0.');return;
+  }
+  const totals=[0n,0n], keys=new Set();
+  for(const row of proof.rows){
+   const key=nonblank(row?.party,120)?row.party.normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase():'';
+   const amounts=[exact(row?.debitClose),exact(row?.creditClose)];
+   if(!key||keys.has(key)||!nonblank(row.ref,240)||amounts.some(x=>x===null||x<0n)||
+      (amounts[0]>0n)===(amounts[1]>0n)){
+    issue('B09_SUPPLIER_ROW','Số dư TK 331 phải tách theo từng người bán, không trùng mã và có bằng chứng; không tự bù Nợ/Có.');return;
+   }
+   keys.add(key);amounts.forEach((v,i)=>{totals[i]+=v;});
+  }
+  fields.forEach(([field,code],i)=>{
+   const total=totals[i];
+   if(!nz(exact(parts.B01?.[field]),total)||!nz(exact(financial?.amounts?.[field]),total))
+    issue('B09_SUPPLIER_GROSS','B01a-DNN ['+code+'] và thuyết minh phải khớp nguồn TK 331 độc lập; không bù trừ theo người bán.');
+  });
+ }
  // Narrow two-component rollforward. A broader equity schedule remains outside this check.
  function checkEquityComponents(parts,financial,matches,issue){
   const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
@@ -50,21 +77,6 @@ const BctcReadiness=(()=>{
    if(!nonblank(row?.ref,240)||[open,increase,decrease,close].includes(null)||
       increase<0n||decrease<0n||(k==='capital'&&(open<0n||close<0n))||open+increase-decrease!==close){
     issue('B09_EQUITY_MOVEMENT','Số dư đầu + tăng − giảm không khớp cuối hoặc thiếu bằng chứng ở ['+code+'].');return;
-   }
-   if(k==='retained'&&proof.retainedOnlyClosing!==undefined){
-    // TT133 B01a [417] is TK 421. Only compare directly to B02 [60]
-    // when independent evidence rules out distributions, adjustments and other movements.
-    const bridge=proof.retainedOnlyClosing, identity=x=>x.normalize('NFC').trim().replace(/\s+/gu,' ').toUpperCase();
-    const refs=[proof.ref,row.ref,financial?.ref,parts.B01?.ref,parts.B02?.ref,parts.B09?.ref]
-     .filter(x=>typeof x==='string').map(identity);
-    const posted=exact(bridge?.posted);
-    if(bridge?.reviewed!==true||bridge.onlyProfitLossPosting!==true||!matches(bridge.scope)||
-       !nonblank(bridge.ref,240)||refs.includes(identity(bridge.ref))||posted===null){
-     issue('B09_RETAINED_CLOSING_EVIDENCE','Cần chứng từ kết chuyển riêng cùng phạm vi, đã rà và xác nhận TK 421 không có biến động khác.');
-    }else if(!nz(exact(parts.B02?.profitAfterTax),posted)||
-       increase!==(posted>0n?posted:0n)||decrease!==(posted<0n?-posted:0n)){
-     issue('B09_RETAINED_CLOSING_MISMATCH','Lãi/lỗ B02 [60], phát sinh và bút toán kết chuyển đã soát vào B01a [417] chưa khớp.');
-    }
    }
    equity.open+=open;equity.close+=close;
    for(const [period,number] of [['Open',open],['Close',close]]){
@@ -148,6 +160,7 @@ const BctcReadiness=(()=>{
   for(const id of expected)if(!byId.has(id))issue('B09_SECTION_MISSING','Thiếu mục bằng chứng: '+id+'.');
   if(b01a){
    checkCustomerBalanceClose(parts,byId.get('financial-position'),matches,issue);
+   checkSupplierBalanceClose(parts,byId.get('financial-position'),matches,issue);
    checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
    checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }
