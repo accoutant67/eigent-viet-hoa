@@ -167,6 +167,11 @@ const DocumentDraft=(()=>{
   const evidenceMarker=/^([ \t]*)([-–•]|[1-9]\d{0,2}[.)])[ \t]+(\S.*)$/u;
   const keepEvidenceList=kind==='letter'&&!companion&&!titled;
   const detail=String(body??'').split(/\r?\n/).map(s=>keepEvidenceList&&evidenceMarker.test(s)?s:spoken(s,voice)).filter(Boolean);
+  // A clearly standalone user-authored closing belongs after the request, not among the facts.
+  const ordinary=kind==='letter'&&!companion&&!titled;
+  const signoff=/^(?:trân trọng(?: kính chào)?|xin trân trọng cảm ơn)[.!]?$/iu;
+  if(ordinary&&detail.length&&detail.every(s=>signoff.test(s)))throw Error('Thiếu nội dung văn bản; hãy thêm sự việc hoặc đề nghị trước lời chào kết.');
+  const closing=ordinary&&signoff.test(detail.at(-1)??'')?sentence(detail.pop()):'Trân trọng.';
   const out=[], requests=[];
   const explanation=kind==='explanation';
   const labels={'nguyen nhan':'docCause','anh huong':'docImpact','cach xu ly':'docHandling','xu ly':'docHandling','de nghi':'docRequest','kien nghi':'docRequest'};
@@ -238,7 +243,7 @@ const DocumentDraft=(()=>{
   }
   if(requests.length)out.push(...new Set(requests));
   else if(explanation)out.push(voice+' kính đề nghị xem xét nội dung giải trình trên.');
-  if(!titled)out.push('Trân trọng.');
+  if(!titled)out.push(closing);
   return out.join('\n');
  }
  const invoiceEvidence=Object.freeze({url:'https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/91-btc.signed.pdf',size:3423905,sha256:'3986d7970bd3658ce66523d8f8fcfca22c34abffb807e733b459e4729e06aab6'});

@@ -70,7 +70,8 @@ const SkillHelp=(()=>{
  function lawRoute(q,row){
   const s=fold(q);
   if(privacyFlag(q)||!(/\b(tra luat|phap luat|can cu|thong tu|nghi dinh|hieu luc|quy dinh|ap dung|dieu khoan|luat nao|mau chuan|mau nao|bat buoc)\b/.test(s)||row?.id==='phap-luat'))return '';
-  const key=row?.id==='quyet-toan'&&(row.variant==='tndn'||taxVariant(s)==='tndn')?'tndn':lawKeys[row?.id];
+  const registrationKey=row?.docVariant==='registration-company'?'doanh-nghiep':row?.docVariant==='registration-household'?'ho-kinh-doanh':'';
+  const key=registrationKey|| (row?.id==='quyet-toan'&&(row.variant==='tndn'||taxVariant(s)==='tndn')?'tndn':lawKeys[row?.id]);
   return '/tra-luat'+(key?'#'+key:'');
  }
  function natural(row,intent,q,follow=false){
@@ -439,6 +440,35 @@ const SkillHelp=(()=>{
    return answer('Mở “Dùng tệp mẫu có sẵn”, chọn .docx và đầu ra Word. Mẫu cần có mã ở ô muốn điền, như {{TEN_CONG_TY}}. Web tạo bản sao, không ghi đè tệp gốc.');
   return null;
  }
+ // Registration help here describes an existing checklist export only;
+ // do not infer applicable forms, company type or legal requirements.
+ function registrationDraftReply(data,q,previous,previousDoc){
+  const s=fold(q);
+  if(/["'“”‘’«»]/u.test(q)||/\b(?:khong phai|ko phai|chuyen doi|thay doi|cap lai|giai the|tam ngung|cham dut|bhxh|tndn|tncn|hoan thue|cong van chung)\b/.test(s))return null;
+  const company=/\b(?:thanh lap|dang ky moi) (?:cong ty|doanh nghiep)\b/.test(s);
+  const household=/\b(?:thanh lap|dang ky moi) ho kinh doanh\b/.test(s);
+  const prior=previous==='van-ban'&&['registration-company','registration-household'].includes(previousDoc)?previousDoc:'';
+  const typed=company||household;
+  const draft=typed&&/\b(?:soan|lap ho so|tao ho so|ho so thanh lap|ho so dang ky moi)\b/.test(s);
+  const filing=/^(?:(?:the|vay|con) )?(?:(?:file|ban|mau) (?:word )?(?:nay|do) )?(?:co )?(?:(?:dung de|dung) )?nop(?: luon)?(?: duoc)?(?: khong| chua)?$/.test(s);
+  const forms=/^(?:(?:the|vay|con) )?(?:dung )?mau nao(?: dung| moi| dang ap dung| bat buoc)?$/.test(s);
+  const output=/^(?:(?:the|vay|con) )?(?:co )?(?:xuat|tai) (?:word|file gi|file nao)(?: duoc)?(?: khong| chua)?$/.test(s);
+  if(!(draft||prior&&(filing||forms||output)))return null;
+  const base=data.find(r=>r.id==='van-ban');
+  if(!base)return null;
+  if(company&&household)return {kind:'clarify',resetContext:true,text:'Bạn muốn làm hồ sơ công ty hay hộ kinh doanh? Mình chỉ đúng chỗ để rà trước.'};
+  const docVariant=company?'registration-company':household?'registration-household':prior;
+  const isHousehold=docVariant==='registration-household';
+  const row={...base,title:isHousehold?'Rà hồ sơ thành lập hộ kinh doanh':'Rà hồ sơ thành lập công ty',docVariant};
+  const answer=text=>({kind:'topic',rows:[row],intent:'how',short:true,text});
+  const origin='Với yêu cầu thành lập này, web chỉ xuất bảng rà soát Word, chưa tạo bộ hồ sơ để nộp.';
+  const first=isHousehold?
+   'Nêu rõ một cá nhân đứng ra đăng ký hay các thành viên hộ gia đình cùng đăng ký.':
+   'Nêu loại hình công ty, ví dụ TNHH một thành viên hay cổ phần, để web dẫn tới phần rà phù hợp.';
+  if(filing||draft&&/\b(?:nop duoc|nop luon|dung de nop)\b/.test(s))return answer('Không dùng file Word này để thay bộ giấy tờ nộp. '+origin);
+  if(forms)return answer('Mình không tự chốt biểu mẫu. '+first+' Sau đó kiểm mẫu và ngày hiệu lực theo nguồn trong mục Soạn văn bản.');
+  return answer(origin+' '+first);
+ }
  function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
@@ -451,6 +481,8 @@ const SkillHelp=(()=>{
   const copied=copiedTemplateReply(data,q,previous,previousDoc);
   if(copied)return copied;
   if(reply.kind==='feedback')return reply;
+  const registration=registrationDraftReply(data,q,previous,previousDoc);
+  if(registration)return registration;
   const markedWord=wordTemplateReply(data,q,previous,previousDoc);
   if(markedWord)return markedWord;
   const draftSaving=documentSaveReply(data,q,previous,previousDoc);
