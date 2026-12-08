@@ -133,12 +133,12 @@
   demo=true;for(const id of ['source','mapping']){files[id]=null;$(id).value='';painter($(id+'-name'),'Đang dùng dữ liệu giả.');}
   $('business').value='Đơn vị giả lập · báo cáo riêng';$('period').value='07/2026 (giả lập)';$('confirm').checked=false;return run();
  };
- $('sample-source').onclick=()=>XlsxWorkflow.save('can_doi_phat_sinh_gia_lap.xlsx',{'Can doi':[B.sourceCols,...sourceDemo]});
- $('sample-mapping').onclick=()=>XlsxWorkflow.save('phan_loai_tai_khoan_gia_lap.xlsx',{'Phan loai':[B.mappingCols,...mapDemo]});
+ $('sample-source').onclick=()=>BctcBalanceFrame.save('can_doi_phat_sinh_gia_lap.xlsx',{'Can doi':[B.sourceCols,...sourceDemo]});
+ $('sample-mapping').onclick=()=>BctcBalanceFrame.save('phan_loai_tai_khoan_gia_lap.xlsx',{'Phan loai':[B.mappingCols,...mapDemo]});
  $('download').onclick=()=>{
   if(!result?.out)return;
   try{
-   XlsxWorkflow.save('bang_can_doi_soat_xet_noi_bo.xlsx',{
+   BctcBalanceFrame.save('bang_can_doi_soat_xet_noi_bo.xlsx',{
     'Soat xet':[
      ['Đơn vị / phạm vi',$('business').value.trim()],['Kỳ',$('period').value.trim()],['Mục đích',demo?'DỮ LIỆU GIẢ LẬP, KHÔNG DÙNG ĐỂ NỘP':'SOÁT XÉT NỘI BỘ, KHÔNG PHẢI BCTC NỘP'],
      ['Chỉ tiêu','Dư đầu VND','Dư cuối VND'],
