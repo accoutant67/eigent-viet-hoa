@@ -24,8 +24,31 @@ function show(x){
  for(const row of x.errors.slice(0,15))list.append(e('li',row.filter(v=>v!=='').join(' · ')));
  for(const warning of x.schemaWarnings.slice(0,10))list.append(e('li',warning));
  f('results').replaceChildren(sum);
- if(x.total!==null)f('results').append(e('p','Tổng các dòng đã gộp: '+new Intl.NumberFormat('vi-VN').format(x.total)+' đ.'));
+ if(x.total!==null)f('results').append(e('p',(x.failedSources?'Tổng tạm tính, còn tệp không đưa được vào đối chiếu: ':'Tổng các dòng đã gộp: ')+new Intl.NumberFormat('vi-VN').format(x.total)+' đ.'));
  if(list.childNodes.length)f('results').append(list);
+}
+function auditCurrency(raw,models,amount){
+ const key=x=>String(x??'').trim().normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('vi');
+ const target=key(amount);
+ if(!target)return;
+ const X=globalThis.XLSX,book=X.read(raw,{type:'array',raw:true,cellNF:true,cellFormula:false,cellHTML:false,cellText:false});
+ for(const model of models){
+  const sheet=book.Sheets[model.name];
+  if(!sheet)throw Error('Không đối chiếu được kiểu ô của bảng nguồn.');
+  const top=model.rows.findIndex(r=>r.some(v=>key(v)));
+  if(top<0)continue;
+  const c=model.rows[top].findIndex(v=>key(v)===target);
+  if(c<0)continue;
+  for(let r=top+1;r<model.rows.length;r++){
+   if(!key(model.rows[r][c]))continue;
+   const addr=X.utils.encode_cell({r,c}),cell=sheet[addr];
+   if(cell?.t!=='n'||typeof cell.z!=='string')continue;
+   const style=cell.z.normalize('NFKC').replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
+   if([...style.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+      /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(style))
+    throw Error(model.name+'!'+addr+' · cột được chọn để cộng VND có định dạng ngoại tệ. Không tự quy đổi; đối chiếu số gốc.');
+  }
+ }
 }
 async function run(){
  reset('Đang đọc và so cột…');const ct=seq;const opts={amount:f('amount').value,group:f('group').value,unique:f('unique').value.split(',')};
@@ -37,7 +60,9 @@ async function run(){
    let sheets;
    try{
     if(!validExcel(x))throw Error(excelError);
-    sheets=await VatInput.getSheets(x);
+    const models=await VatInput.getSheets(x);
+    if(opts.amount.trim())auditCurrency(await x.arrayBuffer(),models,opts.amount);
+    sheets=models;
    }catch(error){source.push({name:x.name,error:/CSV|TSV/i.test(error.message||'')?'Không đọc được gói Excel. Hãy lưu lại dưới dạng Excel .xlsx rồi thử lại.':(error.message||'Không đọc được tệp')});}
    if(sheets){
     for(const sh of sheets){for(const row of sh.rows){lines++;cells+=row.length;for(const value of row)chars+=String(value??'').length;}
@@ -46,13 +71,15 @@ async function run(){
    }
    if(ct!==seq)return;
   }
-  if(ct!==seq)return;last=MergeTables.report(source,opts);show(last);f('save').disabled=false;f('status').textContent='Đã đối chiếu. Kiểm tra phần giữ lại trước khi dùng tổng.';
+  if(ct!==seq)return;
+  if(source.every(x=>x.error))throw Error('Không có tệp để đối chiếu. '+source[0].name+': '+source[0].error);
+  last=MergeTables.report(source,opts);show(last);f('save').disabled=false;f('status').textContent='Đã đối chiếu. Kiểm tra phần giữ lại trước khi dùng tổng.';
  }catch(error){if(ct===seq)f('status').textContent=error.message||'Không đọc được dữ liệu.';}
 }
 f('run').onclick=run;
 f('save').onclick=()=>{
  if(!last)return;
  const b=new Blob([MergeTables.workbook(last,VatDraft.zip)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=e('a');
- a.href=URL.createObjectURL(b);a.download='GOP_BANG_SOAT_XET.xlsx';document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ a.href=URL.createObjectURL(b);a.download=last.failedSources?'GOP_BANG_SOAT_XET_CHUA_DU_TEP.xlsx':'GOP_BANG_SOAT_XET.xlsx';document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
 })();
