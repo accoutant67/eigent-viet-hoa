@@ -112,15 +112,22 @@ const B01aHtkkXlsx=(()=>{
    amounts[code]={label,opening:amt('W',r),closing:amt('R',r),row:Number(r),codeCell:'N'+r,
     openingCell:openCell,closingCell:endCell,openCached:!!raw(openCell).f,closeCached:!!raw(endCell).f};
   }
-  // TT133 App. 2: B01a [136] is the credit balance of TK 2293 shown as a
-  // deduction, not an asset. A positive value can keep every subtotal in balance.
-  if(raw('C52')?.kind!=='text'||raw('C52')?.f||
-     clean(value('C52'))!=='6. Dự phòng phải thu khó đòi (*)')
-   throw Error('Chỉ tiêu [136] không khớp nhãn HTKK tại ô C52.');
-  const positiveReserve=['W','R'].filter(col=>amt(col,52)>0n).map(col=>'01!'+col+'52');
-  if(positiveReserve.length)
-   throw Error('Chỉ tiêu [136] Dự phòng phải thu khó đòi phải ghi âm hoặc bằng 0. Kiểm tra '+positiveReserve.join(', ')+
-    ' với số dư Có TK 2293; hệ thống không tự đổi dấu.');
+  // TT133 App. 2: these lines are deductions, even when a positive amount
+  // is concealed by a matching reduction in the related gross asset.
+  const signIssues=[];
+  for(const [row,caption,account] of [
+   [52,'6. Dự phòng phải thu khó đòi (*)','2293'],
+   [58,'- Giá trị hao mòn lũy kế (*)','2141, 2142, 2143']
+  ]){
+   const code=codes[row], label=raw('C'+row);
+   if(label?.kind!=='text'||label?.f||clean(label.v)!==caption)
+    throw Error('Chỉ tiêu ['+code+'] không khớp nhãn HTKK tại ô C'+row+'.');
+   const affected=['W','R'].filter(col=>amt(col,row)>0n).map(col=>'01!'+col+row);
+   if(affected.length)
+    signIssues.push('Chỉ tiêu ['+code+'] phải ghi âm hoặc bằng 0 tại '+affected.join(', ')+
+     '; đối chiếu số dư Có TK '+account+'.');
+  }
+  if(signIssues.length)throw Error(signIssues.join(' ')+' Hệ thống không tự đổi dấu.');
   const calc=(name,period,observed,value,source)=>{
    checks.push({name,period,observed,expected:value,delta:observed-value,ok:observed===value,source:trace(source)});
   };

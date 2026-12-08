@@ -151,8 +151,33 @@ try:
         with closing(verify(mode,'missing','Không thấy sai lệch',use=False)) as w:
           data=list(w['B01a'].values)[1:]
           assert len(data)==22 and all(row[0]=='Khớp' for row in data)
+    # [152] must be a deduction. The planted gross-cost substitution preserves [150] and every total.
+    for opening,year_end,bad in [(-20,-30,()),(20,30,('W58','R58')),(0,0,()),(-20,30,('R58',))]:
+      wf=load_workbook(d/'supplier-gross.xlsx')
+      sh=wf['01']
+      sh['G7']='ĐƠN VỊ TEST GIẢ LẬP'; sh['G8']='0123456701'; sh['J3']='Tại ngày 31 tháng 12 năm 2025'
+      assert sh['N58'].value==152 and sh['C58'].value=='- Giá trị hao mòn lũy kế (*)'
+      for col,cash,net,depr in [('W',120,130,opening),('R',195,170,year_end)]:
+        for row in range(40,88):
+          if type(sh['N'+str(row)].value) is int:
+            sh[col+str(row)]=0
+        for row,value in [(40,cash),(56,net),(57,net-depr),(58,depr),(66,cash+net),
+                          (79,cash+net),(80,cash+net),(87,cash+net)]:
+          sh[col+str(row)]=value*m
+      mode=f'depr-{opening}-{year_end}'
+      wf.save(d/('supplier-'+mode+'.xlsx'));wf.close()
+      if bad:
+        verify(mode,'missing','[152]',wants=False,use=False)
+        for cell in bad:
+          expect(f('status')).to_contain_text(cell)
+        for cell in {'W58','R58'}-set(bad):
+          expect(f('status')).not_to_contain_text(cell)
+      else:
+        with closing(verify(mode,'missing','Không thấy sai lệch',use=False)) as w:
+          data=list(w['B01a'].values)[1:]
+          assert len(data)==22 and all(row[0]=='Khớp' for row in data)
     assert not faults and not outside,(faults,outside)
     b.close()
-    print('19 browser cases, including 5 [136] sign cases and 7 Excel workbooks re-read')
+    print('23 browser cases, including 9 sign cases [136]/[152] and 9 Excel workbooks re-read')
 finally:
   srv.shutdown()
