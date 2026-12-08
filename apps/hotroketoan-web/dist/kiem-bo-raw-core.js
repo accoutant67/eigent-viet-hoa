@@ -196,7 +196,7 @@ const RawBundle=(()=>{
     continue;
    }
    if(m.contraCash)throw Error(z.loc+': ['+code+'] không nhận cặp chuyển giữa hai TK112 chi tiết ('+m.journal.loc+' và '+m.contraCash+'). Rà chứng từ và giữ ngoài các mã 01/02/03.');
-   if(code==='02'&&m.contraFixedAsset)throw Error(z.loc+': [02] không nhận khoản chi ghi trực tiếp Nợ TK '+m.contraFixedAsset.tk+
+   if((code==='02'||code==='03')&&m.contraFixedAsset)throw Error(z.loc+': ['+code+'] không nhận khoản chi ghi trực tiếp Nợ TK '+m.contraFixedAsset.tk+
     ' / Có TK112 ('+m.contraFixedAsset.loc+' và '+m.journal.loc+'). Rà tính chất đầu tư và căn cứ [21]; không tự chuyển số.');
    if(code==='01'&&m.contraBorrowing)throw Error(z.loc+': [01] không nhận khoản thu ghi trực tiếp Nợ TK112 / Có TK '+m.contraBorrowing.tk+
     ' ('+m.journal.loc+' và '+m.contraBorrowing.loc+'). Rà hồ sơ vay và căn cứ [33]; không tự chuyển số.');
