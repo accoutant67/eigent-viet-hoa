@@ -56,7 +56,8 @@ const TndnCore=(()=>{
    }
    if(!keys.includes(d.nhom))add('NHOM','Nhóm không có trong danh mục hỗ trợ.');
    else if(keys.indexOf(d.nhom)>1&&!confirmed)add('XAC_NHAN','Chưa xác nhận căn cứ của điều chỉnh, lỗ hoặc tạm nộp.');
-   if(!/^\d{1,16}$/.test(d.so_tien))add('SO','Số tiền phải là số nguyên VND không âm, không dấu tách.');
+   if(d.nativeAmountIssue)add('SO_DINH_DANG',d.nativeAmountIssue);
+   else if(!/^\d{1,16}$/.test(d.so_tien))add('SO','Số tiền phải là số nguyên VND không âm, không dấu tách.');
    else d.amount=BigInt(d.so_tien);
    if(!d.tham_chieu_chung_tu)add('CHUNG_TU','Thiếu tham chiếu chứng từ hoặc bảng xác minh.');
    return d;

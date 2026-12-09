@@ -68,8 +68,14 @@
    const bare=fmt.replace(/\[\$[^\]]*\]/gu,'');
    const foreign=tokens.some(x=>!/^vnd$|^[₫đ]$/iu.test(x))||
     /[$€£¥₹₩₽฿₱₺₴]|\b(?:USD|EUR|GBP|JPY|CNY|KRW|SGD|HKD|AUD|CAD|THB|TWD)\b/iu.test(bare);
-   if(date||foreign){
-    (r.excelIssues??=[]).push({code:'KIEU_O_TIEN',info:name+'!'+addr+' ('+key+'): '+(date?'ô ngày/giờ, không dùng số sê-ri làm tiền.':'kiểu hiển thị tiền tệ khác hoặc chưa rõ; đối chiếu đơn vị và số gốc.')});
+   // In a numeric Excel mask, % is a display-scale operator. Ignore
+   // literal percent symbols (quoted/escaped), spacing directives and tags.
+   const percent=cell.t==='n'&&/%/.test(fmt.replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/g,' '));
+   if(date||foreign||percent){
+    const reason=date?'ô ngày/giờ, không dùng số sê-ri làm tiền.':
+     percent?'ô đang hiển thị phần trăm, không dùng tỷ lệ làm tiền. Xác minh số tiền trên hóa đơn gốc.':
+     'kiểu hiển thị tiền tệ khác hoặc chưa rõ; đối chiếu đơn vị và số gốc.';
+    (r.excelIssues??=[]).push({code:'KIEU_O_TIEN',info:name+'!'+addr+' ('+key+'): '+reason});
     r[key]='';
    }
   }

@@ -24,7 +24,8 @@ function show(x){
  for(const row of x.errors.slice(0,15))list.append(e('li',row.filter(v=>v!=='').join(' · ')));
  for(const warning of x.schemaWarnings.slice(0,10))list.append(e('li',warning));
  f('results').replaceChildren(sum);
- if(x.total!==null)f('results').append(e('p',(x.failedSources?'Tổng tạm tính, còn tệp không đưa được vào đối chiếu: ':'Tổng các dòng đã gộp: ')+new Intl.NumberFormat('vi-VN').format(x.total)+' đ.'));
+ if(x.total!==null)f('results').append(e('p',(x.failedSources?'Tổng tạm tính, còn tệp không đưa được vào đối chiếu: ':x.rowsNeedReview?'Tổng tạm tính, còn dòng hoặc sheet cần rà: ':'Tổng các dòng đã gộp: ')+new Intl.NumberFormat('vi-VN').format(x.total)+' đ.'));
+ if(x.total===null&&(x.failedSources||x.rowsNeedReview))f('results').append(e('p','Chưa đủ dữ liệu: xem tệp, dòng hoặc sheet cần rà trước khi sử dụng.'));
  if(list.childNodes.length)f('results').append(list);
 }
 // Detect the scaling percent operator only in the active numeric format
@@ -49,6 +50,15 @@ function auditSource(raw,models,amount){
   const concealed=model.rows.findIndex((row,r)=>sheet['!rows']?.[r]?.hidden&&
     row.some(v=>String(v??'').trim()!==''));
   if(concealed>=0)throw Error(model.name+'!'+(concealed+1)+' · có dòng ẩn chứa dữ liệu. Bỏ ẩn và rà phạm vi, hoặc lưu riêng các dòng đã xác nhận vào bản sao Excel.');
+  const hiddenColumns=sheet['!cols'];
+  if(hiddenColumns?.some(col=>col?.hidden)){
+   for(const [r,row] of model.rows.entries()){
+    const c=row.findIndex((v,c)=>hiddenColumns[c]?.hidden&&key(v)!=='');
+    if(c<0)continue;
+    const addr=X.utils.encode_cell({r,c});
+    throw Error(model.name+'!'+addr+' · cột ẩn chứa dữ liệu. Hiện cột và rà phạm vi, hoặc lưu riêng các cột cần gộp vào bản sao Excel.');
+   }
+  }
   if(!target)continue;
   const top=model.rows.findIndex(r=>r.some(v=>key(v)));
   if(top<0)continue;
@@ -99,6 +109,6 @@ f('run').onclick=run;
 f('save').onclick=()=>{
  if(!last)return;
  const b=new Blob([MergeTables.workbook(last,VatDraft.zip)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=e('a');
- a.href=URL.createObjectURL(b);a.download=last.failedSources?'GOP_BANG_SOAT_XET_CHUA_DU_TEP.xlsx':'GOP_BANG_SOAT_XET.xlsx';document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ a.href=URL.createObjectURL(b);a.download=last.failedSources?'GOP_BANG_SOAT_XET_CHUA_DU_TEP.xlsx':last.rowsNeedReview?'GOP_BANG_SOAT_XET_CHUA_DU_DONG.xlsx':'GOP_BANG_SOAT_XET.xlsx';document.body.append(a);a.click();const url=a.href;a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
 })();

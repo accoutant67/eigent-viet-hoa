@@ -39,6 +39,7 @@ const VatLedger=(()=>{
  }
  function requireVnd(sh,col,n,field){
   const ref=address(col,n);
+  if(sh.dateCells?.has(ref))throw Error(sh.name+'!'+ref+' ('+field+'): ô tiền VND có định dạng ngày/giờ. Đối chiếu số tiền gốc; không lấy số sê-ri Excel làm tiền.');
   if(sh.foreignMoneyCells?.has(ref))throw Error(sh.name+'!'+ref+': ô tiền có định dạng ngoại tệ. Đối chiếu số VND theo chứng từ; web không tự quy đổi.');
   if(s(sh.rows[n]?.[col])&&sh.percentCells?.has(ref))
    throw Error(sh.name+'!'+ref+' ('+field+'): cột tiền VND có định dạng phần trăm; đối chiếu lại chứng từ, không lấy giá trị tỷ lệ làm số tiền.');

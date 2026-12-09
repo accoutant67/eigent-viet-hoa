@@ -59,6 +59,14 @@
    for(const line of [1,...parsed.map(item=>item.line)])
     if(worksheet['!rows']?.[line-1]?.hidden)
      throw Error(label+': dòng '+line+' đang ẩn. Hãy hiện dòng và rà lại.');
+   // Hidden Unicode can split an otherwise visually identical catalog key.
+   // Test the original text cell, before trimming or normalizing. Never
+   // silently strip such characters or guess which identities to merge.
+   for(const item of parsed)for(const column of item.kind==='product'?[1,2]:item.kind==='legal-party'?[1]:[]){
+    const addr=X.utils.encode_cell({r:item.line-1,c:column}),cell=worksheet[addr];
+    if(typeof cell?.v==='string'&&/\p{Default_Ignorable_Code_Point}/u.test(cell.v))
+     throw Error(label+': ô '+addr+' ('+cols[column]+') có ký tự ẩn. So lại tên hoặc đơn vị tính trong nguồn gốc trước khi rà; không tự gộp mã.');
+   }
    for(const item of parsed)for(const [field,column] of [['taxId',3],['code',4]]){
     if(!item[field])continue;
     const addr=X.utils.encode_cell({r:item.line-1,c:column}),cell=worksheet[addr];

@@ -112,12 +112,45 @@
    if(v.debit!==v.credit)fail(' Phát sinh Nợ/Có trong chứng từ '+v.voucher+' chưa cân.');
   }
  }
+ function verifyAccountFormat(sheet,kind){
+  const str=v=>String(v??'').trim(),top=sheet.rows.findIndex(r=>r.some(v=>str(v)));
+  if(top<0)return;
+  const index=sheet.rows[top].findIndex(v=>str(v).toLowerCase()==='tai_khoan');
+  const altered=sheet.alteredIds.find(c=>c.row>top&&c.col===index);
+  if(altered)throw Error(kind+' · ô Excel '+altered.address+' có định dạng làm số hiệu tài khoản hiển thị khác. Xác minh mã đầy đủ và nhập lại dưới dạng Văn bản.');
+ }
+ const mappingReader={zipReader:VatInput.zipReader,async getSheets(file){
+  const sheets=await VatInput.getSheets(file,{withNumericIdDisplay:true});
+  if(sheets.length===1)verifyAccountFormat(sheets[0],'Bảng phân loại');
+  return sheets;
+ }};
+ function verifyBalanceMoney(sheet){
+  verifyAccountFormat(sheet,'Bảng cân đối');
+  const value=v=>String(v??'').trim(), top=sheet.rows.findIndex(r=>r.some(v=>value(v)));
+  if(top<0)return;
+  const columns=sheet.rows[top].map(v=>value(v).toLowerCase()),money=B.sourceCols.slice(1);
+  const scaled=sheet.scaledCells.find(c=>c.row>top&&money.includes(columns[c.col]));
+  if(scaled)throw Error('Bảng cân đối · ô Excel '+scaled.address+' hiển thị theo nghìn/triệu. Dùng số VND nguyên từ sổ gốc; không tự nhân hoặc chia.');
+  const isMoneyCell=address=>{
+   const m=/^([A-Z]+)([1-9]\d*)$/i.exec(address||'');
+   if(!m||+m[2]<=top+1)return false;
+   const column=[...m[1].toUpperCase()].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
+   return money.includes(columns[column]);
+  };
+  for(const [cells,label] of [[sheet.dateCells,'ngày/giờ'],[sheet.percentCells,'phần trăm'],[sheet.foreignMoneyCells,'ngoại tệ']]){
+   for(const address of cells)if(isMoneyCell(address))
+    throw Error('Bảng cân đối · ô Excel '+address+' dùng định dạng '+label+'. Cần số VND nguyên từ sổ gốc; không tự chuyển đổi.');
+  }
+
+ }
  function balanceReader(period,meta){
   return {zipReader:VatInput.zipReader,async getSheets(file){
-   const sheets=await VatInput.getSheets(file,{withVisibility:true});
+   const sheets=await VatInput.getSheets(file,{withVisibility:true,withScaledCells:true,withNumericIdDisplay:true,withDateCells:true,withPercentCells:true,withMoneyUnits:true});
    const cal=sheets.find(s=>s.name==='Can doi'),scope=sheets.find(s=>s.name==='Pham vi');
    const trace=sheets.find(s=>s.name==='Dong nguon S03a');
+   if(sheets.length===1)verifyBalanceMoney(sheets[0]);
    if(!cal||!scope||sheets.length!==(trace?3:2))return sheets;
+   verifyBalanceMoney(cal);
    const filled=v=>String(v??'').trim()!=='';
    if(trace)for(const sh of [cal,scope,trace]){
     if(sh.sheetHidden)throw Error('Tệp S03a: sheet '+sh.name+' đang ẩn. Hiện lại để rà đủ dữ liệu trước khi xuất.');
@@ -161,7 +194,7 @@
   try{
    if(!business||!period)throw Error('Nhập đơn vị, phạm vi và kỳ làm việc.');
    const meta={};
-   const data=await Promise.all([get(files.source,B.sourceCols,'bảng cân đối phát sinh',10001,balanceReader(period,meta)),get(files.mapping,B.mappingCols,'bảng phân loại')]);
+   const data=await Promise.all([get(files.source,B.sourceCols,'bảng cân đối phát sinh',10001,balanceReader(period,meta)),get(files.mapping,B.mappingCols,'bảng phân loại',10000,mappingReader)]);
    if(seq!==revision)return;
    result=B.reconcile(data[0],data[1],{mappingApproved:$('confirm').checked});
    result.journalPeriod=meta.journalPeriod;

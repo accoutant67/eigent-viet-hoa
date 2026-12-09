@@ -1,0 +1,4 @@
+# Mã hàng và đối tượng: ký tự ẩn làm tách mã
+Unmodified mobile Chromium and reopened XLSX demonstrated a visually identical product name silently proposing a second HH code when the approved catalog name contained U+200B. The reader now holds the workbook before code matching if a relevant original name/unit cell contains a default-ignorable Unicode code point. Vietnamese accents, legitimate visible text and literal identifiers are unchanged. Identification is by physical sheet-input label and A1 address. Nothing is stripped; no merge is inferred.
+
+Real-browser synthetic regression: five combinations blocked (catalog names/units, input names/units and legal-party name), two valid framed XLSX reopened with existing codes and unmodified text identifiers. Existing 7 master Native-ID browser cases still pass with 3 reopen. No outside request, no JS error. No deployment.

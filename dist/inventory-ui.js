@@ -79,8 +79,12 @@
     throw Error(label+' · dòng Excel '+(r+1)+' đang ẩn. Hiện dòng và xác nhận phạm vi; không tự cộng hoặc bỏ qua.');
 
   for(let i=head+1;i<rows.length;i++)for(const [field,c] of cols){
+   const address=XLSX.utils.encode_cell({r:i,c}),cell=native[address];
+   // Do not silently split stock on visually identical product IDs, and do
+   // not strip/merge invisible Unicode from a stored ID to guess a match.
+   if(field==='ma_hang'&&[cell?.v,rows[i][c]].some(v=>typeof v==='string'&&/\p{Default_Ignorable_Code_Point}/u.test(v)))
+    throw Error(label+' · ô Excel '+address+' (ma_hang) có ký tự ẩn. Đối chiếu mã hàng trong sổ gốc; không tự gộp mã.');
    const value=clean(rows[i][c]);if(!value)continue;
-   const cell=native[XLSX.utils.encode_cell({r:i,c})];
    if(cell?.t!=='s'||typeof cell.v!=='string'||clean(cell.v)!==value)
     throw Error(label+': '+field+' dòng Excel '+(i+1)+' cần là Văn bản. Đối chiếu mã gốc, gồm số 0 đầu, rồi nhập lại; chỉ đổi định dạng ô không khôi phục mã.');
   }

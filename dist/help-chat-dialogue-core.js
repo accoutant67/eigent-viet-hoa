@@ -329,11 +329,15 @@ const SkillHelp=(()=>{
   const s=fold(q);
   const title=s.replace(/^(?:(?:minh|toi|em) )?(?:(?:muon|can) )?(?:hay )?(?:soan|tao|lam|lap|viet)(?: (?:giup|cho)(?: toi| minh)?)? /,'');
   const named=/^don (?:xin )?nghi viec$|^don xin thoi viec$/.test(title);
-  const follow=s.replace(/^(?:(?:the|vay|con|roi) )?(?:(?:minh|toi|em) )?/,'');
+  const prefixed=title.match(/^(?:don (?:xin )?nghi viec|don xin thoi viec) (.+)$/);
+  const follow=(prefixed?.[1]??s).replace(/^(?:(?:the|vay|con|roi) )?(?:(?:minh|toi|em) )?/,'');
   const fields=/^(?:can (?:nhap|dien) (?:(?:them|nhung) )?(?:gi|thong tin gi|nhung gi)|can thong tin gi)$/.test(follow);
   const source=/^(?:can cu nao|nguon nao|mau o dau|mau nao|(?:phai |can )?bao truoc (?:bao lau|may ngay))$/.test(follow);
-  const criteria=/^(?:ly do (?:co )?(?:bat buoc|can khong)|(?:co )?can (?:dien |nhap )?ly do(?: khong)?|(?:co )?xuat (?:word|pdf)(?: duoc khong)?)$/.test(follow);
-  if(!named&&!(previous==='van-ban'&&previousDoc==='resignation-request'&&(fields||source||criteria)))return null;
+  const criteria=/^(?:ly do (?:co )?(?:bat buoc|can khong)|(?:co )?can (?:dien |nhap |ghi )?ly do(?: khong)?|(?:co )?xuat (?:word|pdf)(?: duoc khong)?)$/.test(follow);
+  const recipient=/^(?:gui (?:cho )?ai|kinh gui ai|(?:co )?(?:duoc )?de trong (?:o )?(?:noi nhan|kinh gui)(?: duoc)?(?: khong)?|(?:o )?(?:noi nhan|kinh gui) dien gi)$/.test(follow);
+  const dateFields=/^(?:dien )?ngay (?:lam don|lap don|lap van ban) (?:co )?(?:phai la |la |giong |trung )?ngay (?:nghi viec|lam viec cuoi cung)(?: du kien)?(?: khong)?$/.test(follow)||
+   /^(?:dien )?ngay lam viec cuoi cung(?: du kien)? (?:la gi|dien gi|dien the nao)$/.test(follow);
+  if(!named&&!((!!prefixed||previous==='van-ban'&&previousDoc==='resignation-request')&&(fields||source||criteria||recipient||dateFields)))return null;
   const base=data.find(r=>r.id==='van-ban');
   if(!base)return null;
   const row={...base,docVariant:'resignation-request'};
@@ -341,6 +345,8 @@ const SkillHelp=(()=>{
   const text=named?'Gõ “Đơn xin nghỉ việc” ở Soạn văn bản, trang sẽ đối chiếu căn cứ từ Công báo rồi hiện ô cần điền. '+prompt:
     fields?prompt:
     source?'Trên Soạn văn bản có căn cứ Điều 34–35 Bộ luật Lao động từ Công báo để đối chiếu. Đây là đơn cá nhân xin xem xét, không phải mẫu bắt buộc hay thông báo đơn phương. Web không tự tính hạn báo trước hoặc xác nhận ngày nghỉ.':
+    recipient?'Ô Kính gửi là nơi nhận trong đơn. Nếu để trống, bản Word sẽ dùng tên đơn vị đang làm việc; nếu biết người hoặc bộ phận tiếp nhận, bạn có thể ghi cụ thể.':
+    dateFields?'Ngày lập là ngày bạn làm đơn. Ngày làm việc cuối cùng dự kiến là ngày bạn đề xuất làm việc đến hết ngày đó; ô này không tự lấy ngày lập. Web chỉ kiểm ngày dự kiến không đứng trước ngày lập, không tự chốt ngày nghỉ hay thời hạn báo trước.':
     /\bly do\b/.test(follow)?'Không bắt buộc ghi lý do trong khung đơn này. Nếu muốn ghi, một câu ngắn là được.':
     'Bạn tải Word hoặc chọn In/Lưu PDF. Đó là đơn để xem lại, không phải xác nhận đã nghỉ việc.';
   return {kind:'topic',rows:[row],intent:'how',short:true,hrSource:true,text};
@@ -438,6 +444,13 @@ const SkillHelp=(()=>{
   const row={...base,title:'Mẫu 04/SS-HĐĐT trong Soạn văn bản',docVariant:'invoice-notice-04'};
   const answer=text=>({kind:'topic',rows:[row],intent:'overview',short:true,text});
   const scope='Web chỉ xuất Word cho bên bán, với hóa đơn điện tử thông thường chưa điều chỉnh hoặc thay thế, chỉ sai tên, địa chỉ hoặc số tiền bằng chữ, và các nội dung khác đều đúng.';
+  const exactTitle=/^(?:mau |thong bao(?: mau)? )?04 ss (?:hddt|hd dt)$/.test(s);
+  const fieldsAsk=s.replace(/(?:mau )?04 ss (?:hddt|hd dt)/g,' ').replace(/\s+/g,' ').trim();
+  const asksFields=/^(?:(?:the|vay|con|roi) )?(?:(?:minh|toi|em) )?(?:(?:can )?(?:dien|nhap) (?:nhung )?(?:gi|thong tin gi|nhung gi)|can thong tin gi)(?: nua)?$/.test(fieldsAsk);
+  if(exactTitle||asksFields)
+   return answer('Trong Soạn văn bản, gõ “Mẫu 04/SS-HĐĐT”, rồi chọn tình trạng hóa đơn. Nếu thuộc trường hợp web hỗ trợ, điền thông tin bên bán và cơ quan thuế nhận; lấy ký hiệu mẫu, ký hiệu, số và ngày lập từ hóa đơn gốc. Ghi thông tin sai và thông tin đúng, rồi xác nhận đã đối chiếu. Chỉ nhập mã cơ quan thuế cấp nếu hóa đơn có mã.');
+  if(inContext&&/^(?:(?:the|vay|con) )?(?:(?:neu )?(?:hoa don )?)?khong (?:co )?ma (?:cqt|co quan thue)(?: thi sao| thi dien gi| co xuat duoc khong)?$/.test(s))
+   return answer('Nếu đúng là hóa đơn điện tử thông thường không mã, chọn “Hóa đơn điện tử thông thường không mã” và để trống ô mã cơ quan thuế cấp. Đừng điền mã số thuế thay ô này. Các điều kiện khác của luồng vẫn phải kiểm tra.');
   if(/^(?:(?:the|vay|con) )?(?:(?:file|ban|mau) (?:nay|do) )?(?:co )?(?:(?:dung de|dung) )?nop(?: duoc)?(?: chua| khong)?$/.test(s)||
      (named&&/\b(?:nop duoc khong|nop duoc chua|dung de nop|nop dien tu)\b/.test(s)))
    return answer('File ở đây là Word chưa ký, không thay tệp nộp điện tử. Mình không thể kết luận hồ sơ của bạn phải nộp theo thủ tục nào.');
@@ -450,6 +463,12 @@ const SkillHelp=(()=>{
    return answer('Luồng xuất Word 04/SS-HĐĐT này dành cho bên bán. Nếu bạn là bên mua, không dùng nút này để lập thay; kiểm lại thủ tục phù hợp.');
   if(inContext&&/^(?:(?:the|vay) )?(?:(?:truong hop cua (?:minh|toi|em)|hoa don nay|file nay) )?(?:co )?du dieu kien(?: xuat)?(?: chua| khong)$/.test(s))
    return answer('Mình chưa xem hóa đơn nên không xác nhận trường hợp này đủ điều kiện. '+scope+' Đối chiếu chứng từ trước khi chọn trên web.');
+ // A short free-text reason can't substitute for the 04 form's structured inputs.
+  const reasonLength=/\b(?:li|ly) do (?:rat )?(?:it(?: qua)?|ngan(?: qua)?|vai tu|mot cau|ban)\b/.test(s);
+  const draftingAsk=/\b(?:soan|tao|dien|xuat) (?:duoc|cho|van ban|word)|\b(?:co|van) (?:the )?(?:soan|tao|dien|xuat)\b/.test(s);
+  const switchesToOrdinary=/\b(?:doi|doi lai|doi sang|doi ve|chuyen sang) (?:lich|gio|buoi|ca|cong van chung)\b|\bcong van thong thuong\b/.test(s);
+  if(reasonLength&&draftingAsk&&!switchesToOrdinary)
+   return answer('Với mẫu 04/SS-HĐĐT, lý do ngắn không thay cho các ô thông tin hóa đơn và phần xác nhận trên web. Điền đúng các ô của mẫu; đừng thêm chi tiết không có trên chứng từ. Đây là Word chưa ký, không thay tệp nộp điện tử.');
   if(named&&/\b(?:xuat|tai|word|pdf|xml|soan|dien)\b/.test(s))
    return answer(scope+' Kết quả là Word chưa ký, không thay tệp nộp điện tử.');
   if(inContext&&/^(?:(?:the|vay|con) )?(?:co )?(?:xuat|tai)(?: (?:word|pdf|xml))?(?: duoc khong| duoc chua)?$/.test(s))

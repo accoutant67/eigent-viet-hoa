@@ -37,12 +37,13 @@
    zipReader:VatInput.zipReader,
    async getSheets(trustedFile){
     raw=await trustedFile.arrayBuffer();
-    source=await VatInput.getSheets(trustedFile);
+    source=await VatInput.getSheets(trustedFile,{withVisibility:true});
     return source;
    }
   };
   const entries=await X.read(file,{columns:heads,maxRows:10000,reader});
-  const model=source[0],header=model.rows.find(row=>row.some(value=>String(value??'').trim()));
+  const model=source[0],top=model.rows.findIndex(row=>row.some(value=>String(value??'').trim()));
+  const header=model.rows[top];
   const normalized=header.map(value=>String(value??'').trim().toLowerCase());
   const idCol=normalized.indexOf('ma_nv');
   const amountCols=heads.slice(2).map(name=>[name,normalized.indexOf(name)]);
@@ -53,6 +54,13 @@
   // Never silently sum or drop it; make the user confirm the set in the source.
   const hidden=model.rows.findIndex((r,i)=>nativeSheet['!rows']?.[i]?.hidden===true&&r.some(v=>String(v??'').trim()));
   if(hidden>=0)throw Error(model.name+' · dòng Excel '+(hidden+1)+': có dữ liệu ở dòng đang ẩn. Hiện lại dòng hoặc lưu riêng phần lương cần đối chiếu rồi tải lại.');
+  // Check declared visibility spans against the actual (possibly reordered) header.
+  const hiddenField=heads.map(k=>[k,normalized.indexOf(k)]).find(([,col])=>
+   model.hiddenCols.some(([first,last])=>first<=col+1&&col+1<=last));
+  if(hiddenField){
+   const [field,col]=hiddenField,addr=XLSX.utils.encode_cell({r:top,c:col});
+   throw Error(model.name+'!'+addr+': cột '+field+' đang ẩn. Hiện cột để xác minh số liệu và phạm vi lương trước khi tải lại; không tự bỏ thành phần.');
+  }
   for(const row of entries){
    const refAt=col=>XLSX.utils.encode_cell({r:row.line-1,c:col});
    const idCell=nativeSheet[refAt(idCol)];
@@ -76,11 +84,24 @@
     const operators=units.replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/gu,' ');
     if(/%|‰|‱/.test(units))
      throw Error('Ô '+ref+' ('+name+') có định dạng phần trăm. Đối chiếu bảng lương gốc và nhập số tiền VND đã xác minh; không lấy tỷ lệ làm tiền.');
-    if(/[0#?],+(?![0#?,])/.test(operators))
-     throw Error('Ô '+ref+' ('+name+') có định dạng hiển thị theo nghìn/triệu. Đối chiếu số VND nguyên từ bảng lương gốc; không tự nhân hoặc chia.');
+    // A unit may be a literal label rather than an Excel scaling operator, e.g. 0" nghìn đồng".
+    // Compare complete words (including accented forms), not substrings of VND or other labels.
+    const displayedUnits=units.replace(/\[[^\]]*\]|_.|\*./gu,' ').replace(/["\\]/gu,'').normalize('NFC');
+    if(/[0#?],+(?![0#?,])/.test(operators)||
+       /(?:^|[^\p{L}])(?:nghìn|ngàn|triệu|tỷ|tỉ|nghin|ngan|trieu|thousand|million|billion)s?(?=$|[^\p{L}])/iu.test(displayedUnits))
+     throw Error('Ô '+ref+' ('+name+') có định dạng hiển thị theo nghìn/triệu/tỷ. Đối chiếu số VND nguyên từ bảng lương gốc; không tự nhân hoặc chia.');
     if([...units.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
        /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(units))
      throw Error('Ô '+ref+' ('+name+') có định dạng ngoại tệ. Đối chiếu bảng lương gốc và nhập số tiền VND đã xác minh; hệ thống không tự quy đổi hoặc đổi đơn vị.');
+    // A visible row and column can still contain an invisible numeric amount (e.g. ";;;").
+    // Preserve ordinary zero-as-dash formats, but don't count a hidden nonzero amount.
+    if(style&&cell.v!==0){
+     let display;
+     try{display=XLSX.SSF.format(cell.z,cell.v);}
+     catch{/* Existing checks still decide formats SSF cannot interpret. */}
+     if(typeof display==='string'&&!display.replace(/[\s\p{Cc}\p{Cf}]/gu,''))
+      throw Error('Ô '+ref+' ('+name+') có số tiền đang bị định dạng che. Hiện số tiền và kiểm tra lại bảng lương gốc trước khi đối chiếu.');
+    }
    }
   }
   return entries;

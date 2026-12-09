@@ -38,7 +38,7 @@ async function zipReader(file){
   read.take=take;read.entries=[...entries.keys()];return read;
 }
 const colNo=s=>{let i=0;for(const c of (s.match(/^[A-Z]{1,3}/)||[''])[0])i=i*26+c.charCodeAt(0)-64;return i-1;};
-async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withVisibility=false}={}){
+async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withVisibility=false,withDateCells=false,withScaledCells=false,withNumericIdDisplay=false}={}){
   if(!file||!/\.xlsx$/i.test(file.name))throw Error('Chỉ nhận bảng Excel .xlsx.');
   const read=await zipReader(file);
   const wb=xmlDoc(await read('xl/workbook.xml')), rel=xmlDoc(await read('xl/_rels/workbook.xml.rels'));
@@ -71,6 +71,28 @@ async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withV
     return [...unit.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
       /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(unit);
   }):[];
+  // Trailing Excel commas scale the shown value; grouping commas and literals do not.
+  const scaledStyles=withScaledCells&&cellFormats?Array.from(cellFormats.children,r=>{
+    if(r.localName!=='xf'||r.getAttribute('applyNumberFormat')==='0')return false;
+    const code=(custom.get(r.getAttribute('numFmtId')||'0')||'').replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/g,' ');
+    return /[0#?],+(?![0#?,])/.test(code);
+  }):[];
+  const dateStyles=withDateCells&&cellFormats?Array.from(cellFormats.children,r=>{
+    if(r.localName!=='xf'||r.getAttribute('applyNumberFormat')==='0')return false;
+    const id=Number(r.getAttribute('numFmtId')||'0');
+    if((id>=14&&id<=22)||(id>=27&&id<=36)||(id>=45&&id<=47)||(id>=50&&id<=58))return true;
+    const code=(custom.get(String(id))||'').replace(/"[^"]*"|\\.|_.|\*./g,'');
+    if(/\[(?:h{1,2}|m{1,2}|s{1,2})\]/i.test(code))return true;
+    const bare=code.replace(/\[[^\]]*\]/g,'');
+    return /(?:^|[^a-z])(?:[ymdhs]+|am\/pm|a\/p)(?=[^a-z]|$)/i.test(bare);
+  }):[];
+  // A numeric identifier is only safe to use raw when the format does not alter it.
+  const numericIdFormats=withNumericIdDisplay&&cellFormats?Array.from(cellFormats.children,r=>{
+    if(r.localName!=='xf'||r.getAttribute('applyNumberFormat')==='0')return 0;
+    const id=Number(r.getAttribute('numFmtId')||'0'),code=custom.get(String(id))||'';
+    if([0,1,49].includes(id)||/^(?:General|@)$/i.test(code))return 0;
+    return /^0+$/.test(code)?code.length:Infinity;
+  }):[];
   const refs=new Map(els(rel,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
   const out=[];let n=0;
   for(const sh of els(wb,'sheet')){
@@ -79,8 +101,9 @@ async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withV
     if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path))throw Error('Có sheet không phải bảng tính tiêu chuẩn.');
     const rows=[], exactFive=[],exactZero=[],exactTen=[];const percentCells=withPercentCells?new Set():null;
     const foreignMoneyCells=withMoneyUnits?new Set():null;
+    const dateCells=withDateCells?new Set():null;
     const sheetDoc=xmlDoc(await read(path));
-    const hiddenRows=[],hiddenCols=[];
+    const hiddenRows=[],hiddenCols=[],scaledCells=[],alteredIds=[];
     const hidden=e=>['1','true'].includes(e.getAttribute('hidden'));
     if(withVisibility)for(const c of els(sheetDoc,'col')){
       if(hidden(c))hiddenCols.push([Number(c.getAttribute('min')),Number(c.getAttribute('max'))]);
@@ -100,6 +123,12 @@ async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withV
         const style=c.getAttribute('s')||'0';
         if(foreignMoneyCells&&(!t||t==='n')&&val&&/^\d+$/.test(style)&&foreignStyles[Number(style)])
           foreignMoneyCells.add(c.getAttribute('r'));
+        if(withNumericIdDisplay&&(!t||t==='n')&&/^\d+$/.test(val)&&/^\d+$/.test(style)&&numericIdFormats[Number(style)]>val.length)
+          alteredIds.push({row:at,col:i,address:c.getAttribute('r')});
+        if(withScaledCells&&(!t||t==='n')&&val&&/^\d+$/.test(style)&&scaledStyles[Number(style)])
+          scaledCells.push({row:at,col:i,address:c.getAttribute('r')});
+        if(dateCells&&val&&(t==='d'||((!t||t==='n')&&/^\d+$/.test(style)&&dateStyles[Number(style)])))
+          dateCells.add(c.getAttribute('r'));
         if(percentCells&&(!t||t==='n')&&val&&/^\d+$/.test(style)&&percentStyles[Number(style)])
           percentCells.add(c.getAttribute('r'));
         if((!t||t==='n')&&/^\d+$/.test(style)&&exactPercentStyle[Number(style)]){
@@ -113,7 +142,7 @@ async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withV
         row[i]=t==='s'?strings[Number(val)]:t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):t==='b'?({'0':'FALSE','1':'TRUE'})[val]??'BOOLEAN':val;
       }rows[at]=Array.from(row,x=>x??'');
     }
-    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,exactFive,exactZero,exactTen,...(percentCells?{percentCells}:{}),...(foreignMoneyCells?{foreignMoneyCells}:{}),...(withVisibility?{hiddenRows,hiddenCols,sheetHidden:['hidden','veryHidden'].includes(sh.getAttribute('state'))}:{}),rows:Array.from(rows,r=>r||[])});
+    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,exactFive,exactZero,exactTen,...(percentCells?{percentCells}:{}),...(dateCells?{dateCells}:{}),...(withScaledCells?{scaledCells}:{}),...(withNumericIdDisplay?{alteredIds}:{}),...(foreignMoneyCells?{foreignMoneyCells}:{}),...(withVisibility?{hiddenRows,hiddenCols,sheetHidden:['hidden','veryHidden'].includes(sh.getAttribute('state'))}:{}),rows:Array.from(rows,r=>r||[])});
   }
   return out;
 }

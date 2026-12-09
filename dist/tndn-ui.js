@@ -33,10 +33,10 @@
   }
  }
  async function readNativeAmounts(file){
-  let raw, modelName;
+  let raw, model;
   const reader={zipReader:VatInput.zipReader,async getSheets(checked){
    raw=await checked.arrayBuffer();
-   const models=await VatInput.getSheets(checked);modelName=models[0]?.name;return models;
+   const models=await VatInput.getSheets(checked,{withMoneyUnits:true,withPercentCells:true});model=models[0];return models;
   }};
   const parsed=await XlsxWorkflow.readRows(file,{reader});
   const rows=TndnCore.fromRows(parsed,file.name);
@@ -45,13 +45,17 @@
   const amountCol=head?.findIndex(v=>String(v??'').trim().toLowerCase()==='so_tien')??-1;
   if(amountCol<0)throw Error('Không đối chiếu được cột số tiền trên Excel.');
   const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
-  const sheet=book.Sheets[modelName];
+  const sheet=book.Sheets[model?.name];
   if(!sheet||book.SheetNames.length!==1)throw Error('Không đối chiếu được kiểu ô của tệp.');
   for(const row of rows){
    if(row.fileError||!row.so_tien)continue;
    const address=XLSX.utils.encode_cell({r:row.line-1,c:amountCol}), cell=sheet[address];
    if(cell?.t==='d'||(typeof cell?.z==='string'&&XLSX.SSF.is_date(cell.z)))
     row.fileError='Ô '+address+' của cột số tiền có định dạng ngày/giờ. Xác minh và nhập lại số gốc; không chỉ đổi định dạng ô.';
+   else if(model.foreignMoneyCells?.has(address))
+    row.nativeAmountIssue='Ô '+address+' của cột số tiền có định dạng ngoại tệ hoặc đơn vị chưa xác minh. Kiểm tra số VND gốc; không tự quy đổi.';
+   else if(model.percentCells?.has(address))
+    row.nativeAmountIssue='Ô '+address+' của cột số tiền có định dạng phần trăm. Kiểm tra số VND gốc; không lấy tỷ lệ làm số tiền.';
   }
   return rows;
  }
