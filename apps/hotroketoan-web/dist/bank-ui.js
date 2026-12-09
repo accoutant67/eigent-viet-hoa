@@ -32,6 +32,12 @@ async function excelRows(file,source,side){
  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellStyles:true,cellHTML:false,cellText:false,cellFormula:false});
  const sheet=book.Sheets[name];
  if(!sheet||book.SheetNames.length!==1)throw Error(source+': không đối chiếu được kiểu ô của Excel.');
+ // Critical columns must be visible in the workbook being reconciled, just like rows.
+ const hiddenCol=[...ids,['so_tien',amountCol],...(side==='balance'?[['loai',schema.names.indexOf('loai')]]:[])].find(([,c])=>sheet['!cols']?.[c]?.hidden===true);
+ if(hiddenCol){
+  const [field,col]=hiddenCol, address=XLSX.utils.encode_cell({r:schema.top,c:col});
+  throw Error(source+' · ô Excel '+address+': cột '+field+' đang ẩn. Hiện lại cột và đối chiếu phạm vi dữ liệu trước khi tải lên.');
+ }
  // Hidden rows may have been excluded from the visible period by Excel's filter.
  // Neither include nor drop such data without a fresh, visibly scoped workbook.
  const hidden=rows.findIndex((row,index)=>index>=schema.top&&sheet['!rows']?.[index]?.hidden===true&&row.some(v=>String(v??'').trim()));

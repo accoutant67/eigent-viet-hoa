@@ -34,12 +34,14 @@ function items(kind,book){
    if(!r.some(x=>code(x)))return;
    const loc=location(kind,sh.name,n+1);
    if(r.length>expected.length)throw Error(loc+': có ô ngoài mẫu.');
-   const fields={loc};
+   const fields={loc,rowNumber:n+2};
    expected.forEach((k,j)=>{fields[k]=code(r[j]);});
    map[sh.name].push(fields);
   });
  }
  const scope=map.PhamVi[0];
+ if(map.PhamVi.length===1&&scope.tk_nhat_ky==='112')
+  throw Error(tag[kind]+' · PhamVi!F'+scope.rowNumber+': 112 là tài khoản tổng hợp. Chọn mã tài khoản chi tiết 112 của đúng tài khoản sao kê đang kiểm.');
  if(map.PhamVi.length!==1||!head.every(k=>scope[k])||!idRule.test(scope.don_vi)||
    !date(scope.tu_ngay)||!date(scope.den_ngay)||scope.tu_ngay>scope.den_ngay||
    scope.tien_te!=='VND'||!idRule.test(scope.ma_tai_khoan_ngan_hang)||!/^112[0-9A-Za-z./-]{0,32}$/.test(scope.tk_nhat_ky))

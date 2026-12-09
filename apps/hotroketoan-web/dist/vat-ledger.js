@@ -49,6 +49,16 @@ const VatLedger=(()=>{
     continue;
    }
    const {i,cols}=candidates[0], entries=[], refCol=restoreRefs?sh.rows[i].indexOf('Dòng nguồn'):-1;
+   // Do not certify an incomplete ledger if an invoice is recognizable above its header.
+   const before=sh.rows.slice(0,i).findIndex(r=>{
+    const value=k=>s(r[cols[k][0]]);
+    if(!/^\d{1,20}$/.test(value('so'))||!value('ky_hieu'))return false;
+    const amounts=['tien_hang','tien_thue','tong'].filter(k=>/^-?\d{1,16}(?:[.,]\d{1,2})?$/.test(value(k))).length;
+    const iso=date(value('ngay'),sh.date1904,sh.excel);
+    const seller=/^\d{10}(?:-?\d{3})?$/.test(value('mst_ban'));
+    return (amounts>=1&&/^20\d\d-\d\d-\d\d$/.test(iso))||(seller&&amounts>=2);
+   });
+   if(before>=0)throw Error(sh.name+' dòng '+(before+1)+': có dữ liệu giống hóa đơn nằm trước tiêu đề. Kiểm tra lại vị trí dòng để không bỏ sót số tiền.');
    const special=V.specialColumns(sh.rows[i]);
    for(let n=i+1;n<sh.rows.length;n++){
     const r=sh.rows[n];if(!r.some(v=>s(v)))continue;
