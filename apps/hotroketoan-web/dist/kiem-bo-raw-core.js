@@ -160,6 +160,7 @@ const RawBundle=(()=>{
    const otherCashAccount=cleanContra&&contra.tai_khoan!==j.tai_khoan&&/^112[0-9A-Za-z./-]{1,32}$/.test(contra.tai_khoan);
    const directFixedAsset=cleanContra&&j.ben==='Có'&&/^211[123]?(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    const directLoan=cleanContra&&/^3411(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
+   const directHeldInvestmentRecovery=cleanContra&&j.ben==='Nợ'&&/^1288(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    const directEquity=cleanContra&&j.ben==='Nợ'&&/^4111(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    const directProfitDistribution=cleanContra&&j.ben==='Có'&&/^421[12]?(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
    const directIncomeTax=cleanContra&&j.ben==='Có'&&/^3334(?:[./-][0-9A-Za-z./-]{1,32})?$/.test(contra.tai_khoan);
@@ -168,6 +169,7 @@ const RawBundle=(()=>{
     contraFixedAsset:directFixedAsset?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
     contraBorrowing:directLoan&&j.ben==='Nợ'?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
     contraLoanRepayment:directLoan&&j.ben==='Có'?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
+    contraHeldInvestmentRecovery:directHeldInvestmentRecovery?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
     contraEquity:directEquity?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
     contraProfitDistribution:directProfitDistribution?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null,
     contraIncomeTax:directIncomeTax?{loc:journal.sheet+'!'+contra.line,tk:contra.tai_khoan}:null});
@@ -209,6 +211,8 @@ const RawBundle=(()=>{
     ' ('+m.journal.loc+' và '+m.contraBorrowing.loc+'). Rà hồ sơ vay và căn cứ [33]; không tự chuyển số.');
    if(code==='02'&&m.contraLoanRepayment)throw Error(z.loc+': [02] không nhận khoản chi ghi trực tiếp Nợ TK '+m.contraLoanRepayment.tk+
     ' / Có TK112 ('+m.contraLoanRepayment.loc+' và '+m.journal.loc+'). Rà chứng từ trả gốc và căn cứ [34]; không tự chuyển số.');
+   if(code==='01'&&m.contraHeldInvestmentRecovery)throw Error(z.loc+': [01] không nhận khoản thu ghi trực tiếp Nợ TK112 / Có TK '+m.contraHeldInvestmentRecovery.tk+
+    ' ('+m.journal.loc+' và '+m.contraHeldInvestmentRecovery.loc+'). Rà chứng từ thu hồi gốc đầu tư và căn cứ [24], tách lãi và đối chiếu điều kiện tương đương tiền; không tự chuyển số.');
    if(code==='01'&&m.contraEquity)throw Error(z.loc+': [01] không nhận khoản thu ghi trực tiếp Nợ TK112 / Có TK '+m.contraEquity.tk+
     ' ('+m.journal.loc+' và '+m.contraEquity.loc+'). Rà hồ sơ vốn góp và căn cứ [31]; không tự chuyển số.');
    if(code==='03'&&m.contraProfitDistribution)throw Error(z.loc+': [03] không nhận khoản chi ghi trực tiếp Nợ TK '+m.contraProfitDistribution.tk+
