@@ -48,9 +48,14 @@ async function fileContents(id){
  const top=rows.findIndex(r=>r.some(x=>clean(x)));
  const headers=rows[top].map(x=>clean(x).toLowerCase());
  if(headers.length!==required.length||required.some(k=>headers.filter(x=>x===k).length!==1))return rows;
- const XLS=globalThis.XLSX, book=XLS.read(raw,{type:'array',raw:true,cellText:false,cellHTML:false,cellNF:true});
+ const XLS=globalThis.XLSX, book=XLS.read(raw,{type:'array',raw:true,cellText:false,cellHTML:false,cellNF:true,cellStyles:true});
  const sheet=book.Sheets[auditedName];
  if(!sheet||book.SheetNames.length!==1)throw Error(label+': không xác minh được kiểu ô của tệp.');
+ // Balance as-of depends on the source scope confirmed by the user.
+ // A populated hidden row must not be counted or skipped silently.
+ const concealed=rows.findIndex((row,r)=>sheet['!rows']?.[r]?.hidden===true&&row.some(v=>clean(v)!==''));
+ if(concealed>=0)
+  throw Error(label+' · dòng Excel '+(concealed+1)+' có dữ liệu và đang ẩn. Hiện dòng hoặc lưu riêng đúng phạm vi vào bản sao Excel rồi kiểm lại.');
  for(let row=top+1;row<rows.length;row++)for(const field of fields){
   const c=headers.indexOf(field), text=clean(rows[row][c]);
   if(!text)continue;
