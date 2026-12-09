@@ -1,0 +1,7 @@
+# B02-DNN TT133: đối chiếu doanh thu tài chính [21]
+
+08/12/2026, 02:30 ICT. [Công báo TT133, phần lập B02-DNN, trang in 36](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=35): căn cứ là số kết chuyển Nợ TK 515 đối ứng Có TK 911. Không dùng doanh thu tài chính phát sinh Có gộp, tiền lãi đã thu hoặc tự suy từ [22]. Đây là số đã rà và đã loại giao dịch nội bộ nếu thuộc trường hợp phải loại; phần mềm không tự kết chuyển hoặc loại các khoản này. Phạm vi nhận số VND nguyên không âm; ghi rõ số 0 từ sổ, hai năm cùng chế độ và có tham chiếu. Thiếu một năm hoặc có số âm thì yêu cầu soát riêng.
+
+Một bộ đối chứng tính riêng: [21] 3 triệu, [22] 10 triệu, [24] 11 triệu, lãi gộp 31 triệu, lợi nhuận kinh doanh 13 triệu, lợi nhuận sau thuế 5 triệu. Bản lệch cộng 4 triệu vào cả [21]/[22] vẫn đúng 12 phép kiểm công thức; kiểm [21] riêng phát hiện J27 ghi 7 triệu thay vì 3 triệu, còn bổ sung [22] phát hiện thêm J28 ghi 14 triệu thay vì 10 triệu. Ca kiểm trình duyệt dùng số 0 đã xác nhận cho [21] năm trước. Có hai lần tải đầu ra sai lệch và mở lại Excel để kiểm ô, số tiền và dòng nguồn từ sổ đã rà.
+
+`tests/qa-b02-515-net-browser.py <dist> <HTKK-5.8.6-B01a-XLS> <chromium>`: 17 ca Chromium 390px, mở lại 11 XLSX, gồm ca chuẩn, [21] lệch riêng và lệch cùng [22], thiếu năm, số âm ngoài phạm vi. Không lấy đáp án từ mã. Không đổi ba nhóm đã chốt. Nhánh chờ duyệt, chỉ đối chiếu TT133, không tự lập BCTC pháp định hay xác nhận nhập HTKK Windows.

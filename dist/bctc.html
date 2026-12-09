@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Soát xét BCTC · Skill Kế Toán</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/journal.css?v=closing-20261205">
+<script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script><script src="/vat-engine.js" defer></script><script src="/vat-input.js?v=bctc-account-format-20261209" defer></script><script src="/balance-reconcile-engine.js?v=bctc-levels-20261205" defer></script><script src="/bctc-template.js?v=calc-reopen-20261205" defer></script><script src="/bctc-balance-frame.js?v=20261208" defer></script><script src="/bctc-ui.js?v=bctc-typed-vnd-20261209" defer></script><script src="/bctc-closing-check.js" defer></script><script src="/bctc-closing-workbook.js" defer></script><script src="/bctc-closing-ui.js?v=khong-gia-lap-20261209" defer></script></head>
+<body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">Xử lý trên thiết bị</span></header>
+<main><section class="hero htkk-hero"><div><p class="eyebrow">BÁO CÁO TÀI CHÍNH</p><h1>Soát xét bảng cân đối</h1><p>Thả bảng cân đối phát sinh đã kiểm và bảng phân loại tài khoản. Sau khi khớp số, tải bảng soát xét hoặc điền ba chỉ tiêu tổng vào mẫu Excel bạn chọn.</p></div></section>
+<div class="htkk-entry"><div><b>Soát xét nội bộ, chưa phải bộ BCTC để nộp</b><p>Không tự chọn chế độ, tự kết chuyển hoặc lập báo cáo kết quả kinh doanh, lưu chuyển tiền tệ và thuyết minh. Tệp không tải lên máy chủ.</p></div></div>
+<div class="jour-layout">
+<section class="workspace"><h2>1. Chọn dữ liệu</h2>
+<label for="bctc-business">Đơn vị / phạm vi báo cáo <input id="bctc-business" maxlength="150" placeholder="Công ty A · báo cáo riêng" autocomplete="off"></label>
+<label for="bctc-period">Kỳ làm việc <input id="bctc-period" maxlength="60" placeholder="01/01–31/12/2026" autocomplete="off"></label>
+<label class="drop" id="bctc-source-drop"><strong>Bảng cân đối phát sinh đã soát xét</strong><input id="bctc-source" type="file" accept=".xlsx"><small id="bctc-source-name">Excel .xlsx một sheet hoặc tệp xuất từ Kiểm nhật ký, tối đa 8 MiB.</small></label>
+<label class="drop" id="bctc-mapping-drop"><strong>Bảng phân loại theo tài khoản</strong><input id="bctc-mapping" type="file" accept=".xlsx"><small id="bctc-mapping-name">Excel .xlsx một sheet, tối đa 8 MiB.</small></label>
+<label><input type="checkbox" id="bctc-confirm"> Hai tệp cùng đơn vị, cùng kỳ. Tôi đã duyệt phân loại và các bút toán cuối kỳ.</label>
+<details><summary>Định dạng và khung Excel trống</summary>
+<p>Tệp xuất từ <a href="/journal.html">Kiểm nhật ký</a>: giữ hai sheet Can doi và Pham vi, có số dư đầu kỳ và nhập kỳ dạng YYYY-MM khớp sheet Pham vi. Nếu không lấy từ Kiểm nhật ký, chuẩn bị tệp có đúng bảy cột: <code>tai_khoan,du_no_dau,du_co_dau,phat_sinh_no,phat_sinh_co,du_no_cuoi,du_co_cuoi</code>. Ghi số nguyên VND không âm và điền 0 nếu số dư thực tế bằng 0. Không để cả tài khoản tổng hợp và tài khoản chi tiết có số liệu trong cùng bảng.</p>
+<p>Phân loại: <code>tai_khoan,nhom,tinh_chat</code>. Nhóm: TAI_SAN, NO_PHAI_TRA, VON_CHU_SO_HUU hoặc KQKD_DA_KET_CHUYEN. Nhóm đã kết chuyển phải có dư đầu và dư cuối bằng 0, phát sinh Nợ bằng Có; chỉ giữ để truy vết, không tính vào B01. Tính chất: THONG_THUONG hoặc GIAM_TRU. Một tài khoản chi tiết trên một dòng; không tự suy theo mã. Trong Excel, để mã tài khoản dạng văn bản để giữ số 0 đầu, dùng bảng một sheet không công thức.</p>
+<div class="row"><button class="action alt" id="bctc-sample-source" type="button">Tải cân đối mẫu</button><button class="action alt" id="bctc-sample-mapping" type="button">Tải phân loại mẫu</button></div>
+</details>
+<div class="row"><button class="action" id="bctc-run" type="button">Đối chiếu</button></div>
+</section>
+<section class="workspace"><h2>2. Rà kết quả và tải</h2><p id="bctc-status" class="status" role="status" aria-live="polite">Chưa kiểm.</p><div id="bctc-result"></div>
+<div class="row"><button class="action" id="bctc-download" type="button" disabled>Tải Excel soát xét</button></div>
+<details><summary>Điền ba dòng tổng vào mẫu Excel (tùy chọn)</summary>
+<label class="drop" id="bctc-template-drop"><strong>Mẫu XLSX có sẵn ba dòng tổng</strong><input id="bctc-template" type="file" accept=".xlsx"><small id="bctc-template-name">Chọn mẫu trống của bạn.</small></label>
+<label class="drop" id="bctc-cells-drop"><strong>Bảng chỉ vị trí ba dòng trong mẫu</strong><input id="bctc-cells" type="file" accept=".xlsx"><small id="bctc-cells-name">Excel .xlsx: sheet,group,label_cell,label,opening,closing.</small></label>
+<p>Ghi tên sheet, mã nhóm, địa chỉ ô nhãn và nhãn đúng như trong mẫu, sau đó là địa chỉ hai ô dư đầu và cuối kỳ trong cùng dòng. Hai ô số phải thực sự trống, không có số 0 hoặc công thức. Web không ghi đè công thức hay mẫu gốc. Mở Excel để tính lại công thức của bản sao trước khi đọc các chỉ tiêu tự cộng.</p>
+<p id="bctc-template-status" class="status" role="status" aria-live="polite"></p><button class="action alt" id="bctc-fill" type="button" disabled>Điền và tải XLSX</button>
+</details></section></div>
+<section class="workspace" id="ket-chuyen" aria-labelledby="closing-title">
+<h2 id="closing-title">Soát kết chuyển lãi/lỗ cuối năm</h2>
+<p>Đối chiếu lợi nhuận sau thuế B02 với các dòng kết chuyển đã ghi và số dư sau kết chuyển. Không tự ghi bút toán hoặc khóa kỳ.</p>
+<div class="row">
+<label>B02 (.xlsx) <input id="closing-b02" type="file" accept=".xlsx"><small class="closing-filename" id="closing-b02-name">Chưa chọn tệp.</small></label>
+<label>Nhật ký kết chuyển (.xlsx) <input id="closing-postings" type="file" accept=".xlsx"><small class="closing-filename" id="closing-postings-name">Chưa chọn tệp.</small></label>
+<label>Số dư sau kết chuyển (.xlsx) <input id="closing-balance" type="file" accept=".xlsx"><small class="closing-filename" id="closing-balance-name">Chưa chọn tệp.</small></label>
+</div>
+<label><input type="checkbox" id="closing-reviewed"> Tôi đã đối chiếu ba nguồn riêng với sổ, xác nhận phạm vi, tài khoản và toàn bộ dòng kết chuyển lãi/lỗ của kỳ.</label>
+<details><summary>Mẫu Excel và cách chuẩn bị</summary>
+<p>Ba tệp mẫu chỉ có tiêu đề cột. Dùng một sheet riêng mỗi file, dán giá trị sau khi đã kiểm công thức. Giữ mã, ngày YYYY-MM-DD và số tiền nguyên VND dạng Văn bản; ghi rõ 0 nếu số dư bằng 0. Tham chiếu nguồn phải khác nhau. Nhật ký chỉ chứa dòng kết chuyển lãi/lỗ; nếu đã xác nhận không có dòng nào, giữ thông tin nguồn, để các cột bút toán trống và ghi <code>NONE</code> ở cột <code>kind</code>. Không nhập file Smart Pro nguyên trạng nếu chưa đưa về mẫu này.</p>
+<div class="row"><button class="action alt" type="button" id="closing-tpl-b02">Mẫu B02</button><button class="action alt" type="button" id="closing-tpl-postings">Mẫu nhật ký</button><button class="action alt" type="button" id="closing-tpl-balance">Mẫu số dư</button></div>
+</details>
+<div class="row"><button class="action" type="button" id="closing-run">Đối chiếu 3 file</button><button class="action alt" type="button" id="closing-save" disabled>Tải Excel đối chiếu</button></div>
+<p class="status" role="status" id="closing-status">Chưa kiểm.</p><ul id="closing-issues"></ul>
+</section>
+<footer><a href="/">Về Skill Kế Toán</a> · Không gửi báo cáo ra ngoài.</footer></main></body></html>

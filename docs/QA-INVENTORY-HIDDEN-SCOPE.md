@@ -1,0 +1,4 @@
+# Kho: phạm vi bảng tính Excel đang ẩn
+Chromium/mobile reproduced a report claiming Khớp at 3510 kg although the 3500 kg transaction was concealed. The check now requires the sole worksheet, data-bearing rows (including header), and active schema columns to be visible. A hidden empty preformatted line remains accepted. No rows are silently excluded; the user can reopen and verify the original file.
+
+Real Chromium: six cases blocked (veryHidden sheet, opening and movement data rows, hidden header, grouped opening and movement columns); two valid framed Excel downloads reopened with exact 10 + 3500 = 3510, no variance, 0001/0007 text, audited physical row 6, and no requests outside loopback or JS errors. Node regression: 10 pass, 1 existing optional browser skip. Synthetic local test only; no export/publish of source data.

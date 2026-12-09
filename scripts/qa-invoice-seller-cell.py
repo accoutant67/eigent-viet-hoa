@@ -1,0 +1,70 @@
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from io import BytesIO
+from pathlib import Path
+from threading import Thread
+from openpyxl import Workbook,load_workbook
+from playwright.sync_api import sync_playwright,expect
+
+HERE=Path(__file__).resolve().parent;ROOT=HERE.parent
+PARENT='1234567890';BRANCH=PARENT+'-001'
+class Quiet(SimpleHTTPRequestHandler):
+ def log_message(self,*_):pass
+def xlsx(value,fmt=None):
+ b=Workbook();s=b.active;s.title='HoaDon'
+ s.append(['ngay','so','ky_hieu','mst_ban','tien_hang','tien_thue','tong','mst_mua','tien_te'])
+ s.append(['2026-07-14','0007','A26X',value,500000,50000,550000,PARENT,'VND'])
+ if fmt:s['D2'].number_format=fmt
+ f=BytesIO();b.save(f);return f.getvalue()
+def xml(number="0008",seller=PARENT):
+ return f'''<HDon><DLHDon><TTChung><NLap>2026-07-19</NLap><SHDon>{number}</SHDon><KHHDon>A26X</KHHDon><DVTTe>VND</DVTTe></TTChung>
+<NDHDon><NBan><MST>{seller}</MST></NBan><NMua><MST>{PARENT}</MST></NMua>
+<TToan><TgTCThue>600000</TgTCThue><TgTThue>60000</TgTThue><TgTTTBSo>660000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>'''.encode()
+def main(base,tile,chrome):
+ server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=base))
+ Thread(target=server.serve_forever,daemon=True).start()
+ with sync_playwright() as w:
+  browser=w.chromium.launch(executable_path=str(chrome.resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
+  p=browser.new_page(viewport={'width':390,'height':850},accept_downloads=True)
+  url=f'http://127.0.0.1:{server.server_port}/invoice.html'
+  def run(excel,msg,sibling="0008",seller=PARENT):
+   p.fill('#inv-period','2026-07');p.fill('#inv-buyer',PARENT)
+   p.locator('#inv-file').set_input_files([
+    {'name':'batch1.xlsx','mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':excel},
+    {'name':'batch2.xml','mimeType':'application/xml','buffer':xml(sibling,seller)}])
+   expect(p.locator('#inv-report')).to_be_disabled();p.locator('#inv-run').click()
+   expect(p.locator('#inv-summary')).to_contain_text(msg)
+   with p.expect_download() as d:p.locator('#inv-report').click()
+   result=load_workbook(BytesIO(d.value.path().read_bytes()))
+   s=result['SoatXet']
+   assert s.freeze_panes=='A2' and s['D2'].border.bottom.style=='thin'
+   assert s['D2'].value=='0007' and s['D2'].data_type=='s'
+   return s
+  def clear_sum(s):return sum(int(r[8]) for r in list(s.values)[1:] if r[9]=='KHONG_PHAT_HIEN_SAI_LECH_CO_BAN')
+  p.goto(url)
+  weird=xlsx(int(PARENT),'0"-001"')
+  assert p.evaluate("XLSX.SSF.format('0\"-001\"',1234567890)")==BRANCH
+  if not tile:
+   old=run(weird,'2 mục · 0 mục cần rà')
+   assert clear_sum(old)==1210000 and old['F2'].value==PARENT
+   old=run(weird,'2 mục · 2 mục cần rà','0007')
+   assert old['K2'].value==old['K3'].value=='TRUNG'
+   print('BEFORE: displayed branch silently exported as parent and falsely clear 550000; with parent sibling both falsely duplicate.')
+  else:
+   report=run(weird,'2 mục · 1 mục cần rà','0007')
+   assert clear_sum(report)==660000 and report['K2'].value=='KIEU_O_MST_BAN'
+   assert 'HoaDon!D2' in report['L2'].value and report['F2'].value==PARENT and report['I2'].value=='550000'
+   assert report['D3'].value=='0007' and report['F3'].value==PARENT and not report['K3'].value
+   for aligned in (xlsx(PARENT),xlsx(int(PARENT),'0'),xlsx(BRANCH),xlsx(int(BRANCH.replace('-','')),'0000000000"-"000')):
+    assert clear_sum(run(aligned,'2 mục · 0 mục cần rà'))==1210000
+   duplicate=run(xlsx(PARENT),'2 mục · 2 mục cần rà','0007')
+   assert duplicate['K2'].value==duplicate['K3'].value=='TRUNG'
+   assert clear_sum(run(xlsx(int(PARENT),'0QQ'),'2 mục · 1 mục cần rà'))==660000
+   print('AFTER: 7 framed Excel reopened; exact seller-cell hold, clean sibling 660000, valid branch 1210000, real duplicates retained, no identity invented.')
+  browser.close()
+ server.shutdown()
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('--base',type=Path,required=True)
+ p.add_argument('--candidate',action='store_true')
+ p.add_argument('--chromium',type=Path,required=True);args=p.parse_args();main(args.base,args.candidate,args.chromium)

@@ -1,0 +1,3 @@
+# Excel → XML: missing formula calculation is not zero
+In Chromium, an Excel workbook with no cached result in C2 emitted cached=true and <value>0</value> from the reader’s synthetic blank-cell stub. The patched exporter preserves the formula but writes cached=false and no value. A real cached zero, a real cached negative result, the original Excel error, and IDs with leading zeros are preserved. The downloaded XML is data XML only, not an HTKK return.
+Run scripts/qa-excel-xml-formula-cache.py with SKILL_TEST_CHROMIUM and --baseline /path/to/previous/public --candidate /path/to/patched/public.

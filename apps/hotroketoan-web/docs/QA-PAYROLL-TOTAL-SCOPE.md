@@ -1,0 +1,7 @@
+# Đối chiếu lương — không cộng lại dòng Tổng
+
+Trang /payroll chỉ đối chiếu số tiền đã xác nhận, không tính mức BHXH hay thuế. Tệp giả có hai nhân viên kỳ 11/2026; các mã `0007` và `TOTAL-001` lưu dạng văn bản. Thực nhận độc lập: 10.000.000 + 350.000 − (950.000 + 125.000 + 5.000) = 9.270.000 đồng; 8.000.000 − (800.000 + 10.000) = 7.190.000 đồng; tổng 16.460.000 đồng.
+
+Chèn hàng tổng bằng cách cộng từng cột số gốc, giữ đúng kỳ, đặt nhãn `TỔNG:` trong cột mã. Bản public trước vá hiển thị 3 khớp, không có dòng loại, xuất 32.920.000 đồng. Tương tự với `Total` và `Subtotal`; `Tổng cộng` vốn đã bị giữ. Sau khi áp danh sách nhãn tổng chính xác đã có ở bản review, xuất đúng 16.460.000 đồng, hàng tổng vật lý dòng 4 hiện “Không tính”, không điền số vào hàng bị giữ. Mã `TOTAL-001` là chuỗi khác nhãn hoàn chỉnh nên không bị loại; mã có số 0 đầu giữ đúng.
+
+Bằng chứng: Chromium 390px nhập Excel, tải báo cáo có viền, mở lại với openpyxl. Ca đối chứng không chèn hàng tổng, nhãn vốn được chặn và ba biến thể đều đạt trên ứng viên và trên bản review từ trước; thử thêm `Cộng:` qua Node. Chỉ chuyển phần danh sách nhãn đã kiểm sang ứng viên public, không áp lại các thay đổi khác từ nhánh. Ngày 09/12/2026: xác minh bản thử và bản công khai `c3509287` trên skillketoan.pages.dev, cả năm ca mở lại Excel đều đạt. Bản review đã có quy tắc này; PR bổ sung ca hồi quy độc lập `node --test tests/payroll-total-scope.test.cjs`.

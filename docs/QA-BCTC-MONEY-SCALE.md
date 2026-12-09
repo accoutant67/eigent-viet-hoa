@@ -1,0 +1,5 @@
+# Soát BCTC không nhận số Excel có định dạng chia theo nghìn/triệu
+
+Một ô Excel có thể lưu 150.000 nhưng định dạng `#,##0,` hiển thị 150. Bản cũ dùng số thô 150.000 mà vẫn xác nhận như không có khác biệt hiển thị. Người rà có thể hiểu sai đơn vị dù ba tổng tự cân. Bản sửa chặn đúng địa chỉ ô có định dạng chia tại sáu cột số VND của bảng cân đối. Kiểm mọi phần định dạng (kể cả nhánh số âm), không tự quy đổi. Dấu phẩy phân nhóm, dấu phẩy trong ngoặc kép, và mã tài khoản dạng chữ không bị chặn. Thay đổi bộ đọc XLSX là tùy chọn riêng cho bước này; không thay dữ liệu kết quả của đường dẫn khác.
+
+Kiểm Chromium 390px: ba ca lọt trên bản trước nay bị chặn (dư cuối, dư đầu, phát sinh); ba đối chứng hợp lệ mở lại XLSX có khung, mã 0001 vẫn là chữ, tài sản và vốn cuối 150.000 VND từ số đầu 100.000 + góp vốn thêm 50.000. Bộ handoff S03a 22 ca chạy lại (3 đạt, 19 ca lỗi bị chặn). Chạy `python scripts/qa-bctc-money-scale.py /path/chromium dist`; cờ `--baseline` dùng trên bản trước sửa. Chỉ soát xét nội bộ, không phải chứng nhận HTKK hoặc phát hành web.

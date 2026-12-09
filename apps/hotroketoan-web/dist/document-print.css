@@ -1,0 +1,33 @@
+#dc-print{display:none}.vat-fields textarea{display:block;width:100%;max-width:100%;margin-top:4px;padding:9px;border:1px solid #a3bed3;border-radius:9px;background:#fbfdff;color:#233c53;font:inherit;resize:vertical}
+@page{size:A4;margin:20mm 15mm 20mm 30mm}
+@page skill-document{
+  @top-center{content:counter(page);font:13pt "Times New Roman",serif;color:#000;vertical-align:middle}
+}
+@page skill-document:first{
+  @top-center{content:none}
+}
+@media print{
+  /* Print only the generated version, never the form or a partially edited result. */
+  body>header,body>main{display:none!important}
+  body:has(#dc-print:empty)::before{content:"Chưa có bản in. Trên trang Soạn văn bản, chọn PDF, bấm Tạo văn bản rồi chọn In / lưu PDF.";display:block;font:13pt/1.45 "Times New Roman",serif}
+  html,body{display:block!important;margin:0!important;background:#fff!important;color:#000!important;min-height:0!important}
+  #dc-print:not(:empty){display:block;page:skill-document;font:13pt/1.35 "Times New Roman",serif;overflow-wrap:anywhere}
+  #dc-print p{margin:0 0 .55em;color:#000}
+  .doc-print-head,.doc-print-sign{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:6mm;break-inside:avoid}
+  .doc-print-head{font-size:13pt;text-align:center;row-gap:1.5mm;grid-template-columns:minmax(0,40fr) minmax(0,60fr)}.doc-print-head>div:nth-child(2)>strong{font-size:12pt;white-space:nowrap}.doc-print-head>div:nth-child(2)>p{font-size:13pt;font-weight:bold;margin:.05em 0}.doc-print-rule{width:65%;height:0;border:0;border-top:1px solid #000;margin:1mm auto 0}.doc-print-rule.short{width:40%}
+  .doc-print-mid{margin:6mm 0 5mm;text-align:center}
+  #dc-print .doc-print-identity{text-align:left;margin-bottom:.3em}#dc-print .doc-print-body{text-align:justify;text-indent:1cm;white-space:pre-wrap;orphans:3;widows:3}
+  .doc-print-sign>div:last-child{text-align:center}
+}
+
+.doc-single{max-width:780px;margin:16px auto 0}.doc-wide{grid-column:1/-1}#dc-run{margin-top:16px;display:inline-flex;align-items:center;gap:10px}#dc-export[hidden],.doc-spinner[hidden]{display:none!important}.doc-spinner{width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:doc-spin .65s linear infinite}.doc-single .status:empty{display:none}@keyframes doc-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.doc-spinner{animation:none}}@media(max-width:600px){.doc-single .vat-fields{grid-template-columns:minmax(0,1fr)}#dc-run{width:100%;justify-content:center}}
+
+#dc-hrSalary[hidden],#dc-hrAppointment[hidden],#dc-hr-box[hidden]{display:none!important}.doc-check{display:flex;align-items:flex-start;gap:8px}.doc-check input[type=checkbox]{width:1.15rem;flex:none}.doc-template-page{width:100%;font:inherit;min-height:9rem;margin:.5rem 0;white-space:pre-wrap}.doc-template-page:focus{outline:2px solid #215a85}
+#dc-invoice-box[hidden],#dc-inv-details[hidden]{display:none!important}
+#dc-invoice-box{min-width:0;margin:0;padding:12px;border:1px solid #d5e6f2;border-radius:12px}
+#dc-invoice-box legend{padding:0 .4rem;font-weight:700}
+.doc-local{margin:0 0 14px;padding:10px 12px;border:1px solid #d5e6f2;border-radius:12px}.doc-local summary{cursor:pointer;font-weight:700}.doc-local-row{margin:.7rem 0}.doc-local-row p{margin:0 0 .4rem}.doc-local-buttons{display:flex;gap:8px;flex-wrap:wrap}.doc-local-buttons button{appearance:none;border:1px solid #83a8c3;border-radius:8px;padding:.45rem .65rem;background:#f3faff;color:#163750;font:inherit;font-size:.92rem;cursor:pointer}.doc-local-buttons button:disabled{opacity:.55;cursor:default}.doc-local-buttons button:focus-visible{outline:2px solid #215a85;outline-offset:2px}.doc-local-status{margin-block:0 12px}
+
+#dc-number-box[hidden]{display:none!important}
+
+.doc-companion{margin:0 0 .75rem;padding:.5rem .65rem;background:#e7f3fc;color:#163750;border:1px solid #83a8c3;border-radius:8px;font:inherit;cursor:pointer;text-align:left}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Kiểm bộ khung GTGT</title>
+<link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/vat.css?v=xanh-bien-20261207">
+<script src="/vat-input.js" defer></script><script src="/vat-user-frames.js" defer></script><script src="/vat-user-frames-ui.js" defer></script>
+</head>
+<body>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">THUẾ GIÁ TRỊ GIA TĂNG</p><h1>Kiểm bộ khung GTGT</h1>
+<p>Bảng mua vào, bảng bán ra và tờ khai 01/GTGT. Chỉ đọc trên thiết bị, không gửi nội dung đi.</p></div></section>
+<section class="workspace vat-panel"><h2>Chọn ba tệp Excel</h2><div class="vat-fields">
+<label>Bảng mua vào <input id="vuf-buy" type="file" accept=".xlsx"></label>
+<label>Bảng bán ra <input id="vuf-sell" type="file" accept=".xlsx"></label>
+<label>Tờ khai 01/GTGT <input id="vuf-decl" type="file" accept=".xlsx"></label>
+</div><button id="vuf-run" class="action" type="button">Kiểm cấu trúc</button>
+<p id="vuf-status" role="status">Chưa kiểm.</p><div id="vuf-output"></div>
+<p class="hint">Chưa tự tính chỉ tiêu, không sửa file và không xuất XML. Đối chiếu kỳ, phạm vi hóa đơn và mẫu đang áp dụng trước khi lập hồ sơ.</p>
+</section><footer><a href="/vat">Về GTGT</a></footer>
+</main>
+</body>
+</html>

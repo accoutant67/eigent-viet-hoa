@@ -1,0 +1,7 @@
+# Nhật ký nhiều dòng không đủ dữ liệu đối ứng cho một tài khoản
+
+Mẫu Nhật ký nhiều dòng chỉ có ngày, chứng từ, dòng, mã tài khoản, bên Nợ/Có và số tiền. Nó không nhận thêm cột đối tượng/chi nhánh/tiểu khoản tách riêng. Một tài khoản tổng có thể có chuyển giữa hai đối tượng chi tiết thật; phát hiện ở đây là chưa có dữ liệu để soát xét chuyển đó, không phải kết luận chứng từ vô hiệu hoặc hạch toán trái quy định. Dùng tài khoản chi tiết đã có chứng từ thật hoặc chuyển rà riêng; không tự tạo mã đối ứng.
+
+Ca giả kỳ 11/2026: chứng từ CT-0007 gồm Nợ 156 500.000 + Nợ 642 300.000, Có 331 800.000. Phát sinh mỗi bên đúng 800.000 đồng. Chèn CT-0008 Nợ 156 200.000 + 300.000, Có duy nhất chính 156 500.000; web trước sửa xuất 1.300.000 đồng mỗi bên dù tổng dư cuối vẫn 1.800.000. Bản vá giữ toàn bộ CT-0008 để rà, ghi đúng các dòng 5, 6, 7 (hoặc 2, 3, 4 khi đảo nguồn), vẫn kiểm được ba dòng CT-0007, không xuất tệp tổng hợp còn lỗi. Mã chi tiết 156.01 và 156.02 là hai mã tách biệt nên ca đối chứng 500.000 vẫn tính được. Mẫu Nhật ký ghép đôi đã chặn Nợ/Có cùng mã, không thay.
+
+Kiểm nhập/tải và đọc khung XLSX qua Chromium 390px cho 7 tình huống. Kiểm hồi quy Node 9/9 gồm ba ca mới. Nhánh thử riêng có thêm một thẻ nạp script S03a đã có từ trước do JS thử báo “JournalS03a is not defined” ngay cả với bảng thường. Không đưa script hoặc luồng S03a của nhánh thử sang bản public; public chỉ vá cổng đối ứng và đổi phiên bản cache.

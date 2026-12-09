@@ -1,0 +1,6 @@
+# Danh mục mã hàng/đối tượng: không được báo sạch khi mã đang trùng
+07/12/2026 09:30 ICT, dữ liệu giả. Mã đang chạy: /master-data HTML `a3707bbdbf451690421be4fd1c80f37408d57340`, core `bfc2a89bf3c1cb9fd1612a6a9f07028189e2c7be`, UI `d7890e19fe69e4c7ac93188296d2363ecebbb68c`. Kiểm ban đầu bằng page engine và OOXML riêng. Phát lại đúng tệp công khai bằng Chromium 390px đối chiếu ứng viên, mở lại XLSX bằng openpyxl.
+
+Hai dòng danh mục 2,3 có Vít thép và Bu lông dùng chung chuỗi `00123`. Khi đầu vào có Vít, cổng hiện tại giữ đúng Vít, không cấp mã sai, nhưng báo “0 lỗi riêng trong danh mục” và không có hai dòng nguồn lỗi trong XLSX. Ứng viên kiểm cả danh mục, kể cả khi lô đầu vào không dùng mã đó (đã thử riêng unit test). Màn hình báo 2, sheet SoatXet xuất đúng dòng 2 và 3 với CATALOG_CODE_CONFLICT. Đổi Bu lông sang `00124` xóa báo cáo cũ; chạy mới báo 0 và trả Vít đã duyệt `00123`. Đối tượng giả `0000000001` và mã `0007` giữ kiểu văn bản; Gioăng vẫn chỉ đề xuất tách riêng.
+
+Chạy `node --test tests/accounting-master-data.test.cjs` và `python scripts/qa-master-catalog-conflicts.py <chromium> <thư mục phát lại web> dist`. Chỉ thay báo cáo lỗi danh mục và kiểm thử, không sửa cách đề xuất/match mã, không xác minh danh tính, chưa phát hành.

@@ -1,0 +1,14 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Kiểm B01a từ HTKK · Skill Kế Toán</title><link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><script defer src="/vat-input.js?v=excel-xml-20261204-r2"></script><script defer src="/mst-vendor/xlsx.full.min.js"></script><script defer src="/xlsx-workflow.js?v=excel-xml-20261204-r2"></script><script defer src="/b01a-htkk-xlsx.js?v=20261207a"></script><script defer src="/kiem-b01a-htkk-ui.js?v=20261207a"></script></head><body>
+<header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT B01a</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
+<main><section class="hero htkk-hero"><div><p class="eyebrow">ĐỌC BÁO CÁO ĐÃ LẬP</p><h1>Kiểm B01a-DNN từ Excel HTKK</h1><p>Đọc sheet 01 theo đúng bố cục B01a-DNN đã đối chiếu với tệp mẫu đi kèm HTKK 5.8.6. Giữ sẵn bố cục, không cần chép cột. Tệp và kết quả không rời trình duyệt.</p></div></section>
+<section class="workspace htkk-card"><h2>Chọn báo cáo</h2>
+<p>Chỉ hỗ trợ bản <code>.xlsx</code> giữ bố cục HTKK nêu trên. Nếu tệp gốc là <code>.xls</code>, dùng Excel lưu một bản sao <code>.xlsx</code> và giữ nguyên các sheet/cột, không chỉ đổi đuôi. Chưa xác minh tệp kết xuất từ mọi phiên bản HTKK, B01b, TT99, PDF hoặc tệp XML.</p>
+<p><label for="b01-file">BCTC Excel có sheet 01 <input id="b01-file" type="file" accept=".xlsx"></label></p>
+<p><label for="b01-tax">Mã số thuế cần kiểm <input id="b01-tax" type="text" inputmode="text" autocomplete="off" maxlength="19"></label></p>
+<p><label for="b01-date">Ngày chốt cần kiểm <input id="b01-date" type="date"></label></p>
+<p><button type="button" class="action" id="b01-run">Kiểm số liệu B01a</button></p>
+</section>
+<section class="workspace htkk-card"><h2>Kết quả</h2><p id="b01-status" role="status">Chưa kiểm.</p><div id="b01-result"></div>
+<p><button type="button" class="action alt" id="b01-save" disabled>Tải Excel soát xét B01a</button></p>
+</section>
+<footer><a href="/kiem-bctc.html">Sang đối chiếu BCTC, nhật ký và sao kê</a> · Chỉ kiểm B01a; không sửa tệp, không xác nhận đủ bộ, không ký/nộp.</footer></main></body></html>

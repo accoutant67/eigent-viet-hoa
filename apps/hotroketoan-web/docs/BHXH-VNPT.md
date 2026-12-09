@@ -1,0 +1,18 @@
+# BHXH Excel theo mẫu VNPT
+
+- Phạm vi: 600 báo tăng/giảm/điều chỉnh, 607 cấp lại không sửa thông tin, 608 cấp lại có sửa thông tin, 630a ốm đau, 630b thai sản. Chọn đúng mã trên [danh mục VNPT](https://vnpt-bhxh.vn/Home/ProductManual). Đối chiếu thành phần hồ sơ báo tăng/giảm/điều chỉnh theo [Quyết định 2695/QĐ-BTC ngày 28/09/2026, trang 6](https://pbgdpl.cantho.gov.vn/files/files/2695-QD-BTC%281%29.pdf#page=6): D02-LT và TK1-TS của người tham gia lần đầu hoặc thay đổi thông tin. Quyết định này không thay cho tệp XLSX VNPT và không xác nhận khả năng nhập.
+- Chọn mẫu XLSX trắng mới tải ngay từ VNPT, nhập từng người trực tiếp trên web rồi tải bản sao đã điền. Nếu đã có danh sách, có thể dùng tùy chọn nhập hàng loạt bằng Excel. Cột lặp ghi thêm ký hiệu Excel, không tự chọn một cột. Mã định danh nên ghi dạng văn bản. Nếu mẫu có công thức, mở bằng Excel, tính lại và lưu rồi mới kiểm tra nhập trong VNPT.
+- Dấu vân tay tính từ khóa hàng 3 và sheet Phiên bản (nếu có); không gắn ngày hiệu lực pháp lý với tên file. Khi lệch phiên bản/cấu trúc, chặn xuất và kiểm lại trên bản VNPT đang áp dụng. Các cột nguồn không biết không bị bỏ qua âm thầm. Không ghi đè công thức hay nhận bản mẫu còn dữ liệu. Phần mềm chỉ kiểm cấu trúc và một số quy tắc đầu vào, không kết luận đủ điều kiện hưởng, mức đóng hoặc giấy tờ.
+- Xử lý riêng trên trình duyệt, không kết nối máy chủ, không tự ký hoặc gửi. Excel là bản cần đối chiếu, chưa kiểm nhập trên ứng dụng VNPT chạy Windows. Chỉ dùng số liệu giả ở môi trường test hoặc hồ sơ nháp rồi xóa; không ký hoặc gửi. Mã giả có thể bị chặn ngay khi nhập. Không đưa biểu mẫu gốc có dữ liệu, mẫu sinh từ chúng hoặc dữ liệu NLĐ lên GitHub/web.
+- Kiểm thử 7 ca giả trên cấu trúc VNPT do người dùng cung cấp: ba ca 600, một ca 607, một ca 608, một ca 630a, một ca 630b. Đã mở lại Excel với trình đọc độc lập; số ngày, giấy tờ, cấu hình và khả năng tra cứu danh tính ngoài môi trường kiểm thử chưa được xác nhận.
+
+## Điền một người từ danh sách công nhân
+
+- Mở **Lấy thông tin từ danh sách công nhân** và chọn đúng một tệp .xlsx/.xls. Web ưu tiên một sheet tổng hợp, đọc theo tên cột và giữ số 0 ở giấy tờ định danh; chọn người cần điền thay vì lấy đồng loạt.
+- Định danh mâu thuẫn được tách để rà; thông tin phụ trùng nhưng bất nhất để trống. Địa chỉ thường trú không mặc nhiên là địa chỉ nhận hồ sơ. Không suy số BHXH, thời gian nghỉ, tiền lương điều chỉnh hiệu lực từ danh sách tổng. Với nhóm 630, cột số giấy tờ phải được kiểm theo từng nghiệp vụ (không luôn là giấy tờ của người lao động).
+- Mỗi lần tải đúng một XLSX từ một mẫu VNPT. Mẫu 600 giữ công thức và ghi bộ nhớ đệm của hai mã phân loại/phương án xác định được từ danh mục nội bộ; không ép tính các công thức khác. Biểu mẫu mới cần kiểm cấu trúc trước. Nguồn theo dõi ưu tiên [hướng dẫn chính VNPT](https://vnpt.vn/doanh-nghiep/tu-van/cac-buoc-ke-khai-bhxh-dien-tu.html), tiếp theo là danh mục và thông báo cập nhật do VNPT liên kết; bài hướng dẫn công khai không cung cấp XLSX trắng theo phiên bản.
+- Đã thử cùng một nhân vật giả qua bảy trường hợp; đọc lại bảy đầu ra và đối chiếu cache 600, số 0, cột ngày, họ tên. Đã thử chọn một người và xuất đúng một tệp trong giao diện mô phỏng. Không đưa danh sách thật, đầu ra thật, hay hồ sơ thử có danh tính thật lên máy chủ hoặc GitHub.
+
+## Kiểm soát ngày sinh mẫu 600
+
+- Ngày sinh được nhập phải đúng DD/MM/YYYY và tồn tại trên lịch, kể cả khi đã có mã số BHXH. Khi có mã, phần kiểm soát định dạng không tự bổ sung ngày sinh còn trống. Khi chưa có mã, quy trình nội bộ vẫn yêu cầu giấy tờ và ngày sinh. Đây là kiểm tra chất lượng tệp, không kết luận hồ sơ đủ điều kiện.
