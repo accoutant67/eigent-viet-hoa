@@ -43,6 +43,14 @@
   if(!sheet||book.SheetNames.length!==1)throw Error('Không kiểm tra được phạm vi dòng Excel của bảng ca.');
   const hidden=rows.findIndex((row,i)=>sheet['!rows']?.[i]?.hidden===true&&row.some(v=>v.trim()));
   if(hidden>=0)throw Error(name+' · dòng Excel '+(hidden+1)+': có dữ liệu ở dòng đang ẩn. Hiện lại dòng hoặc lưu riêng các ca cần đối chiếu rồi tải lại.');
+  // The input schema puts ma_nv in column A. Inspect the original cell so
+  // number formatting cannot hide an ID collision (for example 7 displayed 0007).
+  if(rows[0]?.map(x=>x.trim()).join(',')===headers.join(','))for(let i=1;i<rows.length;i++){
+   const id=rows[i][0]?.trim();if(!id)continue;
+   const addr='A'+(i+1),cell=sheet[addr];
+   if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==id)
+    throw Error(name+'!'+addr+': mã nhân viên phải lưu dạng Văn bản. Đối chiếu mã gốc (kể cả số 0 đầu), không chỉ đổi định dạng ô.');
+  }
   return rows;
  }
  $('files').onchange=clear;$('holidays').oninput=clear;

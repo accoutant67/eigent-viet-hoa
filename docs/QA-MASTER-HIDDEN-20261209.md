@@ -1,0 +1,6 @@
+# Mã hàng / đối tượng: dữ liệu Excel đang ẩn
+- Before: Chromium locally opened the unchanged stage. An approved-catalog record hidden on row 2 was used to approve item code `0001`; a hidden input row also appeared in the downloaded review.
+- After: the reader checks worksheet visibility (sheet, critical A–E columns and physical header/data rows) before assigning or exporting codes. Empty hidden rows are not treated as records. The statuses identify source and location. No approval logic changed; unused synthetic fixture constants were removed from the deployed-script candidate.
+- `scripts/qa-master-hidden.py`: six 390px Chromium cases, two framed XLSX reopened, accepted `0001` and `0000000001` remain native text, no outside requests or browser errors.
+- Existing master-data core: 6 pass/1 optional jsdom skip. Existing native identity browser checks: 7 pass/3 reopened. Existing `qa-master-data-frames.py` fails identically before and after: historical test asserts the template is header-only and borderless, but stage already ships the framed worksheet. This patch does not touch its exporter/templates or weaken the test.
+- Synthetic local QA, not a deployment or tax-system verification.

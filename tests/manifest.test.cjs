@@ -9,15 +9,37 @@ t('38 stable card IDs are identical to the capability registry',()=>{
  a.equal(new Set(R.records.map(x=>x.id)).size,38);
  for(const x of R.records){a.ok(R.labels.includes(x.status));a.ok(x.processing&&x.output&&x.test&&x.blocker&&x.next);a.notEqual(x.status,'Hoàn thiện thực tế');}
 });
+function publishedPathExists(file, tag, attr, raw) {
+ if (!raw || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) return true;
+ const url = new URL(raw, 'https://local.invalid/' + file);
+ const route = decodeURIComponent(url.pathname).replace(/^\//,'');
+ if (!route) return fs.statSync(path.join(d,'index.html')).isFile();
+ const regular = f => fs.existsSync(f) && fs.statSync(f).isFile();
+ if (regular(path.join(d,route))) return true;
+ // Cloudflare Pages resolves extensionless HTML navigation, not script, image or CSS assets.
+ return tag==='a' && attr==='href' && !path.posix.extname(route)
+   && regular(path.join(d,route.endsWith('/') ? route+'index.html' : route+'.html'));
+}
 t('Published app navigation and static assets resolve locally',()=>{
+ const missing=[];
  for(const n of fs.readdirSync(d).filter(x=>x.endsWith('.html'))){
-  for(const m of read(n).matchAll(/(?:src|href)="(\/[^"]+)"/g)){
-   const route=m[1].slice(1).split(/[?#]/)[0];if(route)a.equal(fs.existsSync(path.join(d,route)),true,n+':'+route);
+  for(const m of read(n).matchAll(/<(a|link|script|img|source)\b[^>]*?\s(href|src)=["']([^"']+)["']/gi)){
+   if(!publishedPathExists(n,m[1].toLowerCase(),m[2].toLowerCase(),m[3]))missing.push(n+':'+m[3]);
   }
  }
  for(const x of R.records){if(!x.route||x.route.startsWith('/#'))continue;
-  a.ok(fs.existsSync(path.join(d,x.route.slice(1)+'.html')),x.route);
+  if(!publishedPathExists('index.html','a','href',x.route))missing.push('capability:'+x.route);
  }
+ a.deepEqual(missing,[]);
+});
+t('Clean page routes work only as links, not as asset or invented routes',()=>{
+ a.equal(publishedPathExists('invoice-cumulative.html','a','href','/invoice'),true);
+ a.equal(publishedPathExists('vat-user-frames.html','a','href','/vat?v=1#check'),true);
+ a.equal(publishedPathExists('invoice-cumulative.html','script','src','/invoice'),false);
+ a.equal(publishedPathExists('index.html','img','src','/progress'),false);
+ a.equal(publishedPathExists('index.html','a','href','/route-not-here'),false);
+ a.equal(publishedPathExists('vat-q1-2025-reduction.html','script','src','vat-q1-2025-reduction.js'),true);
+ a.equal(publishedPathExists('index.html','script','src','/mst-admin-map.js'),true);
 });
 const policyGroups=Object.freeze({
  localOnly:['aging','asset-year','bctc-frame-trial','bctc','depreciation','excel-xml','invoice-cumulative','kiem-b01a-htkk','kiem-bctc','kiem-bo-raw','kk-2025','master-data','mau-htkk','nop-thue','opening-review','payroll','qtt-2025-nguon-luong','qtt-tt80-frame','shifts','tndn-tam-nop-2025','vat-842-trial','vat-q1-2025-reduction','vat-user-frames'],
