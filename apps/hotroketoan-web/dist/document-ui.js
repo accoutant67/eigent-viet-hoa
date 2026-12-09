@@ -90,11 +90,15 @@ function chooseCompanion({generate=false}={}){
 }
 f('companion').addEventListener('click',()=>chooseCompanion());
 const dateVal=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'';
-function templateValues(x){return {
+function templateValues(x){
+ const kind=HrDecisions.identify(x.dossier), isSalary=kind==='salary-decision', isAppointment=kind==='appointment-decision';
+ // A field from a hidden HR sub-form may hold a prior draft. Never use it for a different document.
+ return {
  TEN_CONG_TY:x.company,MA_SO_THUE:x.taxId,DIA_CHI:x.address,KINH_GUI:x.recipient,
  NGUOI_DAI_DIEN:x.representative,DIA_DANH:x.place,NGAY_LAP:dateVal(x.date),NOI_DUNG:x.body,
- CHUC_DANH:x.signRole,HO_SO_DINH_KEM:x.enclosures,TEN_HO_SO:x.dossier,NGAY_HIEU_LUC:dateVal(x.hr.effective),
- TEN_NHAN_VIEN:x.hr.employee,LUONG_CU:x.hr.oldSalary,LUONG_MOI:x.hr.newSalary,CHUC_VU:x.hr.newPosition||x.hr.position,SO_VAN_BAN:x.number||x.hr.number
+ CHUC_DANH:x.signRole,HO_SO_DINH_KEM:x.enclosures,TEN_HO_SO:x.dossier,NGAY_HIEU_LUC:kind?dateVal(x.hr.effective):'',
+ TEN_NHAN_VIEN:kind?x.hr.employee:'',LUONG_CU:isSalary?x.hr.oldSalary:'',LUONG_MOI:isSalary?x.hr.newSalary:'',
+ CHUC_VU:isAppointment?x.hr.newPosition:isSalary?x.hr.position:'',SO_VAN_BAN:kind?x.hr.number:x.number
 };}
 function sourcesFor(x){
  if(typeof DocumentSourceIndex==='undefined')return;
