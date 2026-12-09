@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/vat.css?v=xanh-bien-20261207">
 <script src="/mst-vendor/xlsx.full.min.js" defer></script>
 <script src="/vat-input.js" defer></script><script src="/xlsx-workflow.js" defer></script>
-<script src="/kk-2025.js" defer></script><script src="/kk-2025-ui.js" defer></script></head>
+<script src="/kk-2025-frame.js" defer></script><script src="/kk-2025.js?v=blank-source-20261209" defer></script><script src="/kk-2025-ui.js?v=blank-source-20261209" defer></script></head>
 <body><header><a class="brand no-line" href="/tncn.html"><b>Skill Kế Toán · Thuế TNCN</b></a><span class="private">Xử lý trên thiết bị</span></header>
 <main><section class="hero htkk-hero"><div><p class="eyebrow">KHẤU TRỪ TNCN ĐỊNH KỲ</p><h1>Soát <em>05/KK-TNCN TT80</em></h1><p>Kỳ năm 2025, lần đầu, không phân bổ và không có chỉ tiêu đặc thù. Không dùng cho quyết toán 05/QTT hoặc TT89.</p></div></section>
 <section class="workspace vat-panel"><h2>Chọn hai tệp Excel</h2>
@@ -14,7 +14,7 @@
 <label class="drop">Bảng đối chứng độc lập (.xlsx)<input id="kk-source" type="file" accept=".xlsx"></label>
 <p class="hint">Bảng đối chứng có một dòng đã tổng hợp từ sổ đúng kỳ, không chép số trong tờ khai sang để tự so. Nhập số nguyên VND hoặc số người; ghi 0 nếu đã kiểm không có. Không tính mức thuế hay xác minh nghĩa vụ khai.</p>
 <label><input id="kk-confirm" type="checkbox"> Tôi đã so thông tin đơn vị và kỳ của hai nguồn, kiểm không phân bổ và không có số liệu đặc thù.</label>
-<div class="row"><button type="button" class="action alt" id="kk-template">Tải Excel đối chứng giả theo kỳ</button><button type="button" class="action" id="kk-run">So chỉ tiêu</button></div></section>
+<div class="row"><button type="button" class="action alt" id="kk-template">Tải khung Excel nhập số đối chứng</button><button type="button" class="action" id="kk-run">So chỉ tiêu</button></div></section>
 <section class="workspace vat-panel"><h2>Kết quả đối chiếu</h2><p id="kk-status" class="status" role="status">Chưa đối chiếu.</p>
 <div class="vat-table-wrap"><table class="vat-table"><thead><tr><th>Chỉ tiêu</th><th>Ô</th><th>Đối chứng</th><th>Khung đã lưu</th><th>Chênh</th></tr></thead><tbody id="kk-rows"></tbody></table></div>
 <p>Chỉ tạo Excel soát xét riêng. Không sửa khung, không xuất hồ sơ hoặc XML.</p><button class="action alt" id="kk-export" type="button" disabled>Tải Excel soát xét</button></section></main></body></html>

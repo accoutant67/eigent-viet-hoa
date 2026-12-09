@@ -2,6 +2,7 @@
 const t=require('node:test'),a=require('node:assert/strict'),K=require('../dist/kk-2025');
 const ids=['16','17','18','19','20','21','22','23','24','25','25.1','26','27','28','29','30','31','32'];
 const amounts=[3,2,2,1,1,50000000,42000000,8000000,0,0,0,38000000,30000000,8000000,3100000,1500000,1600000,0];
+const sourceFor=p=>[K.HEAD,[p,'DEMO-KK','SO-KHAU-TRU-GIA','NO',3,2,1,1,42000000,8000000,0,0,0,30000000,8000000,1500000,1600000,0]];
 const c=(v,f)=>({t:typeof v==='number'?'n':'s',v,...(f?{f}:{})});
 function fake(kind='Q'){
  const form={B1:c('TỜ KHAI THUẾ THU NHẬP CÁ NHÂN - MẪU 05/KK-TNCN'),V34:c('chk')};
@@ -13,13 +14,13 @@ function fake(kind='Q'){
 }
 t('March and Q1 are separate, 18 indicators and four computed totals',()=>{
  for(const [p,k] of [['2025-Q1','Q'],['2025-M03','M']]){
-  const q=K.compare(fake(k),K.demo(p),p,true);a.equal(q.matched,true);
+  const q=K.compare(fake(k),sourceFor(p),p,true);a.equal(q.matched,true);
   a.deepEqual(q.rows.map(r=>r.expected),amounts.map(BigInt));
  }
 });
 t('reports exact difference and never rewrites source/cache',()=>{
  const f=fake();f.Sheets['01'].U52.v--;
- const r=K.compare(f,K.demo('2025-Q1'),'2025-Q1',true);
+ const r=K.compare(f,sourceFor('2025-Q1'),'2025-Q1',true);
  a.equal(r.matched,false);a.deepEqual(r.rows.filter(x=>x.difference!==0n),[{id:'29',cell:'U52',expected:3100000n,actual:3099999n,difference:-1n}]);
  a.equal(f.Sheets['01'].U52.v,3099999);a.equal(f.Sheets['01'].U52.f,'U53+U54');
 });
@@ -34,7 +35,12 @@ t('missing, spoofed formula and special balances do not pass',()=>{
  const f=fake();delete f.Sheets['01'].U47;a.throws(()=>K.parseForm(f,'2025-Q1'),/trống/);
  f.Sheets['01'].U47=c(0);f.Sheets['01'].U52.f='U54';a.throws(()=>K.parseForm(f,'2025-Q1'),/Công thức/);
  f.Sheets['01'].U52.f='U53+U54';f.Sheets['01'].U48=c(1);a.throws(()=>K.parseForm(f,'2025-Q1'),/đặc thù/);
- const src=K.demo('2025-Q1');src[1][3]='YES';a.throws(()=>K.expected(src,'2025-Q1'),/phân bổ/);
+ const src=sourceFor('2025-Q1');src[1][3]='YES';a.throws(()=>K.expected(src,'2025-Q1'),/phân bổ/);
  src[1][3]='NO';src[1][4]='';a.throws(()=>K.expected(src,'2025-Q1'),/thiếu/);
- a.throws(()=>K.compare(fake(),K.demo('2025-Q1'),'2025-Q1',false),/xác nhận/);
+ a.throws(()=>K.compare(fake(),sourceFor('2025-Q1'),'2025-Q1',false),/xác nhận/);
+});
+
+t('template contains no injected source, identity or indicator values',()=>{
+ const sheet=K.blank('2025-Q2');a.deepEqual(sheet[0],K.HEAD);a.deepEqual(sheet[1],['2025-Q2','','','NO',...Array(14).fill('')]);
+ a.throws(()=>K.expected(sheet,'2025-Q2'),/nguồn/);
 });

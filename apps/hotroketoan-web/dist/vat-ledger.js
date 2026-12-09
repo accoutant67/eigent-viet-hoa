@@ -18,6 +18,9 @@ const VatLedger=(()=>{
   ct_thue:['Chỉ tiêu thuế','Mã chỉ tiêu thuế']
  };
  const keys=Object.fromEntries(V.header.map(h=>[h,new Set([h,...aliases[h]].map(key))]));
+ const currencyHeaders=new Set(['tien te','don vi tien','don vi tien te','ma tien te','currency','dvtte','dvt te']);
+ const vndLabels=new Set(['VND','VNĐ','₫','ĐỒNG','ĐỒNG VIỆT NAM']);
+ const verifiedVnd=v=>vndLabels.has(s(v).normalize('NFC').toLocaleUpperCase('vi').replace(/\s+/g,' '));
  function date(x,date1904,excel){
   if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;
   const m=x.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d\d)$/);
@@ -49,14 +52,17 @@ const VatLedger=(()=>{
     const missing=V.header.filter(k=>!cols[k].length);
     if(missing.length)throw Error(sh.name+' dòng '+(i+1)+': thiếu cột '+missing.join(', ')+'. Dùng bảng mẫu bên dưới.');
     if(V.header.some(k=>cols[k].length!==1))throw Error(sh.name+' dòng '+(i+1)+': cột hóa đơn bị lặp.');
-    candidates.push({i,cols});
+    const sourceCurrencies=h.flatMap((v,j)=>currencyHeaders.has(v)?[j]:[]);
+    if(sourceCurrencies.length>1)throw Error(sh.name+' dòng '+(i+1)+': có nhiều cột đơn vị tiền; giữ một cột xác nhận đơn vị của các số tiền.');
+    const currencyCol=sourceCurrencies[0]??-1;
+    candidates.push({i,cols,currencyCol});
    }
    if(candidates.length>1)throw Error(sh.name+': có nhiều tiêu đề bảng hóa đơn. Giữ một bảng mỗi sheet.');
    if(!candidates.length){
     if(sh.rows.some(r=>r.some(v=>s(v))))throw Error(sh.name+': có dữ liệu nhưng không nhận diện được bảng hóa đơn. Kiểm tra đúng sheet và tiêu đề.');
     continue;
    }
-   const {i,cols}=candidates[0], entries=[], refCol=restoreRefs?sh.rows[i].indexOf('Dòng nguồn'):-1;
+   const {i,cols,currencyCol}=candidates[0], entries=[], refCol=restoreRefs?sh.rows[i].indexOf('Dòng nguồn'):-1;
    // Do not certify an incomplete ledger if an invoice is recognizable above its header.
    const before=sh.rows.slice(0,i).findIndex(r=>{
     const value=k=>s(r[cols[k][0]]);
@@ -71,6 +77,9 @@ const VatLedger=(()=>{
    for(let n=i+1;n<sh.rows.length;n++){
     const r=sh.rows[n];if(!r.some(v=>s(v)))continue;
     V.rejectSpecial(r,special,sh.name,n+1);
+    const currency=currencyCol>=0?s(r[currencyCol]):'';
+    if(currency&&!verifiedVnd(currency))
+     throw Error(sh.name+'!'+address(currencyCol,n)+': cột đơn vị tiền ghi “'+currency.slice(0,32)+'”, chưa xác nhận VND. Đối chiếu và nhập lại số VND đã xác minh; web không tự quy đổi.');
     for(const k of ['tien_hang','tien_thue','tong'])requireVnd(sh,cols[k][0],n);
     const o=Object.fromEntries(V.header.map(k=>[k,s(r[cols[k][0]])]));
     if(!Object.values(o).some(Boolean))throw Error(sh.name+' dòng '+(n+1)+': có dữ liệu ngoài các cột hóa đơn.');

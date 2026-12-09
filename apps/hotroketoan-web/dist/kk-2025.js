@@ -64,9 +64,10 @@ const Kk2025=(()=>{
   const rows=ids.map(k=>({id:k,cell:'U'+row[k],expected:e.values[k],actual:a[k],difference:a[k]-e.values[k]}));
   return {period:p,entity:e.entity,source:e.source,rows,matched:rows.every(x=>x.difference===0n)};
  }
- function demo(p){
-  const v={'16':3,'17':2,'19':1,'20':1,'22':42000000,'23':8000000,'24':0,'25':0,'25.1':0,'27':30000000,'28':8000000,'30':1500000,'31':1600000,'32':0};
-  return [HEAD,[p,'DEMO-KK','SO-KHAU-TRU-GIA','NO',...ids.filter(k=>!sum[k]).map(k=>v[k])]];
+ function blank(p){
+  period(p);
+  const values=HEAD.map(k=>k==='period'?p:k==='allocation'?'NO':'');
+  return [HEAD,values];
  }
  function load(X,bytes){
   const a=new Uint8Array(bytes),zip=[80,75,3,4].every((v,i)=>a[i]===v),biff=[208,207,17,224,161,177,26,225].every((v,i)=>a[i]===v);
@@ -77,6 +78,6 @@ const Kk2025=(()=>{
   return {'Pham vi':[['Loại','Soát xét nội bộ, không phải tờ khai'],['Mẫu','05/KK-TNCN TT80, lần đầu'],['Kỳ',r.period],['Mã đơn vị đã so',r.entity],['Nguồn đã đối chiếu',r.source],['Kết quả',r.matched?'Khớp':'Có khác biệt']],
    'Chi tieu':[['Chỉ tiêu','Ô khung','Đối chứng','Khung đã lưu','Chênh lệch'],...r.rows.map(x=>[x.id,x.cell,x.expected,x.actual,x.difference])]};
  }
- return Object.freeze({row,ids,manual,HEAD,period,parseForm,expected,compare,demo,load,report});
+ return Object.freeze({row,ids,manual,HEAD,period,parseForm,expected,compare,blank,load,report});
 })();
 if(typeof module!=='undefined')module.exports=Kk2025;

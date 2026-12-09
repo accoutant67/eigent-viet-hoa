@@ -13,6 +13,7 @@ function original(k){
 }
 const orders=['16','17','18','19','20','21','22','23','24','25','25.1','26','27','28','29','30','31','32'];
 const oracle=[3,2,2,1,1,50000000,42000000,8000000,0,0,0,38000000,30000000,8000000,3100000,1500000,1600000,0];
+const sourceFor=p=>[K.HEAD,[p,'DEMO-KK','SO-KHAU-TRU-GIA','NO',3,2,1,1,42000000,8000000,0,0,0,30000000,8000000,1500000,1600000,0]];
 function synthetic(kind,delta=0){
  const frame=original('tt80'),s=frame.Sheets['01'],h=frame.Sheets.Header,asForm={},asHead={};
  const put=(o,k,v)=>{o[k]={t:typeof v==='number'?'n':'s',v}};
@@ -34,7 +35,7 @@ function synthetic(kind,delta=0){
 }
 fs.mkdirSync(out,{recursive:true});
 for(const [kind,period] of [['M','2025-M03'],['Q','2025-Q1']]){
- const b=synthetic(kind),r=K.compare(b,K.demo(period),period,true);
+ const b=synthetic(kind),r=K.compare(b,sourceFor(period),period,true);
  assert.deepEqual(r.rows.map(x=>x.actual),oracle.map(BigInt));assert.ok(r.matched);
  const type=kind==='M'?'xlsx':'biff8';
  fs.writeFileSync(path.join(out,'main-'+kind+(kind==='M'?'.xlsx':'.xls')),X.write(b,{type:'buffer',bookType:type}));

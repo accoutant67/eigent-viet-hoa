@@ -13,7 +13,7 @@
  for(const k of ['period','form','source'])$(k).onchange=()=>{$('confirm').checked=false;clear('Đã đổi đầu vào; xác nhận lại cùng đơn vị và kỳ.');};
  $('confirm').onchange=()=>clear('Chưa đối chiếu.');
  $('template').onclick=()=>{
-  try{K.period(period.value);XlsxWorkflow.save('DU_LIEU_GIA_05KK.xlsx',{Nguon:K.demo(period.value)});}
+  try{K.period(period.value);Kk2025Frame.save('KHUNG_DOI_CHIEU_05KK.xlsx',{Nguon:K.blank(period.value)});}
   catch(e){$('status').textContent=e.message;}
  };
  $('run').onclick=async()=>{
@@ -36,5 +36,5 @@
    report=r;$('export').disabled=false;
   }catch(e){if(rev===generation)$('status').textContent=e.message;}
  };
- $('export').onclick=()=>{if(report)XlsxWorkflow.save('SOAT_05KK_'+report.period+'.xlsx',K.report(report));};
+ $('export').onclick=()=>{if(report)Kk2025Frame.save('SOAT_05KK_'+report.period+'.xlsx',K.report(report));};
 })();
