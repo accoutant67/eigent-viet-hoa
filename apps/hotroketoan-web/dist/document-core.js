@@ -394,6 +394,17 @@ const DocumentDraft=(()=>{
    +x.sources.map(({label,url})=>line(label+': '+url,{size:22})).join('');
   return packageWord(body,zip);
  }
+ function resignationWord(x,zip){
+  if(x?.kind!=='resignation-request'||!Array.isArray(x.lines))throw Error('Chưa có đơn xin nghỉ việc.');
+  const center={align:'center',bold:true}, right={align:'right'};
+  return packageWord(
+   line('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',center)+line('Độc lập - Tự do - Hạnh phúc',center)+
+   line(x.when,{...right,italic:true,before:130})+line(x.title,{...center,size:31,before:210,after:150})+
+   line('Kính gửi: '+x.to,{...center,bold:false,after:170})+
+   x.lines.flatMap(s=>s.split(/\r?\n/)).map(s=>line(s,{align:'both',indent:567})).join('')+
+   line('NGƯỜI LÀM ĐƠN',{...right,bold:true,before:130})+line('(Ký và ghi rõ họ tên)',{...right,italic:true,after:520})+
+   line(x.employee,{...right,bold:true}),zip,{numberPages:true});
+ }
  function hrWord(x,zip){
   if(x?.kind!=='hr-draft'||!Array.isArray(x.lines)||!x.basis?.length)throw Error('Chưa có dự thảo quyết định hợp lệ.');
   const mid={align:'center',after:90};
@@ -512,6 +523,6 @@ const DocumentDraft=(()=>{
   return {...draft,dossier:title,companion:g.companion,titled:g.titled,review:[...chronologyNotes([body,...Object.values(details)].join('\n')),...explanationReview(body,details,g.companion)],
    draftNumber:x.numberSuggested===true||/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
  }
- return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,suggestDocumentNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,transcriptionWord};
+ return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,suggestDocumentNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,resignationWord,transcriptionWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;
