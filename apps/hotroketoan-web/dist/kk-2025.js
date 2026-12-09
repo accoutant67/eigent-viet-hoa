@@ -20,6 +20,25 @@ const Kk2025=(()=>{
   if(!m)throw Error('Chọn đúng kỳ tháng hoặc quý năm 2025.');
   return {kind:m[3]?'M':'Q',number:Number(m[3]??m[4]),year:2025};
  }
+ function assertEmptyAllocation(s){
+  const markers={B42:'[06]',L42:'[10]',M42:'[11]',N42:'[12]',O42:'[13]',P42:'[14]',B46:'Tổng cộng',
+   B72:'[20]',L72:'[23]',M72:'[24]',B76:'Tổng cộng'};
+  for(const [addr,label] of Object.entries(markers)){
+   const c=s[addr];
+   if(clean(c?.v)!==label||c.f||c.F)throw Error('Chưa nhận dạng được khung phụ lục tại 01-1!'+addr+'; cần đối chiếu riêng.');
+  }
+  for(const {cols,start,end,total} of [{cols:'LMNOP',start:43,end:67,total:46},{cols:'LM',start:73,end:77,total:76}]){
+   for(let r=start;r<=end;r++)for(const col of cols){
+    const addr=col+r,c=s[addr];
+    if(!c)continue;
+    const f=clean(c.f).replace(/[$\s=]/g,'').toUpperCase();
+    const allowed=r===total?'SUM('+col+start+':'+col+(total-1)+')':'';
+    const v=clean(c.v);
+    if(c.F||(f&&f!==allowed)||(f&&v==='')||!['','0'].includes(v))
+     throw Error('Phụ lục phân bổ có dữ liệu hoặc công thức cần rà riêng tại 01-1!'+addr+'.');
+   }
+  }
+ }
  function parseForm(book,p){
   const d=period(p),w=book?.Sheets,s=w?.['01'],h=w?.Header;
   if(clean(s?.B1?.v)!==title||!w?.['01-1']||h?.U48?.v!=='nam'||h?.U29?.v!=='soLan'||h?.U30?.v!=='kieuKy'||
@@ -31,6 +50,7 @@ const Kk2025=(()=>{
   if(!['','0'].includes(clean(value(29)))||!['','C'].includes(clean(value(28))))throw Error('Chỉ nhận tờ khai lần đầu, không nhận bổ sung.');
   if(!['','864'].includes(clean(value(24)))||!['','2.9.3'].includes(clean(value(27))))throw Error('Mã mẫu hoặc phiên bản XML khai trong Header không thuộc khung này.');
   if(!['','chk','0','false'].includes(clean(s.V34?.v).toLowerCase()))throw Error('Khung có đánh dấu phân bổ, cần đối chiếu phụ lục riêng.');
+  assertEmptyAllocation(w['01-1']);
   const out={};
   for(const k of ids){
    const c=s['U'+row[k]];

@@ -54,7 +54,24 @@ function excelSchema(rows,source,side){
 function parseExcelRows(rows,source,side){
  const {top,names}=excelSchema(rows,source,side);
  const trimmed=r=>r.slice(0,r.reduce((i,x,j)=>String(x??'').trim()?j+1:i,0));
- return parseDataRows(rows.slice(top).map(trimmed),source,top,names,true);
+ // Only compare explicit structured scope labels; don't guess from titles,
+ // date ranges, filenames or transaction references.
+ const declaredPeriods=new Map();
+ for(const [i,row] of rows.slice(0,top).entries()){
+  const label=String(row[0]??'').trim().normalize('NFC');
+  const m=/^(?:kỳ|ky)(?:\s*:\s*|\s+)(20\d{2}-(?:0[1-9]|1[0-2]|Q[1-4]))$/iu.exec(label);
+  if(m&&!declaredPeriods.has(m[1].toUpperCase()))declaredPeriods.set(m[1].toUpperCase(),i+1);
+ }
+ if(declaredPeriods.size>1){
+  const values=[...declaredPeriods].map(([p,l])=>p+' (dòng '+l+')').join(', ');
+  throw Error(source+': có kỳ ghi mâu thuẫn trong cùng tệp: '+values+'. Kiểm tra lại phạm vi nguồn.');
+ }
+ const result=parseDataRows(rows.slice(top).map(trimmed),source,top,names,true);
+ if(declaredPeriods.size){
+  const [[value,line]]=declaredPeriods;
+  result.declaredPeriod={value,line};
+ }
+ return result;
 }
 function parseDataRows(rows,source,header,names,excel){
  if(!rows.length||rows.length>10001)throw Error(source+': tối đa 10.000 bản ghi.');
@@ -75,6 +92,11 @@ function parseDataRows(rows,source,header,names,excel){
 const sum=rows=>rows.reduce((n,r)=>n+r.amount,0n);
 function reconcile(bank,invoices){
  const errors=[...bank.errors,...invoices.errors], map=new Map(), missing=[];
+ if(bank.declaredPeriod&&invoices.declaredPeriod&&bank.declaredPeriod.value!==invoices.declaredPeriod.value){
+  const b=bank.declaredPeriod,i=invoices.declaredPeriod;
+  errors.push({source:'Đối chiếu kỳ',line:0,reason:'Sao kê ghi kỳ '+b.value+' tại dòng Excel '+b.line+
+   ', công nợ ghi kỳ '+i.value+' tại dòng Excel '+i.line+'. Không đối soát hai phạm vi đã ghi khác nhau.'});
+ }
  const add=(rows,side)=>{for(const r of rows){
   if(!r.ref){missing.push({status:'missing',ref:'',bank:side==='bank'?[r]:[],invoices:side==='invoices'?[r]:[]});continue;}
   if(!map.has(r.ref))map.set(r.ref,{ref:r.ref,bank:[],invoices:[]});

@@ -121,10 +121,12 @@ const B01aHtkkXlsx=(()=>{
   const signIssues=[];
   for(const [row,caption,account] of [
    [52,'6. Dự phòng phải thu khó đòi (*)','2293'],
+   // HTKK 5.8.6 installer C55 spells 'giảm giả'; TT133 printed [142] is 'giảm giá'.
+   [55,['2. Dự phòng giảm giả hàng tồn kho (*)','2. Dự phòng giảm giá hàng tồn kho (*)'],'2294'],
    [58,'- Giá trị hao mòn lũy kế (*)','2141, 2142, 2143']
   ]){
    const code=codes[row], label=raw('C'+row);
-   if(label?.kind!=='text'||hasFormula(label)||clean(label.v)!==caption)
+   if(label?.kind!=='text'||hasFormula(label)||![caption].flat().includes(clean(label.v)))
     throw Error('Chỉ tiêu ['+code+'] không khớp nhãn HTKK tại ô C'+row+'.');
    const affected=['W','R'].filter(col=>amt(col,row)>0n).map(col=>'01!'+col+row);
    if(affected.length)

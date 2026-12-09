@@ -30,7 +30,7 @@ function synthetic(kind,delta=0){
  asForm['!ref']='B1:V55';asHead['!ref']='U24:V48';
  const b=X.utils.book_new();
  X.utils.book_append_sheet(b,asForm,'01');
- X.utils.book_append_sheet(b,X.utils.aoa_to_sheet([['Phụ lục giả, không phát sinh phân bổ']]),'01-1');
+ X.utils.book_append_sheet(b,frame.Sheets['01-1'],'01-1');
  X.utils.book_append_sheet(b,asHead,'Header');return b;
 }
 fs.mkdirSync(out,{recursive:true});

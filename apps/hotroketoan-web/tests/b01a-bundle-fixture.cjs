@@ -24,6 +24,16 @@ function copy(mode){
       [68,liab],[69,liab],[79,equity1+equity2],[80,equity1],[86,equity2],[87,liab+equity1+equity2]])set(col+r,v);
   }
  }
+ if(mode.startsWith('stock142-')){
+  assert.equal(s.N55.v,142);assert.equal(s.C55.v,'2. Dự phòng giảm giả hàng tồn kho (*)');
+  for(const [col,stock,loss] of [['W',180e6,10e6],['R',250e6,20e6]]){
+   const bad=mode==='stock142-wrong'&&col==='R'||mode==='stock142-prior-wrong'&&col==='W';
+   set(col+'54',stock+(bad?-loss:loss));
+   set(col+'55',bad?loss:-loss);
+  }
+  if(mode==='stock142-correct-label')set('C55','2. Dự phòng giảm giá hàng tồn kho (*)');
+  if(mode==='stock142-altered-label')set('C55','2. Khoản khác (*)');
+ }
  if(mode.startsWith('fund353-')){
    assert.equal(s.N77.v,319);assert.equal(s.C77.v,'9. Quỹ khen thưởng, phúc lợi');
    const actual=mode==='fund353-zero'?[0,0]:[6e6,10e6];
@@ -160,5 +170,5 @@ function copy(mode){
  }
  return X.write(w,{type:'buffer',bookType:'xlsx'});
 }
-for(const mode of ['fund353-correct','fund353-swapped','fund353-zero','supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','raw-percent','raw-usd','raw-vnd','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','percent','usd','vnd','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','percent','usd','vnd','badformula','indirect','class-ok','class-principal','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
+for(const mode of ['stock142-correct','stock142-wrong','stock142-prior-wrong','stock142-correct-label','stock142-altered-label','fund353-correct','fund353-swapped','fund353-zero','supplier-gross','supplier-net','supplier-flip','supplier-wrong-label','good','offset','formula','different-form','unit','wrong-date','blank','stale-mst','raw-date','raw-percent','raw-usd','raw-vnd','no-cache','duplicate-code','shift-child', ...['good','tax-reviewed','tax-sign-lost','loss-reviewed','loss-shifted','other-reviewed','other-shifted','635-shifted','642-reviewed','642-shifted','interest-reviewed','interest-capitalized','locked-profit','prior-one','interest-twice','wrong-formula','input-formula','uncached','date','percent','usd','vnd','bad-mst','duplicate','wrong-label','wrong-currency','stale-year','absent','hidden'].map(x=>'b02-'+x), ...['good','fx-offset','uncached','cross-groups','same-group','b01','prior','sign','id','stale-year','date','percent','usd','vnd','badformula','indirect','class-ok','class-principal','class-swap','class-excluded-swap'].map(x=>'b03-'+x)])
  fs.writeFileSync(dir+'/'+mode+'.xlsx',copy(mode));

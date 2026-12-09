@@ -10,7 +10,9 @@ function fake(kind='Q'){
  form.U40.f='U41+U42';form.U43.f='U44+U45';form.U49.f='U50+U51';form.U52.f='U53+U54';
  const head={U48:c('nam'),U29:c('soLan'),U30:c('kieuKy'),V48:c(2025),V29:c(0),V30:c(kind),V24:c(864),V27:c('2.9.3')};
  head[kind==='Q'?'V47':'V46']=c(kind==='Q'?1:3);
- return {Sheets:{'01':form,'01-1':{},Header:head}};
+ const annex=Object.fromEntries(Object.entries({B42:'[06]',L42:'[10]',M42:'[11]',N42:'[12]',O42:'[13]',P42:'[14]',B46:'Tổng cộng',B72:'[20]',L72:'[23]',M72:'[24]',B76:'Tổng cộng'}).map(([addr,value])=>[addr,c(value)]));
+ annex.P46=c(0,'SUM(P43:P45)');
+ return {Sheets:{'01':form,'01-1':annex,Header:head}};
 }
 t('March and Q1 are separate, 18 indicators and four computed totals',()=>{
  for(const [p,k] of [['2025-Q1','Q'],['2025-M03','M']]){
@@ -43,4 +45,16 @@ t('missing, spoofed formula and special balances do not pass',()=>{
 t('template contains no injected source, identity or indicator values',()=>{
  const sheet=K.blank('2025-Q2');a.deepEqual(sheet[0],K.HEAD);a.deepEqual(sheet[1],['2025-Q2','','','NO',...Array(14).fill('')]);
  a.throws(()=>K.expected(sheet,'2025-Q2'),/nguồn/);
+});
+
+t('independent annex evidence overrides a no-allocation checkbox',()=>{
+ const f=fake(),s=f.Sheets['01-1'];
+ s.L44=c(200000);
+ a.throws(()=>K.parseForm(f,'2025-Q1'),/01-1!L44/);
+ delete s.L44;s.M74=c(12345);
+ a.throws(()=>K.parseForm(f,'2025-Q1'),/01-1!M74/);
+ delete s.M74;s.P46=c(0,'0');
+ a.throws(()=>K.parseForm(f,'2025-Q1'),/01-1!P46/);
+ s.P46=c(0,'SUM(P43:P45)');s.M72=c('[23]');
+ a.throws(()=>K.parseForm(f,'2025-Q1'),/01-1!M72/);
 });

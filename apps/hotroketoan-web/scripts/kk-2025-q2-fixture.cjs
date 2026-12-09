@@ -8,7 +8,7 @@ const independent=[Q,'VUNG-TEST','SO-DOI-CHUNG-TEST','NO',8,6,3,1,600e6,80e6,0,0
 const writes={38:8,39:6,40:4,41:3,42:1,43:680e6,44:600e6,45:80e6,49:290e6,50:210e6,51:80e6,52:25e6,53:9e6,54:16e6};
 const n=(v)=>({t:typeof v==='string'?'s':'n',v});
 const save=(file,b,bookType='xlsx')=>fs.writeFileSync(p.join(out,file),X.write(b,{type:'buffer',bookType}));
-for(const [mode,ext] of [['ok','xlsx'],['ok','xls'],['month','xlsx'],['blank','xlsx'],['leak','xlsx'],['allocation','xlsx'],['same-total','xlsx'],['amended','xlsx'],['wrong-frame','xlsx'],['bad-formula','xlsx']]){
+for(const [mode,ext] of [['ok','xlsx'],['ok','xls'],['month','xlsx'],['blank','xlsx'],['leak','xlsx'],['allocation','xlsx'],['allocation-second','xlsx'],['allocation-formula','xlsx'],['allocation-structure','xlsx'],['allocation-text-zero','xlsx'],['same-total','xlsx'],['amended','xlsx'],['wrong-frame','xlsx'],['bad-formula','xlsx']]){
  const b=X.read(raw,{type:'buffer',cellNF:true}),h=b.Sheets.Header,s=b.Sheets['01'];
  for(const [i,c] of Array.from('CDEFGHIJKL').entries())h[c+'2']=n(taxId[i]);
  for(const c of 'NOP')h[c+'2']=n('');
@@ -19,7 +19,12 @@ for(const [mode,ext] of [['ok','xlsx'],['ok','xls'],['month','xlsx'],['blank','x
  if(mode==='same-total'){s.U53.v+=100000;s.U54.v-=100000;}
  if(mode==='blank')delete s.U53.v;
  if(mode==='leak')s.U48.v=200000;
- if(mode==='allocation')b.Sheets['01-1'].L44.v=200000;
+ const annex=b.Sheets['01-1'];
+ if(mode==='allocation'){annex.L44.v=200000;annex.P44.v=20000;}
+ if(mode==='allocation-second')annex.M74.v=12345;
+ if(mode==='allocation-formula')annex.P46.f='0';
+ if(mode==='allocation-structure')annex.M72.v='[23]';
+ if(mode==='allocation-text-zero')annex.P44=n('0');
  if(mode==='month'){h.V30=n('M');h.V46=n(6);s.K3.v=' Kỳ tính thuế: Tháng 6 năm 2025';}
  if(mode==='amended'){h.V29=n(1);s.R4.v=1;s.L4.v='';}
  if(mode==='wrong-frame')s.R48.v='[26]';

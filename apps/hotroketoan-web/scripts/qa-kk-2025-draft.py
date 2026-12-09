@@ -41,7 +41,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=dist.resolve())
         if good:
             return download('export')
         expect(f('export')).to_be_disabled()
-    for mode,state,delta in [('ok','Khớp', (0,0,0)),('same-total','Không khớp',(0,100000,-100000))]:
+    for mode,state,delta in [('allocation-text-zero','Khớp',(0,0,0)),('ok','Khớp', (0,0,0)),('same-total','Không khớp',(0,100000,-100000))]:
         w=compare(mode+'.xlsx',state,True)
         t=w['Chi tieu']
         v={str(row[0]):row for row in list(t.values)[1:]}
@@ -50,7 +50,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=dist.resolve())
         assert tuple(v[k][4] for k in ('29','30','31'))==delta
         assert 'không phải tờ khai' in w['Pham vi']['B1'].value
         w.close()
-    for filename,state in [('month.xlsx','Kỳ của khung'),('amended.xlsx','không nhận bổ sung'),('blank.xlsx','[30] thiếu số'),('wrong-frame.xlsx','Không khớp khung'),('bad-formula.xlsx','tại [29]'),('leak.xlsx','đặc thù khác 0')]:
+    for filename,state in [('month.xlsx','Kỳ của khung'),('amended.xlsx','không nhận bổ sung'),('blank.xlsx','[30] thiếu số'),('wrong-frame.xlsx','Không khớp khung'),('bad-formula.xlsx','tại [29]'),('leak.xlsx','đặc thù khác 0'),('allocation.xlsx','01-1!L44'),('allocation-second.xlsx','01-1!M74'),('allocation-formula.xlsx','01-1!P46'),('allocation-structure.xlsx','01-1!M72')]:
         compare(filename,state)
     b.close()
-    print('PASS no synthetic values in download; Excel framed; correct and compensating errors plus six holds')
+    print('PASS no synthetic values in download; Excel framed; correct and compensating errors plus ten holds including both annex sections')
