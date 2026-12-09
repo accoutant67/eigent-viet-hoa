@@ -1,0 +1,94 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/03/30.signed.pdf https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/91-btc.signed.pdf https://congbao.cdnchinhphu.vn/180507251028987904/2026/3/5/468971-1772684381_v1_1772690833_signed.pdf; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Soạn văn bản · Skill Kế Toán</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/htkk.css"><link rel="stylesheet" href="/vat.css"><link rel="stylesheet" href="/document-print.css?v=in-ban-da-tao-20261209"><script src="/vat-engine.js" defer></script><script src="/document-resignation.js?v=20261209" defer></script><script src="/document-core.js?v=nguon-04-20261209" defer></script><script src="/dossier-plan.js" defer></script><script src="/hr-decisions.js" defer></script><script src="/document-source-index.js" defer></script><script src="/template-docx.js" defer></script><script src="/template-reading.js" defer></script><script src="/document-ui.js?v=nguon-04-20261209" defer></script><script src="/document-local.js?v=don-nghi-viec-20261209" defer></script><link rel="stylesheet" href="/work-drafts.css?v=xanh-bien-20261207"><script src="/work-drafts-core.js" defer></script><script src="/work-drafts.js" defer></script><script src="/workflow-registry.js?v=excel-xml-20261204-r2" defer></script><link rel="stylesheet" href="/help-chat.css?v=xanh-bien-20261207"></head>
+<body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>HỒ SƠ &amp; VĂN BẢN</small></div></a><span class="private">Chạy trên thiết bị</span></header><main>
+<section class="hero htkk-hero"><div><p class="eyebrow">SOẠN VĂN BẢN</p><h1>Tạo văn bản</h1><p>Gõ tên văn bản trước. Với mẫu đã hỗ trợ, web tự đối chiếu nguồn và mở các ô cần điền. Sau đó bấm Tạo văn bản để tải kết quả.</p></div></section>
+<section class="workspace vat-panel doc-single" id="dc-panel">
+<details class="doc-local">
+<summary>Lưu thông tin trên thiết bị</summary>
+<p class="hint">Chỉ lưu khi bạn bấm nút. Không gửi lên máy chủ, không đồng bộ thiết bị. Không nên lưu trên máy dùng chung.</p>
+<div class="doc-local-row"><p><b>Thông tin công ty:</b> Tự điền lại tên, mã số thuế, địa chỉ, nơi nhận, người ký và địa danh ở lần sau.</p>
+<div class="doc-local-buttons"><button type="button" id="dc-save-profile">Lưu thông tin công ty</button><button type="button" id="dc-clear-profile" disabled>Xóa thông tin đã lưu</button></div></div>
+<div class="doc-local-row"><p><b>Bản nháp:</b> Lưu các ô đang điền, không lưu tệp đính kèm, xác nhận hay file đầu ra. Mỗi lần lưu sẽ thay bản nháp trước.</p>
+<div class="doc-local-buttons"><button type="button" id="dc-save-draft">Lưu bản nháp</button><button type="button" id="dc-restore-draft" disabled>Nạp bản nháp vào biểu mẫu</button><button type="button" id="dc-clear-draft" disabled>Xóa bản nháp</button></div></div>
+</details>
+<p id="dc-local-status" class="status doc-local-status" role="status"></p>
+<form id="dc-form">
+<div class="vat-fields">
+<label class="doc-wide">Bạn cần soạn văn bản gì?<input id="dc-dossier" maxlength="180" placeholder="Ví dụ: Dời lịch làm việc"></label>
+<p class="doc-wide hint" id="dc-invoice-source" aria-live="polite" hidden></p>
+<p class="doc-wide hint" id="dc-resign-source" aria-live="polite" hidden></p>
+<fieldset id="dc-resign-fields" class="doc-wide" hidden>
+<legend>Thông tin người làm đơn</legend><div class="vat-fields">
+<label>Họ tên người làm đơn<input id="dc-resignEmployee" maxlength="180"></label>
+<label>Chức vụ/Bộ phận (nếu có)<input id="dc-resignPosition" maxlength="180"></label>
+<label>Ngày làm việc cuối cùng dự kiến<input id="dc-resignLast" type="date" min="1900-01-01" max="2099-12-31"></label>
+</div></fieldset>
+<label>Tên công ty<input id="dc-company" maxlength="180" autocomplete="organization"></label>
+<label>Mã số thuế<input id="dc-taxId" maxlength="14" inputmode="text" spellcheck="false" placeholder="10 số hoặc 10 số-3 số"></label>
+<label class="doc-wide">Địa chỉ công ty<input id="dc-address" maxlength="450" autocomplete="street-address"></label>
+<label>Kính gửi<input id="dc-recipient" maxlength="250"></label>
+<label>Người đại diện<input id="dc-representative" maxlength="180"></label>
+<label>Địa danh lập văn bản<input id="dc-place" maxlength="80" placeholder="Ví dụ: Đồng Nai"></label>
+<label>Ngày lập văn bản<input id="dc-date" type="date" min="1900-01-01" max="2099-12-31"></label>
+<label class="doc-wide">Lý do hoặc nội dung bạn muốn trình bày<textarea id="dc-body" maxlength="8000" rows="5" placeholder="Bạn có thể viết bằng lời bình thường. Nêu sự việc, lý do và đề nghị cụ thể."></textarea></label>
+<label class="doc-wide" id="dc-number-box" hidden>Số/ký hiệu văn bản <small>(gợi ý cho bản nháp, có thể sửa)</small><input id="dc-number" maxlength="80" placeholder="Ví dụ: 01/DLLV. Nhập 01–09 để chọn số hoặc sửa cả ký hiệu."></label>
+<label class="doc-wide">Mã mẫu hoặc số thông báo của cơ quan nhận <small>(nếu có)</small><input id="dc-notice" maxlength="160" placeholder="Ví dụ: 04/SS-HĐĐT"></label>
+<fieldset class="doc-wide" id="dc-invoice-box" hidden><legend>Thông tin để xuất mẫu hóa đơn</legend>
+<p class="hint">Mẫu 04/SS-HĐĐT chỉ tự xuất cho trường hợp hóa đơn điện tử thông thường sai tên, địa chỉ hoặc số tiền bằng chữ, còn mã số thuế, số tiền, thuế suất, tiền thuế và hàng hóa đều đúng. Không dùng lựa chọn này nếu hóa đơn đã được thay thế hoặc điều chỉnh.</p>
+<button type="button" id="dc-companion" class="doc-companion">Chỉ soạn công văn giải trình gửi kèm</button>
+<div class="vat-fields">
+<label class="doc-wide">Tình trạng hóa đơn<select id="dc-invFlow"><option value="">Chọn tình trạng</option><option value="notice">Chỉ sai tên, địa chỉ hoặc số tiền bằng chữ; chưa điều chỉnh/thay thế</option><option value="other">Đã thay thế/điều chỉnh, cần khai bổ sung hoặc trường hợp khác</option></select></label>
+<div id="dc-inv-details" class="doc-wide vat-fields" hidden>
+<label>Loại hóa đơn<select id="dc-invKind"><option value="">Chọn loại</option><option value="coded">Hóa đơn điện tử thông thường có mã</option><option value="uncoded">Hóa đơn điện tử thông thường không mã</option></select></label>
+<label>Mã cơ quan thuế cấp (nếu có)<input id="dc-invCode" maxlength="80"></label>
+<label>Ký hiệu mẫu hóa đơn<input id="dc-invModel" maxlength="1" inputmode="numeric" placeholder="VD: 1"></label>
+<label>Ký hiệu hóa đơn<input id="dc-invSeries" maxlength="6" placeholder="VD: C26TAA"></label>
+<label>Số hóa đơn<input id="dc-invNumber" maxlength="8" inputmode="numeric"></label>
+<label>Ngày lập hóa đơn gốc<input id="dc-invDate" type="date"></label>
+<label>Nội dung sai<select id="dc-invMistake"><option value="">Chọn nội dung sai</option><option value="name">Tên người mua</option><option value="address">Địa chỉ người mua</option><option value="letters">Số tiền bằng chữ</option></select></label>
+<label>Thông tin ghi sai<input id="dc-invWrong" maxlength="180"></label>
+<label>Thông tin đúng<input id="dc-invRight" maxlength="180"></label>
+<label class="doc-wide doc-check"><input type="checkbox" id="dc-invConfirmed"> Tôi là bên bán và đã đối chiếu: mã số thuế, số tiền, thuế suất, tiền thuế, hàng hóa và các nội dung khác đều đúng. Không phải hóa đơn máy tính tiền, tài sản phải đăng ký hoặc giải trình theo thông báo của cơ quan thuế.</label>
+</div></div></fieldset>
+<details class="doc-wide" id="dc-explanation-fields" hidden>
+<summary>Viết giải trình đầy đủ hơn (nếu có thông tin)</summary>
+<p class="hint">Nếu đã nêu trong ô nội dung, không cần nhập lại. Chỉ điền điều bạn đã xác nhận; chỗ trống sẽ không được tự suy diễn.</p>
+<div class="vat-fields">
+<label>Nguyên nhân<textarea id="dc-docCause" maxlength="220" rows="2" placeholder="Vì sao sự việc phát sinh?"></textarea></label>
+<label>Ảnh hưởng<textarea id="dc-docImpact" maxlength="220" rows="2" placeholder="Hồ sơ hoặc số liệu nào bị ảnh hưởng?"></textarea></label>
+<label>Cách xử lý<textarea id="dc-docHandling" maxlength="220" rows="2" placeholder="Đã làm hay dự kiến làm gì? Ghi mốc, chứng từ nếu có."></textarea></label>
+<label>Đề nghị nơi nhận<textarea id="dc-docRequest" maxlength="220" rows="2" placeholder="Ví dụ: đối chiếu thông tin trên chứng từ gửi kèm."></textarea></label>
+</div></details>
+<details class="doc-wide" id="dc-supplement-box"><summary>Thông tin bổ sung (nếu có)</summary><div class="vat-fields"><label>Hồ sơ đính kèm<textarea id="dc-enclosures" maxlength="700" rows="3" placeholder="Mỗi tài liệu một dòng"></textarea></label><label>Chức danh người ký<input id="dc-signRole" maxlength="120"></label></div></details>
+<details class="doc-wide" id="dc-template-box"><summary>Dùng tệp mẫu có sẵn (không bắt buộc)</summary>
+<p class="hint">Word (.docx), PDF hoặc ảnh rõ chữ (PNG, JPG). Tệp chỉ đọc trên thiết bị, không gửi đi.</p>
+<label>Tệp mẫu<input type="file" id="dc-template" accept=".docx,.pdf,.png,.jpg,.jpeg,application/pdf"></label>
+<p class="hint">Word: điền đúng ô được đánh dấu, ví dụ <code>{{TEN_CONG_TY}}</code> hoặc <code>{{MA_SO_THUE}}</code>. Với PDF/ảnh, cần đối chiếu bản chép trước khi xuất Word.</p>
+</details>
+<details class="doc-wide" id="dc-hr-box" hidden><summary>Dữ liệu quyết định nội bộ</summary>
+<div class="vat-fields">
+<label>Họ tên người lao động<input id="dc-hrEmployee" maxlength="180"></label>
+<label>Chức danh hiện tại<input id="dc-hrPosition" maxlength="180"></label>
+<label>Ngày hiệu lực<input id="dc-hrEffective" type="date"></label>
+<label>Số quyết định (nếu có)<input id="dc-hrNumber" maxlength="80"></label>
+<div class="doc-wide vat-fields" id="dc-hrSalary" hidden>
+<label>Lương cũ (VND/tháng)<input id="dc-hrOldSalary" inputmode="numeric" maxlength="14"></label>
+<label>Lương mới (VND/tháng)<input id="dc-hrNewSalary" inputmode="numeric" maxlength="14"></label>
+<label>Cách ghi mức lương<select id="dc-hrPayBasis"><option value="">Chọn</option><option value="base">Theo công việc/chức danh</option><option value="gross">Trước các khoản khấu trừ</option></select></label>
+</div>
+<div class="doc-wide vat-fields" id="dc-hrAppointment" hidden>
+<label>Chức danh bổ nhiệm<input id="dc-hrNewPosition" maxlength="180"></label>
+<label>Thời hạn<select id="dc-hrTerm"><option value="">Chọn</option><option value="fixed">Có ngày kết thúc</option><option value="indefinite">Không ấn định ngày kết thúc</option></select></label>
+<label>Ngày kết thúc nhiệm kỳ (nếu có)<input id="dc-hrTermEnd" type="date"></label>
+</div>
+<label class="doc-wide">Căn cứ nội bộ đã đối chiếu<textarea id="dc-hrBasis" maxlength="700" rows="3" placeholder="VD: số và ngày của hợp đồng, nghị quyết hoặc văn bản phân quyền thực tế"></textarea></label>
+<label class="doc-wide doc-check"><input type="checkbox" id="dc-hrAuthority"> Tôi đã kiểm tra thẩm quyền người ký và căn cứ ghi trên quyết định.</label>
+</div></details>
+<label>Định dạng muốn nhận<select id="dc-format"><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="xlsx">Excel (.xlsx, cần mẫu bảng phù hợp)</option></select></label>
+</div>
+<button id="dc-run" type="submit" class="action" aria-describedby="dc-status"><span id="dc-spinner" class="doc-spinner" hidden aria-hidden="true"></span><span id="dc-run-label">Tạo văn bản</span></button>
+</form>
+<p id="dc-status" role="status" class="status"></p>
+<div id="dc-result"></div>
+<button id="dc-export" type="button" class="action" hidden>Tải văn bản</button>
+</section>
+<footer><a href="/">Về Skill Kế Toán</a> · <a href="/tra-luat.html" target="_blank" rel="noopener noreferrer">Tra luật công khai</a> · Thông tin hồ sơ được xử lý ngay trên thiết bị.</footer></main><article id="dc-print" aria-hidden="true"></article><script src="/help-chat-dialogue-core.js?v=ly-do-ngan-20261209-1418" defer></script><script src="/help-chat-dialogue.js?v=gop-y-20261205" defer></script></body></html>
