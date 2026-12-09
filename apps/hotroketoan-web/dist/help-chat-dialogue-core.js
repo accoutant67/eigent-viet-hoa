@@ -170,11 +170,37 @@ const SkillHelp=(()=>{
   ];
   return {ok:checks.every(x=>x.ok),checks};
  }
+ function delayWording(q){
+  // A quoted customer's demand is context, not an instruction and not our status.
+  const own=fold(String(q).replace(/“[^”\n]*”|‘[^’\n]*’|"[^"\n]*"|'[^'\n]*'|«[^»\n]*»/gu,' '));
+  const asks=/\b(?:viet|soan|goi y|dien dat)\b/.test(own)||/\b(?:tra loi|nhan lai|phan hoi|dap lai) (?:nhu the nao|the nao|sao|giup|cho khach|voi khach)\b/.test(own);
+  if(!asks)return null;
+  const subject=/(?:^| )(?:ben (?:minh|em|toi)|chung toi) /;
+  const start=/(?:^| )(?:ben (?:minh|em|toi)|chung toi) (?:chua bat dau (?:ra|kiem tra|xu ly)(?: ho so)?|chua (?:ra|kiem tra|xu ly) ho so)(?! (?:xong|het|ky|day du|du|kip)\b)\b/;
+  const attributed=/\b(?:khach|anh chi|quy don vi) (?:nhan|hoi|noi|bao|viet)\b/.test(own);
+  const ownerStatus=!attributed&&subject.test(own);
+  const notStarted=ownerStatus&&start.test(own)&&!/\b(?:dang (?:ra|kiem tra|xu ly)|da (?:ra|kiem tra|xu ly)|khong phai|ko phai)\b/.test(own);
+  const inProgress=ownerStatus&&/\b(?:ben (?:minh|em|toi)|chung toi) dang (?:ra|kiem tra|xu ly) ho so\b/.test(own)&&!/\b(?:khong phai|ko phai|chua|da (?:xong|hoan tat))\b/.test(own);
+  const voice=/\b(?:cong van|van ban hanh chinh|quy don vi)\b/.test(own)?'formal':'chat';
+  const status=notStarted?'not-started':inProgress?'in-progress':'unknown';
+  const text=voice==='formal'?{
+   'not-started':'Chúng tôi ghi nhận đề nghị cập nhật tiến độ của Quý đơn vị. Việc rà soát hồ sơ chưa bắt đầu, nên chưa có thời điểm hoàn tất được xác nhận. Chúng tôi sẽ thông tin khi có tiến độ đã xác nhận.',
+   'in-progress':'Chúng tôi ghi nhận đề nghị cập nhật tiến độ của Quý đơn vị. Hồ sơ đang được rà soát; chưa có thời điểm hoàn tất được xác nhận.',
+   unknown:'Chúng tôi ghi nhận đề nghị cập nhật tiến độ của Quý đơn vị. Hiện chưa có thông tin xác nhận về thời điểm hoàn tất. Chúng tôi sẽ phản hồi sau khi kiểm tra tiến độ.'
+  }[status]:{
+   'not-started':'Em hiểu anh/chị đang chờ kết quả. Bên em chưa bắt đầu rà hồ sơ nên chưa chốt giờ hoàn tất. Khi có tiến độ đã xác nhận, em sẽ cập nhật lại ạ.',
+   'in-progress':'Em hiểu anh/chị đang chờ kết quả. Bên em đang rà hồ sơ nhưng chưa chốt giờ hoàn tất. Có thông tin chắc chắn, em sẽ cập nhật lại ạ.',
+   unknown:'Em hiểu anh/chị đang chờ kết quả. Em chưa có mốc hoàn tất đã xác nhận. Em sẽ kiểm tra tiến độ rồi báo lại anh/chị ạ.'
+  }[status];
+  return {kind:'coaching',id:'delay',voice,text,teacher:lessons.find(l=>l.id==='delay').teacher};
+ }
  function coaching(q){
   const x=fold(q);
   if(!/\b(viet|soan|nhan|noi|tra loi|dien dat|goi y|cau chu|dong vai)\b/.test(x))return null;
   if(!/\b(khach|anh chi|cong van|van ban|quy don vi|email|tin nhan|lich su|kheo)\b/.test(x))return null;
   const s=lessons.find(one=>one.pattern.test(x));
+  const delay=/\b(?:bao gio|khi nao) (?:thi )?(?:co ket qua|xong|hoan tat)\b/.test(x)&&/\b(khach|anh chi|quy don vi)\b/.test(x);
+  if(s?.id==='delay'||!s&&delay)return delayWording(q);
   if(!s)return null;
   const voice=/\b(cong van|van ban hanh chinh|quy don vi)\b/.test(x)?'formal':'chat';
   return {kind:'coaching',id:s.id,voice,text:s[voice],teacher:s.teacher};
@@ -469,6 +495,17 @@ const SkillHelp=(()=>{
   if(forms)return answer('Mình không tự chốt biểu mẫu. '+first+' Sau đó kiểm mẫu và ngày hiệu lực theo nguồn trong mục Soạn văn bản.');
   return answer(origin+' '+first);
  }
+ // Answer the user's ordinary-document question without promising a statutory form.
+ function shortReasonReply(data,q,previous){
+  const s=fold(q);
+  const short=/\b(?:li|ly) do (?:rat )?(?:it(?: qua)?|ngan(?: qua)?|vai tu|mot cau|ban)\b/.test(s);
+  const asks=/\b(?:soan|tao) (?:duoc|cho|van ban)|\b(?:co|van) (?:the )?(?:soan|tao)\b/.test(s);
+  const explicit=/\b(?:cong van|soan ne|soan van ban|doi (?:lich|gio|ngay|buoi|ca|thoi gian|dia diem|phong hop))\b/.test(s);
+  if(!short||!asks||(!explicit&&previous!=='van-ban')||
+     /\b(?:nop|thong tu|nghi dinh|mau bat buoc|04 ss|htkk|bhxh|ho so thanh lap|to khai|quyet dinh)\b/.test(s))return null;
+  const row=data.find(r=>r.id==='van-ban');if(!row)return null;
+  return {kind:'topic',rows:[row],intent:'how',short:true,text:'Có bạn nhé. Với công văn thông thường, lý do ngắn vẫn soạn được nếu tiêu đề nói rõ việc cần làm. Ví dụ: “Dời lịch họp” và lý do “Bận”. Mẫu bắt buộc vẫn phải dùng đúng mẫu.'};
+ }
  function converse(data,q,{previous='',previousTax='',previousIntent='',previousDoc='',turn=1}={}){
   const reply=converseBase(data,q,{previous,turn});
   if(reply.kind==='private'||reply.kind==='coaching')return reply;
@@ -485,6 +522,8 @@ const SkillHelp=(()=>{
   if(registration)return registration;
   const markedWord=wordTemplateReply(data,q,previous,previousDoc);
   if(markedWord)return markedWord;
+  const shortReason=shortReasonReply(data,q,previous);
+  if(shortReason)return shortReason;
   const draftSaving=documentSaveReply(data,q,previous,previousDoc);
   if(draftSaving)return draftSaving;
   const fields=hrFieldsReply(data,q,previous,previousDoc,reply);

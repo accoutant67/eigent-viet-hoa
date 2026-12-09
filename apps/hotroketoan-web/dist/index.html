@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#e4f3fd">
   <meta name="description" content="Mở nhanh công cụ kế toán, biểu mẫu thuế, hồ sơ BHXH và soạn văn bản.">
   <title>Skill Kế Toán · Trang làm việc</title>
-  <link rel="stylesheet" href="/style.css?v=xanh-bien-20261207">
-  <link rel="stylesheet" href="/home.css?v=20261207-hai-luong">
-  <link rel="stylesheet" href="/work-drafts.css?v=xanh-bien-20261207">
-  <link rel="stylesheet" href="/help-chat.css?v=xanh-bien-20261207">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/home.css?v=20261205-period">
+  <link rel="stylesheet" href="/work-drafts.css">
+  <link rel="stylesheet" href="/help-chat.css">
   <script src="/work-drafts-core.js" defer></script><script src="/work-drafts.js" defer></script>
 </head>
 <body class="accounting-home">
@@ -18,9 +18,9 @@
 <header class="home-header">
   <a class="home-brand" href="/" aria-label="Trang chủ Skill Kế Toán"><span class="home-mark" aria-hidden="true">SK</span><b>Skill Kế Toán</b></a>
   <nav aria-label="Điều hướng chính">
-    <a href="#bat-dau">Bắt đầu</a>
     <a href="#cong-cu">Nghiệp vụ</a>
     <a href="/mau-htkk.html">Biểu mẫu HTKK</a>
+    <a href="/nop-thue.html">Nộp tờ khai</a>
     <a href="/tra-luat.html">Tra luật</a>
     <a class="home-nav-progress" href="/progress.html">Tiến độ</a>
   </nav>
@@ -30,9 +30,9 @@
     <div class="home-intro-inner">
       <div>
         <p class="home-eyebrow">KHÔNG GIAN LÀM VIỆC KẾ TOÁN</p>
-        <h1 id="home-title">Bạn cần làm gì?</h1>
-        <p class="home-lead">Nhập số để lập tờ khai, hoặc đem bộ sổ đã làm ra kiểm tra.</p>
-        <a class="home-intro-link" href="#bat-dau">Chọn luồng làm việc <span aria-hidden="true">↓</span></a>
+        <h1 id="home-title">Tìm đúng nghiệp vụ.<br>Làm ngay.</h1>
+        <p class="home-lead">Mở công cụ thuế, BHXH và văn bản từ một chỗ.</p>
+        <a class="home-intro-link" href="#cong-cu">Xem danh mục nghiệp vụ <span aria-hidden="true">↓</span></a>
       </div>
       <svg class="home-ill" viewBox="0 0 500 305" fill="none" aria-hidden="true" focusable="false">
         <path d="M-10 282H520M-10 236H520M-10 190H520M-10 144H520M-10 98H520M-10 52H520M43 0V305M100 0V305M157 0V305M214 0V305M271 0V305M328 0V305M385 0V305M442 0V305M499 0V305" stroke="#84AFD0" stroke-opacity=".15"/>
@@ -48,25 +48,6 @@
   </section>
 
   <div class="home-wrap">
-    <section id="bat-dau" class="home-start" aria-labelledby="start-title">
-      <div class="home-section-title"><h2 id="start-title">Hai luồng làm việc</h2><p>Số liệu được xử lý trên thiết bị của bạn</p></div>
-      <div class="home-start-grid">
-        <article class="home-start-card">
-          <p class="home-tile-kind">NHẬP SỐ → XEM TỜ KHAI</p>
-          <h3><a href="/lap-to-khai.html">Lập tờ khai từ số liệu</a></h3>
-          <p>Chọn kỳ rồi điền các khoản bằng tên dễ hiểu. Xem số nhảy vào đúng chỉ tiêu, không phải tự tính từng ô.</p>
-          <p class="home-start-scope">Bắt đầu với 01/GTGT TT80, kỳ có đối chứng.</p>
-          <a class="home-start-action" href="/lap-to-khai.html">Mở luồng lập tờ khai <span aria-hidden="true">↗</span></a>
-        </article>
-        <article class="home-start-card">
-          <p class="home-tile-kind">TẢI HỒ SƠ → TÌM CHÊNH LỆCH</p>
-          <h3><a href="/kiem-bctc.html">Kiểm tra bộ BCTC đã lập</a></h3>
-          <p>Đưa BCTC, Nhật ký chung và sao kê vào ba ô riêng. Xem số không khớp và nguồn để tra lại, không sửa file gốc.</p>
-          <p class="home-start-scope">Bắt đầu với Excel theo khung kiểm B01, Nhật ký chung và một tài khoản ngân hàng.</p>
-          <a class="home-start-action" href="/kiem-bctc.html">Mở luồng kiểm BCTC <span aria-hidden="true">↗</span></a>
-        </article>
-      </div>
-    </section>
     <section class="home-quick" aria-labelledby="home-quick-title">
       <div class="home-section-title"><h2 id="home-quick-title">Mở nhanh</h2><p>4 nghiệp vụ thường dùng</p></div>
       <div class="home-tiles">
@@ -78,6 +59,16 @@
       <nav class="home-services" aria-label="Công cụ liên quan">
         <a href="/tncn.html">TNCN</a><a href="/tndn.html">TNDN</a><a href="/bank.html">Đối chiếu sao kê</a><a href="/merge.html">Gộp Excel</a><a href="/excel-xml.html">Excel → XML</a><a href="/invoice.html">Kiểm hóa đơn</a><a href="/journal.html">Kiểm nhật ký</a>
       </nav>
+    </section>
+    <section class="home-period" id="quy-trinh" aria-labelledby="period-title">
+      <div class="home-section-title"><h2 id="period-title">Làm sổ theo kỳ</h2><p>Đi từ dữ liệu gốc đến báo cáo</p></div>
+      <ol class="home-period-grid">
+        <li><b>01 · Danh mục</b><p>Mã hàng, đối tượng và số dư đầu kỳ.</p><a href="/master-data.html">Soát danh mục</a></li>
+        <li><b>02 · Phát sinh</b><p>Rà hóa đơn, chứng từ và bút toán Nợ/Có.</p><a href="/invoice.html">Hóa đơn</a><a href="/journal.html">Nhật ký</a></li>
+        <li><b>03 · Sổ chi tiết</b><p>Đối chiếu công nợ, ngân hàng và kho riêng.</p><a href="/aging.html">Công nợ</a><a href="/bank.html">Sao kê</a><a href="/inventory.html">Tồn kho</a></li>
+        <li><b>04 · Cuối kỳ &amp; BCTC</b><p>Kiểm chênh lệch trước khi dùng số lên báo cáo.</p><a href="/bctc.html#ket-chuyen">Soát kết chuyển</a><a href="/bctc.html">Soát BCTC</a></li>
+      </ol>
+      <p class="home-period-note">Các bước dùng Excel riêng, chưa tự chuyển dữ liệu hay khóa sổ. Kết quả BCTC hiện là soát xét nội bộ.</p>
     </section>
     <section class="home-directory" id="cong-cu" aria-labelledby="directory-title">
       <div class="home-section-title"><h2 id="directory-title">Danh mục nghiệp vụ</h2><a href="/progress.html">Xem tiến độ từng mục ↗</a></div>
@@ -109,6 +100,6 @@
 <script src="/mst-htkk.js" defer></script>
 <script src="/workflow-registry.js?v=excel-xml-20261204-r2" defer></script>
 <script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script><script src="/app.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/help-chat-dialogue-core.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/help-chat-dialogue.js" defer></script>
+<script src="/help-chat-dialogue-core.js?v=ly-do-ngan-20261209-1418" defer></script>
+<script src="/help-chat-dialogue.js?v=gop-y-20261205" defer></script>
 </body></html>
