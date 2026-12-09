@@ -10,18 +10,27 @@
  const safeReset=()=>{version++;last=null;$('formats').hidden=true;$('data').replaceChildren();status('');};
  for(const id of reviewIds)$(id).addEventListener('change',()=>{$('confirmed').checked=false;safeReset();});
  $('confirmed').addEventListener('change',safeReset);
- const exampleAssessment=[assessmentCols,['DEMO','CIT-2025',2025,'QUYET-TOAN',100000000]];
- const exampleReceipts=[receiptsCols,
-  ['DEMO','CIT-2025',2025,'SO-TIEN','2026-02-03','Q1-Q3','credited','2025-10-30',60000000,'CT-P1'],
-  ['DEMO','CIT-2025',2025,'SO-TIEN','2026-02-03','Q4','credited','2026-02-02',20000000,'CT-P2']];
- const exampleEmpty=[receiptsCols,['DEMO','CIT-2025',2025,'SO-TIEN','2026-02-03',null,'none',null,null,null]];
- for(const [id,name,rows] of [['model-assessment','mau_quyet_toan',exampleAssessment],['model-receipts','mau_chung_tu',exampleReceipts],['model-empty','mau_khong_phat_sinh',exampleEmpty]])
-  $(id).onclick=()=>W.save(name+'_GIA-LAP.xlsx',{Mau:rows});
+ const templates=[
+  ['model-assessment','KHUNG_NGUON_QUYET_TOAN_2025.xlsx','QuyetToan',[assessmentCols]],
+  ['model-receipts','KHUNG_NGUON_CHUNG_TU_2025.xlsx','ChungTu',[receiptsCols]],
+  ['model-empty','KHUNG_XAC_NHAN_KHONG_PHAT_SINH_2025.xlsx','ChungTu',
+    [receiptsCols,[null,null,null,null,null,null,'none',null,null,null]]]
+ ];
+ for(const [id,name,sheet,rows] of templates)$(id).onclick=()=>{
+  try{TndnFrame.prepay(name,{[sheet]:rows},{blank:true});}
+  catch(e){status(e.message);}
+ };
  async function strictRead(file,columns,maxRows){
   let raw, name;
   const reader={zipReader:VatInput.zipReader,async getSheets(input){
    raw=await input.arrayBuffer();
-   const result=await VatInput.getSheets(input);name=result[0]?.name;return result;
+   const result=await VatInput.getSheets(input);name=result[0]?.name;
+   // A styled input frame includes empty rows; keep the physical numbering
+   // of all rows with data but don't treat its trailing grid as part of the source.
+   for(const sheet of result){
+    while(sheet.rows.length&&!sheet.rows.at(-1).some(v=>String(v??'').trim()))sheet.rows.pop();
+   }
+   return result;
   }};
   const rows=await W.read(file,{columns,maxRows,reader});
   const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
@@ -91,7 +100,7 @@
  };
  $('save').onclick=()=>{
   if(!last||$('formats').hidden)return;
-  try{W.save('TNDN-2025-tam-nop-doi-chieu-KHONG-NOP.xlsx',{'Doi chieu':[['Chỉ tiêu','Giá trị'],...values(last)],'Pham vi':[
+  try{TndnFrame.prepay('TNDN-2025-tam-nop-doi-chieu-KHONG-NOP.xlsx',{'Doi chieu':[['Chỉ tiêu','Giá trị'],...values(last)],'Pham vi':[['Nội dung','Phạm vi'],
    ['Không dùng nộp','Chỉ soát xét FY2025, VND, không tính tiền chậm nộp.'],['Mã nguồn quyết toán',last.assessmentRef],['Mã nguồn chứng từ',last.receiptRef],['Chốt đến',last.asOf]
   ]});}catch(e){status(e.message);}
  };

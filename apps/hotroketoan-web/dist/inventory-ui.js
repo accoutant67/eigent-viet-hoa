@@ -7,7 +7,23 @@
  const $=x=>document.getElementById(x),ids=['inv-opening','inv-moves'], output=$('inv-output'), status=$('inv-status');let result=null, seq=0, files={};
  function reset(){seq++;result=null;$('inv-save').disabled=true;output.replaceChildren();status.textContent='Chưa đối chiếu.';}
  for(const id of ids){$(id).onchange=()=>{files[id]=$(id).files[0];reset();};const drop=$(id).closest('label');drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();files[id]=e.dataTransfer.files.length===1?e.dataTransfer.files[0]:null;$(id).value='';reset();$(id+'-name').textContent=files[id]?.name||'Thả từng tệp vào đúng ô.';};$(id).addEventListener('change',()=>{$(id+'-name').textContent=files[id]?.name||'Chưa chọn tệp.';});}
- $('inv-period').oninput=reset;
+ // Opening stock has no period column. After changing an established month,
+ // never silently reuse either prior input under the new month.
+ const period=$('inv-period');
+ const validMonth=s=>/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(s);
+ let chosenPeriod=period.value;
+ function changePeriod(){
+  const next=period.value;
+  if(next===chosenPeriod)return;
+  const replace=validMonth(chosenPeriod);
+  chosenPeriod=next;reset();
+  if(replace){
+   for(const id of ids){files[id]=null;$(id).value='';$(id+'-name').textContent='Chưa chọn tệp.';}
+   status.textContent='Đã đổi kỳ. Chọn lại tệp tồn đầu và nhập xuất đúng kỳ; không dùng lại số liệu kỳ cũ.';
+  }
+ }
+ period.addEventListener('input',changePeriod);
+ period.addEventListener('change',changePeriod);
  // IDs stored as numbers can lose an original leading zero even if Excel
  // displays the padded style. Only accept literal text for identity fields.
  async function readSource(file, fields, quantities, label){
@@ -87,8 +103,10 @@
   catch(e){status.textContent+=' '+e.message;}
  }
  $('inv-run').onclick=async()=>{
-  reset();const job=seq, period=$('inv-period').value;status.textContent='Đang đối chiếu…';
-  try{const inputs=await Promise.all([readSource(files['inv-opening'],['ma_hang'],['ton_dau','ton_cuoi_doi_chieu'],'Tồn đầu'),readSource(files['inv-moves'],['ma_hang','so_ct'],['so_luong'],'Nhập xuất')]);if(seq===job)show(inputs,period);}catch(e){if(seq===job)status.textContent=e.message;}
+  changePeriod();reset();const job=seq, period=$('inv-period').value;status.textContent='Đang đối chiếu…';
+  try{if(!files['inv-opening']||!files['inv-moves'])
+   throw Error('Chọn đủ tệp tồn đầu và nhập xuất đúng kỳ trước khi đối chiếu.');
+   const inputs=await Promise.all([readSource(files['inv-opening'],['ma_hang'],['ton_dau','ton_cuoi_doi_chieu'],'Tồn đầu'),readSource(files['inv-moves'],['ma_hang','so_ct'],['so_luong'],'Nhập xuất')]);if(seq===job)show(inputs,period);}catch(e){if(seq===job)status.textContent=e.message;}
  };
  $('inv-save').onclick=()=>{
   if(!result)return;

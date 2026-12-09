@@ -134,6 +134,13 @@ const B01aHtkkXlsx=(()=>{
      '; đối chiếu số dư Có TK '+account+'.');
   }
   if(signIssues.length)throw Error(signIssues.join(' ')+' Hệ thống không tự đổi dấu.');
+  // TT133 B01a [160] is carrying value: TK 217 net of TK 2147, not an offsetting credit asset.
+  for(const col of ['W','R']){
+   if(amt(col,60)+amt(col,61)<0n){
+    throw Error('Chỉ tiêu [160] âm tại 01!'+col+'59 (kiểm 01!'+col+'60 và 01!'+col+
+     '61): rà TK 217 và TK 2147 theo sổ chi tiết bất động sản đầu tư; hệ thống không tự chỉnh số.');
+   }
+  }
   const calc=(name,period,observed,value,source)=>{
    checks.push({name,period,observed,expected:value,delta:observed-value,ok:observed===value,source:trace(source)});
   };
