@@ -120,7 +120,8 @@ function appointmentSource(on){
 function fields(){
  const hasTemplate=!!f('template').files?.length;
  // The user's own template wins at export; do not run the built-in route's lookup or hide template fields.
- const isResign=!hasTemplate&&DocumentResignation.identify(f('dossier').value), isExactInvoice=DocumentDraft.invoice04Title(f('dossier').value);
+ const isResign=!hasTemplate&&DocumentResignation.identify(f('dossier').value), namedInvoice=DocumentDraft.invoice04Title(f('dossier').value);
+ const isExactInvoice=!hasTemplate&&namedInvoice, customInvoice=hasTemplate&&namedInvoice;
  f('resign-fields').hidden=!isResign;
  for(const id of ['taxId','address','representative','notice'])f(id).closest('label').hidden=isResign;
  f('address').closest('label').hidden=isResign||isExactInvoice;
@@ -142,9 +143,9 @@ function fields(){
  // letters retain their own treatment; an uploaded template takes precedence.
  ordinarySource(!!g&&!g.titled&&!g.companion&&!isResign&&!isExactInvoice&&!open&&
    !(f('template').files?.length));
- f('invoice-box').hidden=!!g?.companion||DocumentDraft.routing(data)!=='invoice';
+ f('invoice-box').hidden=customInvoice||!!g?.companion||DocumentDraft.routing(data)!=='invoice';
  f('number-box').hidden=!g||open;
- f('explanation-fields').hidden=g?.kind!=='explanation'&&DocumentDraft.routing(data)!=='invoice';
+ f('explanation-fields').hidden=customInvoice||(g?.kind!=='explanation'&&DocumentDraft.routing(data)!=='invoice');
  if((!g||open||!data.body.trim())&&suggestedNumber&&f('number').value===suggestedNumber){
   f('number').value='';suggestedNumber='';
  }

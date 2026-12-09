@@ -37,23 +37,26 @@
   if(book.SheetNames.length!==1||!book.Sheets[name])throw Error('Không xác minh được kiểu ô Excel của bảng hóa đơn.');
   const sheet=book.Sheets[name], trim=x=>String(x??'').trim().toLowerCase();
   const keys=lines.find(r=>InvoiceCore.fields.every(k=>r.some(x=>trim(x)===k))).map(trim);
-  const buyerCol=keys.indexOf('mst_mua');
-  if(buyerCol>=0)for(const r of batch){
-   if(!r.mst_mua)continue;
-   const addr=X.utils.encode_cell({r:r.line-1,c:buyerCol}),cell=sheet[addr];
-   // A numeric value can display a different tax ID, e.g. a literal
-   // branch suffix in its format. Preserve the source value for audit,
-   // but do not allow that row to pass the basic buyer check.
-   const fmt=cell?.z||'General';
-   if(cell?.t!=='n'||/^general$/i.test(fmt))continue;
-   let differs=true;
-   try{
-    const shown=X.SSF.format(fmt,cell.v);
-    // A display-only hyphen before the same three branch digits is harmless.
-    differs=shown!==r.mst_mua&&InvoiceCore.buyer(shown)!==InvoiceCore.buyer(r.mst_mua);
-   }catch(_){/* hold only this row */}
-   if(differs)(r.excelIssues??=[]).push({code:'KIEU_O_MST_MUA',info:name+'!'+addr+
-     ' (mst_mua): định dạng ô số làm thay đổi hiển thị hoặc chưa xác minh được. Đối chiếu MST bên mua (gồm mã chi nhánh nếu có) rồi nhập lại dạng Văn bản; không tự suy mã.'});
+  for(const [field,role,code] of [['mst_mua','bên mua','KIEU_O_MST_MUA'],['mst_ban','bên bán','KIEU_O_MST_BAN']]){
+   const column=keys.indexOf(field);if(column<0)continue;
+   for(const r of batch){
+    if(!r[field])continue;
+    const addr=X.utils.encode_cell({r:r.line-1,c:column}),cell=sheet[addr];
+    // A numeric cell with a custom display can expose a different branch
+    // than the raw value. Keep the source for review; never infer an MST.
+    const fmt=cell?.z||'General';
+    if(cell?.t!=='n'||/^general$/i.test(fmt))continue;
+    let differs=true;
+    try{
+     const shown=X.SSF.format(fmt,cell.v);
+     // A display-only hyphen preceding the same branch digits is harmless.
+     differs=shown!==r[field]&&InvoiceCore.buyer(shown)!==InvoiceCore.buyer(r[field]);
+    }catch(_){/* hold only this row */}
+    if(differs)(r.excelIssues??=[]).push({code,info:name+'!'+addr+' ('+field+
+      '): định dạng ô số làm thay đổi hiển thị hoặc chưa xác minh được. Đối chiếu MST '+role+
+      ' (gồm mã chi nhánh nếu có) rồi nhập lại dạng Văn bản; không tự suy mã.'+
+      (field==='mst_ban'?' Chưa kiểm trùng cho dòng này.':'')});
+   }
   }
 
   for(const r of batch)for(const key of ['tien_hang','tien_thue','tong']){

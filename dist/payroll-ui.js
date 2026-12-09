@@ -46,9 +46,13 @@
   const normalized=header.map(value=>String(value??'').trim().toLowerCase());
   const idCol=normalized.indexOf('ma_nv');
   const amountCols=heads.slice(2).map(name=>[name,normalized.indexOf(name)]);
-  const native=XLSX.read(raw,{type:'array',raw:true,cellFormula:false,cellHTML:false,cellText:false,cellNF:true});
+  const native=XLSX.read(raw,{type:'array',raw:true,cellFormula:false,cellHTML:false,cellText:false,cellNF:true,cellStyles:true});
   const nativeSheet=native.Sheets[model.name];
   if(!nativeSheet||native.SheetNames.length!==1||idCol<0||amountCols.some(([,col])=>col<0))throw Error('Không đối chiếu được kiểu ô của cột mã nhân viên.');
+  // A hidden, populated row may be outside the workbook's visible payroll scope.
+  // Never silently sum or drop it; make the user confirm the set in the source.
+  const hidden=model.rows.findIndex((r,i)=>nativeSheet['!rows']?.[i]?.hidden===true&&r.some(v=>String(v??'').trim()));
+  if(hidden>=0)throw Error(model.name+' · dòng Excel '+(hidden+1)+': có dữ liệu ở dòng đang ẩn. Hiện lại dòng hoặc lưu riêng phần lương cần đối chiếu rồi tải lại.');
   for(const row of entries){
    const refAt=col=>XLSX.utils.encode_cell({r:row.line-1,c:col});
    const idCell=nativeSheet[refAt(idCol)];

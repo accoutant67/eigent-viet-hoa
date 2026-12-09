@@ -75,16 +75,27 @@
   const [heads,...lines]=trace;
   if(!heads||heads.length!==s03aHeaders.length||s03aHeaders.some((h,i)=>heads[i]!==h)||!lines.length)fail();
   if(!balance[0]||balance[0].length!==B.sourceCols.length||B.sourceCols.some((h,i)=>balance[0][i]!==h))fail();
-  const byAccount=new Map(),seen=new Set();
+  const byAccount=new Map(),vouchers=new Map();
+  let active=null,previousLine=0,previousOrder=0;
   for(const row of lines){
    const [file,tab,line,anchor,voucher,posted,document,order,account,side,amount]=row;
    if(row.length>s03aHeaders.length||!file||!tab||!voucher||!/^\d{1,5}$/.test(line)||!/^\d{1,5}$/.test(anchor)||
      +anchor<1||+line<+anchor||!/^[1-9]\d{0,7}$/.test(order)||!isoDate(document)||
      !isoDate(posted)||posted.slice(0,7)!==period||
      !/^[a-z0-9][a-z0-9._/-]{0,39}$/i.test(account)||!['Nợ','Có'].includes(side)||!/^\d{1,13}$/.test(amount)||BigInt(amount)===0n)fail();
-   // Current export represents one source sheet; a physical row must occur once.
-   if(file!==lines[0][0]||tab!==lines[0][1]||seen.has(+line))fail();
-   seen.add(+line);
+   // A real S03a export has physical order and contiguous, independently balanced vouchers.
+   if(file!==lines[0][0]||tab!==lines[0][1]||+line<=previousLine||+order<=previousOrder||
+      !/^[a-z0-9][a-z0-9._/-]{0,79}$/i.test(voucher))fail();
+   previousLine=+line;previousOrder=+order;
+   const ref=voucher.toUpperCase();
+   if(active?.anchor!==+anchor){
+    if(+line!==+anchor||vouchers.has(ref))fail(' Dòng định danh chứng từ không hợp lệ.');
+    active={anchor:+anchor,posted,document,voucher,debit:0n,credit:0n};
+    vouchers.set(ref,active);
+   }
+   if(active.posted!==posted||active.document!==document||active.voucher!==voucher)fail(' Thông tin trong cùng chứng từ không nhất quán.');
+   if(side==='Nợ'&&active.credit>0n)fail();
+   active[side==='Nợ'?'debit':'credit']+=BigInt(amount);
    const key=account.toUpperCase(),v=byAccount.get(key)||[0n,0n];
    v[side==='Nợ'?0:1]+=BigInt(amount);byAccount.set(key,v);
   }
@@ -97,6 +108,9 @@
    byAccount.delete(key);
   }
   if(byAccount.size)fail();
+  for(const v of vouchers.values()){
+   if(v.debit!==v.credit)fail(' Phát sinh Nợ/Có trong chứng từ '+v.voucher+' chưa cân.');
+  }
  }
  function balanceReader(period,meta){
   return {zipReader:VatInput.zipReader,async getSheets(file){

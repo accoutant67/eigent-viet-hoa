@@ -60,7 +60,7 @@ const QttMainReview=(()=>{
   const zip=a[0]===80&&a[1]===75&&a[2]===3&&a[3]===4;
   const biff=[208,207,17,224,161,177,26,225].every((v,i)=>v===a[i]);
   if(!zip&&!biff)throw Error('Chỉ đọc định dạng Excel .xls/.xlsx thực, không nhận tệp đổi đuôi.');
-  return X.read(bytes,{type:'array',sheetRows:503,cellNF:true});
+  return X.read(bytes,{type:'array',sheetRows:503,cellNF:true,cellStyles:true});
  }
  function source(X,bytes,width){
   const sig=new Uint8Array(bytes).subarray(0,4);
@@ -70,6 +70,20 @@ const QttMainReview=(()=>{
   if(book.SheetNames.length!==1)throw Error('Excel nguồn chỉ có một sheet.');
   const s=book.Sheets[book.SheetNames[0]],r=X.utils.decode_range(s['!fullref']??s['!ref']??'A1');
   if(r.s.r||r.s.c||r.e.r>500||r.e.c!==width-1)throw Error('Kiểm lại tiêu đề hoặc số dòng Excel nguồn.');
+  const name=book.SheetNames[0];
+  if(book.Workbook?.Sheets?.[0]?.Hidden)throw Error('Sheet nguồn '+name+' đang ẩn; mở sheet và xác minh phạm vi trước khi đối chiếu.');
+  for(let col=0;col<width;col++){
+   if(s['!cols']?.[col]?.hidden===true)
+    throw Error(name+'!'+X.utils.encode_cell({r:0,c:col})+': cột trong nguồn phụ lục đang ẩn. Hiện cột và xác minh phạm vi trước khi đối chiếu.');
+  }
+  for(let row=0;row<=r.e.r;row++){
+   if(s['!rows']?.[row]?.hidden!==true)continue;
+   for(let col=0;col<width;col++){
+    const addr=X.utils.encode_cell({r:row,c:col}),c=s[addr];
+    if(c?.f||c?.F||String(c?.v??'').trim()!=='')
+     throw Error(name+'!'+addr+': dòng nguồn phụ lục có dữ liệu đang ẩn. Bỏ lọc hoặc hiện dòng rồi xác minh phạm vi.');
+   }
+  }
   if(Object.entries(s).some(([k,c])=>!k.startsWith('!')&&(c?.f||c?.F)))throw Error('Chỉ nhận nguồn giá trị đã xác nhận, không dùng công thức.');
   const cols=width===7?[3,4,5,6]:width===6?[4,5]:[];
   for(let row=1;row<=r.e.r;row++)for(const col of cols){

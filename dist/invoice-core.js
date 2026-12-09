@@ -99,7 +99,9 @@ const InvoiceCore=(()=>{
    if(amounts.includes(null))add('SO_TIEN','Thiếu/sai số; hỗ trợ số không âm, tối đa hai chữ số lẻ, không dùng dấu tách.');
    else if(amounts[0]+amounts[1]!==amounts[2])add('TONG','Tiền hàng và tiền thuế không khớp tổng; có thể cần rà khoản khác.');
    const item={...r,flags};
-   if(!flags.some(x=>['DINH_DANH','TEP'].includes(x.code))){
+   // A display conflict in the seller's identity is itself a held row.
+   // Do not use that unresolved identity to mark another record as a duplicate.
+   if(!flags.some(x=>['DINH_DANH','TEP'].includes(x.code))&&!r.excelIssues?.some(x=>x.code==='KIEU_O_MST_BAN')){
     const key=JSON.stringify([sellerKey,series,invoiceKey]);
     if(!seen.has(key))seen.set(key,[]);
     seen.get(key).push(item);

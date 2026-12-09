@@ -54,6 +54,7 @@ Thread(target=s.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{s.server_port}'
 old='--baseline' in sys.argv
 visibility_baseline='--visibility-baseline' in sys.argv
+voucher_baseline='--voucher-baseline' in sys.argv
 with sync_playwright() as p:
     chrome=p.chromium.launch(executable_path=str(Path(sys.argv[1]).resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=chrome.new_page(viewport={'width':390,'height':840},accept_downloads=True)
@@ -80,7 +81,8 @@ with sync_playwright() as p:
     b('mapping').set_input_files(native(mapping,'phan-loai.xlsx'))
     xlsx='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     hidden=['hidden-trace-row','hidden-scope-row','hidden-balance-row','hidden-amount-col','hidden-trace-sheet']
-    modes=hidden if visibility_baseline else ['valid'] if old else ['valid','legacy','extra','no-trace','no-opening','scope-forged','different-amount','same-grand-different-account','duplicate-physical','wrong-month','wrong-format','empty-hidden']+hidden
+    voucher_cases=['voucher-split','voucher-merge','voucher-doc-date','voucher-order','voucher-ref-case']
+    modes=voucher_cases if voucher_baseline else hidden if visibility_baseline else ['valid'] if old else ['valid','legacy','extra','no-trace','no-opening','scope-forged','different-amount','same-grand-different-account','duplicate-physical','wrong-month','wrong-format','empty-hidden']+hidden+voucher_cases
     for mode in modes:
         book=load_workbook(BytesIO(original))
         trace=book['Dong nguon S03a'];scope=book['Pham vi'];cal=book['Can doi']
@@ -94,7 +96,19 @@ with sync_playwright() as p:
             trace.row_dimensions[19].hidden=True
             trace.column_dimensions['S'].hidden=True
             trace['S19'].number_format='0'
-        if visibility_baseline: expected=None
+        if mode=='voucher-split':
+            trace['D4']=12;trace['E4']='0009';expected='Phát sinh Nợ/Có trong chứng từ 0007 chưa cân'
+        if mode=='voucher-merge':
+            trace['D5']=trace['D2'].value;trace['E5']=trace['E2'].value
+            trace['D6']=trace['D2'].value;trace['E6']=trace['E2'].value
+            for target in ('F','G'):
+                trace[target+'5']=trace[target+'2'].value;trace[target+'6']=trace[target+'2'].value
+            expected='Dòng nguồn S03a không khớp'
+        if mode=='voucher-doc-date': trace['G3']='2025-03-02';expected='cùng chứng từ không nhất quán'
+        if mode=='voucher-order': trace['H3']=trace['H2'].value;expected='Dòng nguồn S03a không khớp'
+        if mode=='voucher-ref-case':
+            trace['E2']='A0007';trace['E3']='a0007';trace['E4']='A0007';expected='cùng chứng từ không nhất quán'
+        if visibility_baseline or voucher_baseline: expected=None
         if mode=='legacy': book.remove(trace);scope.delete_rows(5)
         if mode=='extra': book.create_sheet('Sheet thua');expected='đúng một sheet'
         if mode=='no-trace': book.remove(trace);expected='không đúng cấu trúc'
@@ -134,7 +148,7 @@ with sync_playwright() as p:
             assert sh['B2'].border.bottom.style=='thin'
             assert 'Chưa phải báo cáo nộp' in b('status').inner_text()
             output.close()
-        print(mode,'OLD false pass' if visibility_baseline else 'reopened and checked',flush=True)
+        print(mode,'OLD false pass' if visibility_baseline or voucher_baseline else 'reopened and checked',flush=True)
     assert not errors,errors
     chrome.close()
 s.shutdown()
