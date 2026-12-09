@@ -66,16 +66,48 @@
   if(!file)throw Error('Chọn tệp Excel cho '+name+'.');
   return XlsxWorkflow.read(file,{columns:cols,maxRows,reader});
  }
- // A handwritten balance may be one sheet. Only the documented two-sheet journal export
- // may auto-select a balance sheet; never pick a similarly named tab from an arbitrary workbook.
+ // Only recognizable journal exports with validated scope may auto-select a balance sheet.
+ const isoDate=s=>/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s)&&
+  new Date(Date.parse(s)).toISOString().slice(0,10)===s;
+ const s03aHeaders=['Tệp nguồn','Sheet nguồn','Dòng Excel','Dòng định danh','Số hiệu chứng từ','Ngày ghi sổ','Ngày chứng từ','STT','Tài khoản ghi sổ','Bên','VND','Diễn giải','Đã ghi Sổ Cái'];
+ function checkS03a(trace,balance,period){
+  const fail=(extra='')=>{throw Error('Dòng nguồn S03a không khớp bảng cân đối hoặc kỳ đã chọn.'+extra);};
+  const [heads,...lines]=trace;
+  if(!heads||heads.length!==s03aHeaders.length||s03aHeaders.some((h,i)=>heads[i]!==h)||!lines.length)fail();
+  if(!balance[0]||balance[0].length!==B.sourceCols.length||B.sourceCols.some((h,i)=>balance[0][i]!==h))fail();
+  const byAccount=new Map(),seen=new Set();
+  for(const row of lines){
+   const [file,tab,line,anchor,voucher,posted,document,order,account,side,amount]=row;
+   if(row.length>s03aHeaders.length||!file||!tab||!voucher||!/^\d{1,5}$/.test(line)||!/^\d{1,5}$/.test(anchor)||
+     +anchor<1||+line<+anchor||!/^[1-9]\d{0,7}$/.test(order)||!isoDate(document)||
+     !isoDate(posted)||posted.slice(0,7)!==period||
+     !/^[a-z0-9][a-z0-9._/-]{0,39}$/i.test(account)||!['Nợ','Có'].includes(side)||!/^\d{1,13}$/.test(amount)||BigInt(amount)===0n)fail();
+   // Current export represents one source sheet; a physical row must occur once.
+   if(file!==lines[0][0]||tab!==lines[0][1]||seen.has(+line))fail();
+   seen.add(+line);
+   const key=account.toUpperCase(),v=byAccount.get(key)||[0n,0n];
+   v[side==='Nợ'?0:1]+=BigInt(amount);byAccount.set(key,v);
+  }
+  for(const row of balance.slice(1)){
+   const key=(row[0]||'').toUpperCase();
+   if(key==='TONG')continue; // Core reconciliation verifies its independent column totals.
+   const [debit,credit]=byAccount.get(key)||[0n,0n];
+   if(!/^\d{1,22}$/.test(row[3])||!/^\d{1,22}$/.test(row[4])||
+      BigInt(row[3])!==debit||BigInt(row[4])!==credit)fail(' Tài khoản '+key+'.');
+   byAccount.delete(key);
+  }
+  if(byAccount.size)fail();
+ }
  function balanceReader(period,meta){
   return {zipReader:VatInput.zipReader,async getSheets(file){
    const sheets=await VatInput.getSheets(file);
-   if(sheets.length!==2||!sheets.some(s=>s.name==='Can doi')||!sheets.some(s=>s.name==='Pham vi'))return sheets;
-   const rows=sheets.find(s=>s.name==='Pham vi').rows;
+   const cal=sheets.find(s=>s.name==='Can doi'),scope=sheets.find(s=>s.name==='Pham vi');
+   const trace=sheets.find(s=>s.name==='Dong nguon S03a');
+   if(!cal||!scope||sheets.length!==(trace?3:2))return sheets;
+   const rows=scope.rows;
    const text=v=>String(v??'').trim();
    const meaningful=rows.map(row=>row.map(text)).filter(row=>row.some(Boolean));
-   const labels=['Kỳ','Nguồn','Số dư đầu kỳ','Phạm vi'];
+   const labels=['Kỳ','Nguồn','Số dư đầu kỳ','Phạm vi',...(trace?['Nguồn nhật ký']:[])];
    if(meaningful.length!==labels.length||meaningful.some((row,i)=>row[0]!==labels[i]||!row[1]||row.slice(2).some(Boolean)))
     throw Error('Sheet Pham vi không đúng cấu trúc xuất từ Kiểm nhật ký.');
    const [,source]=meaningful[1], stated=meaningful[0][1];
@@ -85,8 +117,17 @@
     throw Error('Kỳ trong sheet Pham vi là '+stated+'. Nhập kỳ đúng dạng YYYY-MM và khớp với bảng cân đối.');
    if(meaningful[2][1]!=='Có, theo dữ liệu nhập')
     throw Error('Bảng cân đối chưa có số dư đầu kỳ. Bổ sung trong Kiểm nhật ký; không tự giả định bằng 0.');
+   if(meaningful[3][1]!=='Soát xét bảng cân đối phát sinh; không khóa sổ hoặc lập BCTC.')
+    throw Error('Sheet Pham vi không có nhãn phạm vi hợp lệ.');
+   if(trace){
+    if(!['S03a-DNN TT133; khớp tổng chuyển trang','S03a-DNN TT133; không có tổng chuyển trang'].includes(meaningful[4][1]))
+     throw Error('Sheet Pham vi không có nhãn nguồn S03a hợp lệ.');
+    const nonempty=r=>r.map(row=>row.map(text)).filter(row=>row.some(Boolean));
+    checkS03a(nonempty(trace.rows),nonempty(cal.rows),stated);
+    meta.journalType='S03a-DNN · khớp phát sinh theo tài khoản với dòng nguồn';
+   }
    meta.journalPeriod=stated;
-   return sheets.filter(s=>s.name==='Can doi');
+   return [cal];
   }};
  }
  async function run(event){
@@ -100,6 +141,7 @@
    if(seq!==revision)return;
    result=B.reconcile(data[0],data[1],{mappingApproved:$('confirm').checked});
    result.journalPeriod=meta.journalPeriod;
+   result.journalType=meta.journalType;
    draw(result,business,period);setButtons();
   }catch(e){if(seq===revision)painter($('status'),e.message);}
  }
@@ -118,7 +160,8 @@
      ['Chỉ tiêu','Dư đầu VND','Dư cuối VND'],
      ...Object.entries(groups).map(([g,label])=>[label,result.groups[g].opening,result.groups[g].closing]),
      ['Tài sản trừ nguồn vốn',result.difference.opening,result.difference.closing],
-     ...(result.journalPeriod?[['Kỳ ghi trong tệp Kiểm nhật ký',result.journalPeriod]]:[])
+     ...(result.journalPeriod?[['Kỳ ghi trong tệp Kiểm nhật ký',result.journalPeriod]]:[]),
+     ...(result.journalType?[['Đối chiếu nguồn nhật ký',result.journalType]]:[])
     ],
     'Truy vet':[
      ['Tài khoản','Dòng cân đối','Dòng phân loại','Nhóm','Tính chất','Dư đầu VND','Dư cuối VND'],

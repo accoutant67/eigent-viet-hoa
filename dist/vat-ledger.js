@@ -37,9 +37,11 @@ const VatLedger=(()=>{
   let letter='';for(let j=c+1;j;j=Math.floor((j-1)/26))letter=String.fromCharCode(65+(j-1)%26)+letter;
   return letter+(n+1);
  }
- function requireVnd(sh,col,n){
+ function requireVnd(sh,col,n,field){
   const ref=address(col,n);
   if(sh.foreignMoneyCells?.has(ref))throw Error(sh.name+'!'+ref+': ô tiền có định dạng ngoại tệ. Đối chiếu số VND theo chứng từ; web không tự quy đổi.');
+  if(s(sh.rows[n]?.[col])&&sh.percentCells?.has(ref))
+   throw Error(sh.name+'!'+ref+' ('+field+'): cột tiền VND có định dạng phần trăm; đối chiếu lại chứng từ, không lấy giá trị tỷ lệ làm số tiền.');
  }
  function parse(sheets,side,restoreRefs=false){
   const found=[];
@@ -83,14 +85,7 @@ const VatLedger=(()=>{
     const currency=currencyCol>=0?s(r[currencyCol]):'';
     if(currency&&!verifiedVnd(currency))
      throw Error(sh.name+'!'+address(currencyCol,n)+': cột đơn vị tiền ghi “'+currency.slice(0,32)+'”, chưa xác nhận VND. Đối chiếu và nhập lại số VND đã xác minh; web không tự quy đổi.');
-    for(const k of ['tien_hang','tien_thue','tong'])requireVnd(sh,cols[k][0],n);
-    for(const field of ['tien_hang','tien_thue','tong']){
-     const c=cols[field][0];if(!s(r[c]))continue;
-     let letter='';for(let j=c+1;j;j=Math.floor((j-1)/26))letter=String.fromCharCode(65+(j-1)%26)+letter;
-     const addr=letter+(n+1);
-     if(sh.percentCells?.has(addr))throw Error(sh.name+'!'+addr+' ('+field+
-      '): cột tiền VND có định dạng phần trăm; đối chiếu lại chứng từ, không lấy giá trị tỷ lệ làm số tiền.');
-    }
+    for(const k of ['tien_hang','tien_thue','tong'])requireVnd(sh,cols[k][0],n,k);
 
     const o=Object.fromEntries(V.header.map(k=>[k,s(r[cols[k][0]])]));
     if(!Object.values(o).some(Boolean))throw Error(sh.name+' dòng '+(n+1)+': có dữ liệu ngoài các cột hóa đơn.');
@@ -119,7 +114,7 @@ const VatLedger=(()=>{
   };
   if(val('Định dạng')!=='SKILL_01GTGT_LEDGER_V1')throw Error('Không nhận diện được định dạng bảng kê 01/GTGT.');
   const indicator=sheet('ChiTieu');
-  for(let i=1;i<indicator.rows.length;i++)requireVnd(indicator,2,i);
+  for(let i=1;i<indicator.rows.length;i++)requireVnd(indicator,2,i,'chỉ tiêu tiền VND');
   const fields=rows('ChiTieu').slice(1), byCode=new Map(fields.map(r=>[s(r[0]),s(r[2])]));
   if(fields.length!==V.order.length||byCode.size!==V.order.length||!V.order.every(k=>byCode.has(k)))throw Error('Bảng chỉ tiêu đã thiếu, bị lặp hoặc đổi mã.');
   const {x}=review([{sheets:[sheet('Mua vào')],side:'Mua'},{sheets:[sheet('Bán ra')],side:'Bán'}],{

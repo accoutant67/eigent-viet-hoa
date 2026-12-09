@@ -46,8 +46,11 @@
   // The input schema puts ma_nv in column A. Inspect the original cell so
   // number formatting cannot hide an ID collision (for example 7 displayed 0007).
   if(rows[0]?.map(x=>x.trim()).join(',')===headers.join(','))for(let i=1;i<rows.length;i++){
-   const id=rows[i][0]?.trim();if(!id)continue;
-   const addr='A'+(i+1),cell=sheet[addr];
+   const id=rows[i][0]?.trim(),addr='A'+(i+1),cell=sheet[addr];
+   // Inspect native text, even when trimming would erase the formatting mark.
+   if(cell?.t==='s'&&typeof cell.v==='string'&&/[\p{Cc}\p{Cf}]/u.test(cell.v))
+    throw Error(name+'!'+addr+': mã nhân viên có ký tự điều khiển hoặc không nhìn thấy. Kiểm tra mã gốc và nhập lại dạng Văn bản; không tự sửa mã.');
+   if(!id)continue;
    if(cell?.t!=='s'||typeof cell.v!=='string'||cell.v.trim()!==id)
     throw Error(name+'!'+addr+': mã nhân viên phải lưu dạng Văn bản. Đối chiếu mã gốc (kể cả số 0 đầu), không chỉ đổi định dạng ô.');
   }

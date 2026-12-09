@@ -36,8 +36,9 @@ for(const type of ['column','sheet'])test('BIFF8 legacy '+type+' hidden metadata
   type==='column'?/Sổ.*B1.*vùng ẩn/:/Ẩn.*A1.*vùng ẩn/);
 });
 test('missing formula cache, bad files, forbidden XML characters are not guessed',async()=>{
- const r=E.convert({SheetNames:['x'],Sheets:{x:{A1:{t:'z',f:'A2+1'}}}},X);
+ const r=E.convert({SheetNames:['x'],Sheets:{x:{A1:{t:'z',f:'A2+1',v:0,w:'0'},B1:{t:'n',f:'A2-A2',v:0}}}},X);
  a.match(r.content,/cached="false"><formula>A2\+1<\/formula><\/cell>/);a.equal(r.uncached,1);
+ a.match(r.content,/<cell ref="B1" type="number" cached="true"><formula>A2-A2<\/formula><value>0<\/value>/);
  await a.rejects(()=>E.process(file('renamed.xlsx',Buffer.from('fake')),X,zip),/đúng định dạng/);
  await a.rejects(()=>E.process({size:E.maxBytes+1},X,zip),/8 MiB/);
  a.throws(()=>E.convert({SheetNames:['x'],Sheets:{x:{A1:{t:'s',v:'x\0y'}}}},X),/XML 1.0/);

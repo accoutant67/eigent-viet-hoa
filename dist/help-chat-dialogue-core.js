@@ -323,6 +323,28 @@ const SkillHelp=(()=>{
   return row?{kind:'topic',rows:[row],intent:previousIntent,short:true,text}:
    {kind:'clarify',text:'Bạn muốn tóm tắt phần nào? Nhắc mình tên mục hoặc điều bạn cần chốt nhé.'};
  }
+ // A personal request to resign is not a notice of unilateral termination.
+ function resignationReply(data,q,previous,previousDoc){
+  if(/["'“”‘’«»]/u.test(q))return null;
+  const s=fold(q);
+  const title=s.replace(/^(?:(?:minh|toi|em) )?(?:(?:muon|can) )?(?:hay )?(?:soan|tao|lam|lap|viet)(?: (?:giup|cho)(?: toi| minh)?)? /,'');
+  const named=/^don (?:xin )?nghi viec$|^don xin thoi viec$/.test(title);
+  const follow=s.replace(/^(?:(?:the|vay|con|roi) )?(?:(?:minh|toi|em) )?/,'');
+  const fields=/^(?:can (?:nhap|dien) (?:(?:them|nhung) )?(?:gi|thong tin gi|nhung gi)|can thong tin gi)$/.test(follow);
+  const source=/^(?:can cu nao|nguon nao|mau o dau|mau nao|(?:phai |can )?bao truoc (?:bao lau|may ngay))$/.test(follow);
+  const criteria=/^(?:ly do (?:co )?(?:bat buoc|can khong)|(?:co )?can (?:dien |nhap )?ly do(?: khong)?|(?:co )?xuat (?:word|pdf)(?: duoc khong)?)$/.test(follow);
+  if(!named&&!(previous==='van-ban'&&previousDoc==='resignation-request'&&(fields||source||criteria)))return null;
+  const base=data.find(r=>r.id==='van-ban');
+  if(!base)return null;
+  const row={...base,docVariant:'resignation-request'};
+  const prompt='Điền tên người làm đơn, đơn vị, địa danh, ngày lập đơn và ngày làm việc cuối cùng dự kiến. Lý do và chức vụ/bộ phận không bắt buộc trong khung này.';
+  const text=named?'Gõ “Đơn xin nghỉ việc” ở Soạn văn bản, trang sẽ đối chiếu căn cứ từ Công báo rồi hiện ô cần điền. '+prompt:
+    fields?prompt:
+    source?'Trên Soạn văn bản có căn cứ Điều 34–35 Bộ luật Lao động từ Công báo để đối chiếu. Đây là đơn cá nhân xin xem xét, không phải mẫu bắt buộc hay thông báo đơn phương. Web không tự tính hạn báo trước hoặc xác nhận ngày nghỉ.':
+    /\bly do\b/.test(follow)?'Không bắt buộc ghi lý do trong khung đơn này. Nếu muốn ghi, một câu ngắn là được.':
+    'Bạn tải Word hoặc chọn In/Lưu PDF. Đó là đơn để xem lại, không phải xác nhận đã nghỉ việc.';
+  return {kind:'topic',rows:[row],intent:'how',short:true,hrSource:true,text};
+ }
  // Narrow title parity with the source checks in Soạn văn bản; no document data is retained.
  function hrSourceReply(data,q,previous,previousDoc){
   if(/["'“”‘’«»]/u.test(q))return null;
@@ -544,6 +566,8 @@ const SkillHelp=(()=>{
   if(registration)return registration;
   const markedWord=wordTemplateReply(data,q,previous,previousDoc);
   if(markedWord)return markedWord;
+  const resignation=resignationReply(data,q,previous,previousDoc);
+  if(resignation)return resignation;
   const shortReason=shortReasonReply(data,q,previous);
   if(shortReason)return shortReason;
   const draftSaving=documentSaveReply(data,q,previous,previousDoc);

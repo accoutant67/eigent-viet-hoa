@@ -38,7 +38,7 @@
  }
  function render(q){
   const reply=SkillHelp.converse(data,q,{previous:prior,previousTax:priorTax,previousIntent:priorIntent,previousDoc:priorDoc,turn:++turn});
-  if(reply.kind==='private'){priorIntent='';add('answer',reply.text);return;}
+  if(reply.kind==='private'){priorIntent='';if(priorDoc==='resignation-request')priorDoc='';add('answer',reply.text);return;}
   add('question',q);
   if(reply.resetContext){prior='';priorTax='';priorIntent='';priorDoc='';}
   if(reply.kind==='document-example'){
@@ -71,7 +71,7 @@
   }
   if(reply.kind!=='topic'){
    priorIntent='';
-   if(['appointment-director-tnhh','salary-source'].includes(priorDoc))priorDoc='';
+   if(['appointment-director-tnhh','salary-source','resignation-request'].includes(priorDoc))priorDoc='';
    if(reply.kind!=='unknown'||!legalCard(q,null))add('answer',reply.text);
    scroll();return;
   }

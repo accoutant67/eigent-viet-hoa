@@ -36,7 +36,9 @@ const ExcelXml=(()=>{
    for(const {address,cell:c,r} of cells){
     if(row!==r){if(row!==-1)put('    </row>');row=r;put('    <row index="'+(r+1)+'">');}
     const type=({s:'text',str:'text',n:'number',b:'boolean',e:'error',d:'date',z:'empty'})[c.t];if(!type)throw Error('Kiểu dữ liệu chưa hỗ trợ ở ô '+address+'.');
-    const has=c.v!==undefined&&c.v!==null;
+    // SheetJS can put a synthetic v=0 on a blank formula stub (t=z).
+    // That stub is not the numeric zero of a persisted t=n cache.
+    const has=c.t!=='z'&&c.v!==undefined&&c.v!==null;
     const val=!has?'':type==='boolean'?(c.v?'true':'false'):type==='date'&&c.v instanceof Date?c.v.toISOString():String(c.v);
     const formula=c.f!==undefined;
     if(formula&&!has)uncached++;
