@@ -1,0 +1,6 @@
+# 05/QTT-TNCN TT80 năm 2025: không nhận nhầm hồ sơ bổ sung/điều chuyển
+Phạm vi: đối chiếu sáu số đã lưu giữa tờ chính và hai nguồn nội bộ; không lập tờ khai, không sửa Excel gốc hoặc kết luận nộp được. Dựa vào [mẫu TT80 Công báo](https://congbao.chinhphu.vn/van-ban/thong-tu-so-80-2021-tt-btc-34774.htm), cấu trúc bản cài HTKK 5.8.6 mã 953/2.9.3, khung `_5_qtt_tncn_tt80_293.xls` SHA-256 `eb948994ab364965b6545cda88294e011605a643a88bb9c5cf5412bdd6008e11`. Chỉ chọn năm 2025 cho bài kiểm, không áp quy định TT89 cho các năm khác.
+- Đọc riêng loại tờ khai và số lần; `C` với số 0 dạng văn bản hợp lệ cho phạm vi soát xét. Loại bổ sung không được coi là lần đầu vì số lần trống.
+- Rà vùng dữ liệu cột O/P, AI/AJ của 05-1, không chỉ hai ô tổng: có 1 triệu ở P24 vẫn bị giữ khi giá trị tổng đã lưu ở O26 là 0. Không tính lại công thức, không tự ghép khoản điều chuyển. Khoản này thuộc luồng riêng.
+- Hai nguồn đối chiếu nội bộ yêu cầu .xlsx thật; tờ chính vẫn nhận khung Excel .xls/.xlsx đã kiểm. Một tệp .xls đổi tên không được nhận làm nguồn.
+Tái hiện Chromium: `python scripts/qa-qtt-main-scope.py <dist> <xls-HTKK> <Chromium> --patched`; bỏ cờ cho bản chưa vá. Ứng viên vẫn giữ sáu chỉ tiêu và các kiểm tiền/ngày/% đã có, không mở nút xuất, chưa thử HTKK Windows.

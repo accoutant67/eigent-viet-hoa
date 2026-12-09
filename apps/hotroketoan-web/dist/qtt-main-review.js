@@ -20,10 +20,21 @@ const QttMainReview=(()=>{
      !Object.entries(ids).every(([code,row])=>s['R'+row]?.v==='['+code+']'))
    throw Error('Không khớp bố cục tờ chính 05/QTT-TNCN TT80 đã đối chiếu.');
   if(h.V48?.f||![2025,'2025'].includes(h.V48?.v))throw Error('Năm trong Header phải đúng 2025.');
-  if(h.V29?.f||!(h.V29?.v===undefined||h.V29.v===''||h.V29.v===0))throw Error('Chỉ so sánh hồ sơ lần đầu, không nhận hồ sơ bổ sung.');
-  if(['O26','AI26'].some(k=>{
-   const x=book.Sheets['05-1'][k]?.v;return x!==undefined&&x!==''&&x!==0;
-  }))throw Error('Tệp có giá trị điều chuyển; cần đối chiếu riêng, không dùng phép cộng đơn giản.');
+  const isFirst=(c,allowed)=>!c?.f&&!c?.F&&allowed.includes(c?.v);
+  if(!isFirst(h.V28,[undefined,'','C'])||!isFirst(h.V29,[undefined,'',0,'0']))
+   throw Error('Chỉ so sánh hồ sơ lần đầu, không nhận hồ sơ bổ sung.');
+  const annex=book.Sheets['05-1'];
+  const end=(annex['!fullref']??annex['!ref']??'').match(/(?:^|:)[A-Z]+(\d+)$/);
+  if(end&&Number(end[1])>503)throw Error('Phụ lục vượt phạm vi rà số điều chuyển.');
+  for(const [addr,c] of Object.entries(annex)){
+   const pos=/^(O|P|AI|AJ)(\d+)$/.exec(addr);
+   if(!pos||Number(pos[2])<23)continue;
+   if(pos[1]==='O'&&c?.v==='eof'&&!c.f&&!c.F)continue;
+   const allowedFormula=addr==='O26'?'SUM(O23:P25)':addr==='AI26'?'SUM(AI23:AJ25)':'';
+   const formula=String(c?.f??'').replace(/[$\s=]/g,'').toUpperCase();
+   if((formula&&formula!==allowedFormula)||c?.F||![undefined,'',0,'0'].includes(c?.v))
+    throw Error('05-1!'+addr+': có giá trị hoặc công thức điều chuyển; cần đối chiếu riêng, không dùng phép cộng đơn giản.');
+  }
   const totals={};
   for(const [code,row] of Object.entries(ids)){
    const addr='U'+row,c=s[addr];
@@ -52,6 +63,9 @@ const QttMainReview=(()=>{
   return X.read(bytes,{type:'array',sheetRows:503,cellNF:true});
  }
  function source(X,bytes,width){
+  const sig=new Uint8Array(bytes).subarray(0,4);
+  if(sig.length!==4||![80,75,3,4].every((v,i)=>sig[i]===v))
+   throw Error('Nguồn phụ lục phải là Excel .xlsx thật; không nhận tệp đổi đuôi.');
   const book=workbook(X,bytes);
   if(book.SheetNames.length!==1)throw Error('Excel nguồn chỉ có một sheet.');
   const s=book.Sheets[book.SheetNames[0]],r=X.utils.decode_range(s['!fullref']??s['!ref']??'A1');

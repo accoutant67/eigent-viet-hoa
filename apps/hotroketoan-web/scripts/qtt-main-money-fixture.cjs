@@ -19,14 +19,24 @@ function saveSource(name,rows){
  assert.deepEqual(X.utils.sheet_to_json(X.read(fs.readFileSync(p.join(out,name)),{type:'buffer'}).Sheets.Nguon,{header:1,defval:''}),rows);
 }
 saveSource('one.xlsx',one); saveSource('two.xlsx',two);
+const disguised=X.utils.book_new();
+X.utils.book_append_sheet(disguised,X.utils.aoa_to_sheet(one),'Nguon');
+fs.writeFileSync(p.join(out,'disguised.xlsx'),X.write(disguised,{type:'buffer',bookType:'biff8'}));
 for(const [name,fmt,addr,mut] of [
  ['valid','[$VND-42A]#,##0','U74',0],['usd','[$USD-409]#,##0','U61',0],
  ['percent','0%','U60',0],['date','dd/mm/yyyy','U75',0],
- ['minus-one','#,##0','U74',-1],
+ ['minus-one','#,##0','U74',-1], ['amendment-b','#,##0','U74',0],
+ ['transfer-data','#,##0','U74',0],['first-string0','#,##0','U74',0],
 ]){
  const form=X.read(raw,{type:'buffer',cellNF:true}), s=form.Sheets['05'];
  form.Sheets.Header.V48={t:'n',v:2025};
  assert.ok([undefined,0,''].includes(form.Sheets.Header.V29?.v));
+ if(name==='amendment-b')form.Sheets.Header.V28={t:'s',v:'B'};
+ if(name==='first-string0'){
+  form.Sheets.Header.V28={t:'s',v:'C'};
+  form.Sheets.Header.V29={t:'s',v:'0'};
+ }
+ if(name==='transfer-data')form.Sheets['05-1'].P24={t:'n',v:1000000};
  for(const [i,c] of cells.entries()){
   assert.equal(s[c.replace(/^U/,'R')].v,'['+[23,24,25,31,32,33][i]+']');
   s[c]={...s[c],t:'n',v:money[i]+(c===addr?mut:0)};
