@@ -271,8 +271,9 @@ const DocumentDraft=(()=>{
   return {issue,filing:/to khai|khai bo sung/.test(fold(x.dossier+' '+x.body)),source:invoiceRules};
  }
  const evidence=Object.freeze({url:SOURCE.split('#')[0],sha256:'be2514460c953141923579e4a0ddd0249c611643a59514976790dc1d90589178',size:3027818});
+ const appointmentEvidence=Object.freeze({url:'https://g7.cdnchinhphu.vn/api/download/stream?Url=tm-8mq6BhNw0NbrKRhTDAQWsKg3tuqaY0aWypnY78U6M2BY68Ekp0Gvvr483flbRtj3pIlwJJnq663dx1rDyuCIGPHPBcSBtrEHka4oj6k5X0Q3Uay8pxMRFPAgLoNMdxpPTWEYqkG3qxsz-TxhEWw~~&file_name=2025_1105+%2B+1106_67-VBHN-VPQH.pdf',sha256:'32523c2925b8710d3cdc1a85af36d6a36a6c2a8ecb8192264f36d8e104820aaf',size:758334});
  async function verifySource({fetcher=globalThis.fetch,digest=globalThis.crypto?.subtle,kind='document',signal}={}){
-  const proof=kind==='invoice'?invoiceEvidence:evidence;
+  const proof=kind==='invoice'?invoiceEvidence:kind==='appointment-tnhh'?appointmentEvidence:evidence;
   const abort=AbortSignal.timeout(18000);
   const res=await fetcher(proof.url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,abort]):abort});
   if(!res.ok||!res.headers.get('content-type')?.toLowerCase().startsWith('application/pdf')||!res.body)throw Error('Nguồn PDF chính thức chưa phản hồi đúng.');
@@ -530,6 +531,6 @@ const DocumentDraft=(()=>{
   return {...draft,dossier:title,companion:g.companion,titled:g.titled,review:[...chronologyNotes([body,...Object.values(details)].join('\n')),...explanationReview(body,details,g.companion)],
    draftNumber:x.numberSuggested===true||/^[0-9A-F]{10}\/CV-NHAP$/.test(draft.number)};
  }
- return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,suggestDocumentNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,verifySource,invoice04Title,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,resignationWord,transcriptionWord};
+ return {administrativeBody,chronologyNotes,subject,identityLines,suggestNumber,suggestDocumentNumber,generalKind,generalRequest,prepareInvoice04,invoice04Word,invoice04Url,routes,sourceNote,lawBase,taxSource,classify,lookup,output,evidence,invoiceEvidence,appointmentEvidence,verifySource,invoice04Title,routing,invoiceResult,invoiceRules,needsInvoiceCheck,selectRequest,makeRequest,prepare,make,checklistWord,hrWord,resignationWord,transcriptionWord};
 })();
 if(typeof module!=='undefined')module.exports=DocumentDraft;

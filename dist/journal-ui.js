@@ -55,9 +55,14 @@ const auditedSource=async(file,{accountSheet=false}={})=>{
  const rows=await XlsxWorkflow.readRows(file,{reader}), header=rows.find(r=>r.some(v=>v.trim()))?.map(v=>v.trim().toLowerCase())||[];
  const nkc=accountSheet?-1:JournalS03a.locate(rows);
  if(nkc>=0){
-  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:true});
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellStyles:true,cellHTML:false,cellText:true});
   const sheet=book.Sheets[sheetName];
   if(!sheet||book.SheetNames.length!==1)throw Error('S03a-DNN: không xác minh được đúng worksheet.');
+  // A hidden physical row with data makes the source's visible scope
+  // ambiguous even when both posting totals and the carry row reconcile.
+  const hidden=rows.findIndex((row,i)=>sheet['!rows']?.[i]?.hidden===true&&row.some(v=>v.trim()));
+  if(hidden>=0)throw Error('S03a-DNN · dòng Excel '+(hidden+1)+': có dữ liệu ở dòng đang ẩn. Hiện lại các dòng và xác nhận phạm vi trước khi kiểm; không tự cộng hoặc bỏ dòng.');
+
   for(let i=nkc+1;i<rows.length;i++)for(const [col,key] of [[7,'Phát sinh Nợ'],[8,'Phát sinh Có']]){
    const address=XLSX.utils.encode_cell({r:i,c:col});
    forbidScale(sheet[address],address,'S03a-DNN',key);

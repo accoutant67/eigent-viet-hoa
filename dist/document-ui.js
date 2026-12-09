@@ -98,6 +98,25 @@ function salarySource(on){
   .then(()=>show('Đã đối chiếu căn cứ Công báo. Đây là quyết định nội bộ, không phải mẫu bắt buộc và không thay thỏa thuận sửa hợp đồng:'))
   .catch(()=>show('Chưa xác minh lại được nguồn Công báo. Có thể soạn bản nội bộ nếu đã kiểm căn cứ và thẩm quyền:'));
 }
+let appointmentLookup=null;
+function appointmentSource(on){
+ const row=f('appointment-source');
+ row.hidden=!on;
+ if(!on){appointmentLookup?.controller.abort();appointmentLookup=null;row.replaceChildren();return;}
+ if(appointmentLookup)return;
+ const controller=new AbortController(), entry={controller};
+ appointmentLookup=entry;
+ function show(message){
+  if(appointmentLookup!==entry)return;
+  const a=e('a','Điểm đ khoản 2 Điều 55 · Luật Doanh nghiệp hợp nhất 67/VBHN-VPQH');
+  a.href=DocumentDraft.appointmentEvidence.url+'#page=39';a.target='_blank';a.rel='noopener noreferrer';
+  row.replaceChildren(message+' ',a);
+ }
+ show('Đang đối chiếu căn cứ tham khảo cho quyết định bổ nhiệm Giám đốc:');
+ DocumentDraft.verifySource({kind:'appointment-tnhh',signal:controller.signal})
+  .then(()=>show('Đã đối chiếu Công báo. Với công ty TNHH hai thành viên trở lên, đối chiếu nghị quyết Hội đồng thành viên, điều lệ và thẩm quyền người ký. Đây không phải mẫu đăng ký thay đổi:'))
+  .catch(()=>show('Chưa xác minh lại được nguồn trực tuyến. Có thể soạn bản nội bộ nếu đã kiểm căn cứ và thẩm quyền:'));
+}
 function fields(){
  const isResign=DocumentResignation.identify(f('dossier').value), isExactInvoice=DocumentDraft.invoice04Title(f('dossier').value);
  f('resign-fields').hidden=!isResign;
@@ -114,6 +133,8 @@ function fields(){
  const salaryTitle=data.dossier.normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/gi,'d').toLowerCase().trim();
  salarySource(kind==='salary-decision'&&
    /^(?:(?:hay )?(?:soan|tao|lap|viet)(?: (?:giup|cho)(?: toi| minh)?)? )?quyet dinh (?:ve viec )?(?:tang luong|nang luong)[.!?]?$/.test(salaryTitle)&&
+   !data.notice.trim()&&!(f('template').files?.length));
+ appointmentSource(kind==='appointment-decision'&&HrDecisions.appointmentTnhhTitle(data.dossier)&&
    !data.notice.trim()&&!(f('template').files?.length));
  // Source on title for ordinary letters only. Titled records and companion
  // letters retain their own treatment; an uploaded template takes precedence.
