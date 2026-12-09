@@ -3,7 +3,7 @@
 <title>Đối chiếu tệp B01a, Nhật ký chung và sao kê · Skill Kế Toán</title>
 <link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/kiem-bctc.css?v=20261207a">
 <script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
-<script src="/b03-direct-htkk-xlsx.js?v=ty-gia-20261208" defer></script><script src="/b02-dnn-htkk-xlsx.js?v=20261207a" defer></script><script src="/b01a-htkk-xlsx.js?v=b01a-131-20261208" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=b03-tk1288-20261209" defer></script><script src="/kiem-bo-raw-ui.js?v=kiem-bang-0812-1630" defer></script></head>
+<script src="/b03-direct-htkk-xlsx.js?v=ty-gia-20261208" defer></script><script src="/b02-dnn-htkk-xlsx.js?v=20261207a" defer></script><script src="/b01a-htkk-xlsx.js?v=doi-chieu-tk353-20261209" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=doi-chieu-tk353-20261209" defer></script><script src="/kiem-bo-raw-ui.js?v=doi-chieu-tk353-20261209" defer></script></head>
 <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT BCTC</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
 <main>
 <section class="hero htkk-hero"><div><p class="eyebrow">BẢN KIỂM TRA PHẠM VI HẸP</p><h1>Đối chiếu B01a, Nhật ký chung và sao kê</h1><p>Giữ nguyên bố cục B01a và S03a đúng mẫu; chỉ cần chuẩn hóa một workbook căn cứ ngân hàng. Không sửa tài liệu gốc, không gửi dữ liệu lên máy chủ.</p></div></section>
@@ -36,6 +36,9 @@
 <details><summary>So số dư khách hàng TK 131 (tùy chọn)</summary>
 <p><label><input id="raw-with-131" type="checkbox"> Tôi đã rà đầy đủ sổ chi tiết TK 131 cả đầu và cuối năm; so [131] phải thu và [312] khách trả trước riêng.</label></p>
 <p>Tải Excel căn cứ sau khi chọn. Điền SoDoiChieu131: một dòng mỗi khách hàng, cùng MST/kỳ, TT133, VND, TK 131, mã tra nguồn và người rà. Số không phát sinh ghi rõ 0. Không dùng số thu ngân hàng, không bù khác khách hàng, không lấy doanh thu nhận trước thay chỉ tiêu [312].</p></details>
+<details><summary>So quỹ khen thưởng, phúc lợi TK 353 (tùy chọn)</summary>
+<p><label><input id="raw-with-353" type="checkbox"> Tôi đã rà tổng dư Có TK 353 toàn đơn vị ở đầu và cuối năm để so riêng [319].</label></p>
+<p>Tải mẫu sau khi bật. Trong SoDoiChieu353, cung cấp đúng một dòng số tổng dư Có từ sổ hoặc bảng cân đối phát sinh đã rà, cùng MST, kỳ, TT133, VND, mã TK 353 và căn cứ. Không lấy mức trích quỹ trong năm, doanh số Có hoặc số sao chép lại từ B01a; số dư không phát sinh ghi rõ 0.</p></details>
 <p><label><input id="raw-confirm" type="checkbox"> Tôi xác nhận ba nguồn đầy đủ trong phạm vi trên, số dư lấy độc lập và khóa ghép đã so theo chứng từ.</label></p>
 <button type="button" id="raw-run" class="action">Chạy đối chiếu</button>
 </section>

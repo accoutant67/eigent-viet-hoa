@@ -61,11 +61,16 @@ function review(postings,defs,period,legs=false){
    const shape=JSON.stringify([id,k,dim,amount.toString()]);
    if(patterns.has(shape))warnings.push({source:'Nhật ký',line:p.line,reason:'Nội dung giống dòng trước nhưng khác số dòng. Không tự xóa; cần rà chứng từ gốc.'});
    patterns.add(shape);
-   v[dim]+=amount;v.rows.push({k,dim,amount});
+   v[dim]+=amount;v.rows.push({k,dim,amount,line:p.line});
   }
   for(const [id,v] of vouchers){
    if(!v.ok)continue;
    if(!v.d||!v.c||v.d!==v.c){f('Nhật ký',v.line,'Chứng từ '+id+' không cân Nợ/Có: Nợ '+v.d+' VND, Có '+v.c+' VND. Không cộng chứng từ này.');continue;}
+   if(v.rows.every(r=>r.k===v.rows[0].k)){
+    const sourceLines=v.rows.slice(0,8).map(r=>r.line).join(', ')+(v.rows.length>8?' và '+(v.rows.length-8)+' dòng nữa':'');
+    f('Nhật ký',v.line,'Chứng từ '+id+' chỉ có một tài khoản '+v.rows[0].k+' ở cả hai bên Nợ/Có (dòng Excel '+sourceLines+'). Mẫu này không xác định được tài khoản đối ứng hoặc đối tượng chi tiết; rà chứng từ gốc. Không cộng chứng từ này.');
+    continue;
+   }
    for(const {k,dim,amount} of v.rows)map.get(k)[dim]+=amount;
    independent+=v.d;accepted+=v.rows.length;
   }
