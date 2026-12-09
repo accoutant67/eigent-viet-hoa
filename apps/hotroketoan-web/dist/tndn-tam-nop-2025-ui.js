@@ -33,10 +33,15 @@
    return result;
   }};
   const rows=await W.read(file,{columns,maxRows,reader});
-  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellStyles:true,cellHTML:false,cellText:false,cellFormula:false});
   const sheet=book.Sheets[name];
   if(!sheet||book.SheetNames.length!==1||!rows.length)throw Error('Cần đúng một sheet và dữ liệu nguồn, không dùng bảng trống.');
   const headerRow=XLSX.utils.decode_range(sheet['!ref']).s.r;
+  // Hidden evidence is neither approved for inclusion nor safe to drop.
+  // Hold the whole review until the user can confirm the visible source.
+  const hiddenRows=sheet['!rows']??[];
+  const concealed=[headerRow+1,...rows.map(row=>row.line)].find(line=>hiddenRows[line-1]?.hidden===true);
+  if(concealed!==undefined)throw Error(name+'!'+concealed+': tiêu đề hoặc dòng có dữ liệu đang bị ẩn. Hiện đầy đủ các dòng rồi xác nhận lại nguồn; chưa cộng và chưa xuất kết quả.');
   const names=new Map();
   for(let c=0;c<columns.length;c++)names.set(String(sheet[XLSX.utils.encode_cell({r:headerRow,c})]?.v??'').trim().toLowerCase(),c);
   if(names.size!==columns.length||columns.some(k=>!names.has(k)))throw Error('Đặt tiêu đề ở cột đầu và giữ đúng các cột của mẫu.');

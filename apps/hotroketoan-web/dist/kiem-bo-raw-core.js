@@ -204,7 +204,18 @@ const RawBundle=(()=>{
   add('Sổ chi tiết và sao kê: dư cuối',l1,end,z.loc);
   add('Phát sinh thu: Nhật ký và sao kê',jourIn,bankIn,journal.sheet+' · SaoKe');
   add('Phát sinh chi: Nhật ký và sao kê',jourOut,bankOut,journal.sheet+' · SaoKe');
-  return {scope:s,b01,checks,rows,count:rows.filter(x=>!x.ok).length+checks.filter(x=>!x.ok).length+b01.differences,
+  // An exact two-leg payroll disbursement outside the selected account falsifies
+  // the coverage declaration for [03]; one-account totals cannot prove it absent.
+  const payrollBeyondScope=[];
+  for(const {legs} of allVoucher.values()){
+   if(legs.length!==2)continue;
+   const debit=legs.find(x=>x.ben==='Nợ'), credit=legs.find(x=>x.ben==='Có');
+   if(debit&&credit&&debit.ngay===credit.ngay&&debit.sum===credit.sum&&
+      /^334[0-9A-Za-z./-]{0,32}$/.test(debit.tai_khoan)&&
+      /^11[12][0-9A-Za-z./-]{0,32}$/.test(credit.tai_khoan)&&credit.tai_khoan!==s.tk_nhat_ky)
+    payrollBeyondScope.push({debit:journal.sheet+'!'+debit.line,credit:journal.sheet+'!'+credit.line,account:credit.tai_khoan});
+  }
+  return {scope:s,b01,checks,rows,payrollBeyondScope,count:rows.filter(x=>!x.ok).length+checks.filter(x=>!x.ok).length+b01.differences,
    values:positions,source:{journal:journal.name+'/'+journal.sheet,bank:e.name},fullBctcValidated:false};
  }
  function classification(b03,matched,records,complete){
@@ -249,6 +260,11 @@ const RawBundle=(()=>{
     value:m.bank.sum*(keys[code]==='RA'?-1n:1n)});
   }
   if(!usedBank.size)throw Error('PhanLoaiB03 chưa có dòng đã đối chứng.');
+  if(complete&&matched.payrollBeyondScope?.length){
+   const {debit,credit,account}=matched.payrollBeyondScope[0];
+   throw Error('[03] còn khoản chi trực tiếp từ TK '+account+' ngoài tài khoản đang đối chiếu ('+
+    debit+' và '+credit+'). Bỏ xác nhận toàn kỳ để xem phần đã ghép; rà sổ lương và nguồn tiền còn thiếu.');
+  }
   if(complete&&excluded.length)
    throw Error(excluded[0].sheet+': không xác nhận đối chứng đầy đủ khi còn dòng NGOAI_PHAM_VI. Bỏ xác nhận toàn kỳ để xem phần đã đối chứng và giữ vết chứng từ.');
   if(complete&&(matched.count!==0||usedBank.size!==okSource.size))

@@ -61,11 +61,27 @@ function matrix(){
  const count=Object.entries(records.reduce((n,r)=>(n[r.status]=(n[r.status]??0)+1,n),{})).map(([k,n])=>n+' '+k.toLowerCase()).join('; ');
  return '# Bảng nghiệm thu đủ 38 mục\n\nTrạng thái từ danh mục triển khai: '+count+'. Không phải 38 mục đã được nghiệm thu. Cột ca thử là tiêu chí cần đối chiếu bằng dữ liệu giả, không phải kết quả đã đạt. Với HTKK/VNPT, kiểm nội bộ không thay được nhập thật trên đúng phiên bản Windows. Xem [quy trình đối chứng](ACCEPTANCE-BHXH-HTKK.md).\n\n| # | Mục | Trạng thái danh mục | Ca thử tối thiểu |\n|---|---|---|---|\n'+records.map((r,i)=>'| '+(i+1)+' | '+clean(r.title)+' | '+clean(r.status)+' | '+clean(cases[r.id])+' |').join('\n')+'\n';
 }
+// The registry owns the generated table, not the dated verification notes.
+const evidenceHeading='### Bằng chứng bổ sung';
+function splitDocument(doc){
+ const matches=[...doc.matchAll(/^### Bằng chứng bổ sung(?= |$)/gm)];
+ if(matches.length>1)throw Error('Chỉ dùng một mục Bằng chứng bổ sung.');
+ if(!matches.length)return {generated:doc,evidence:''};
+ const i=matches[0].index;
+ if(!doc.slice(0,i).endsWith('\n\n'))throw Error('Cần dòng trống trước mục '+evidenceHeading+'.');
+ return {generated:doc.slice(0,i-1),evidence:doc.slice(i-1)};
+}
+function synchronize(doc){
+ return matrix()+splitDocument(doc).evidence;
+}
+function verifyDocument(doc){
+ assert.equal(splitDocument(doc).generated,matrix());
+}
 if(require.main===module)(async()=>{
- const out=matrix();
- if(process.argv.includes('--write'))fs.writeFileSync(path.resolve(__dirname,'../docs/QA-38.md'),out);
- else if(process.argv.includes('--verify'))assert.equal(fs.readFileSync(path.resolve(__dirname,'../docs/QA-38.md'),'utf8'),out);
+ const filename=path.resolve(__dirname,'../docs/QA-38.md');
+ if(process.argv.includes('--write'))fs.writeFileSync(filename,synchronize(fs.existsSync(filename)?fs.readFileSync(filename,'utf8'):''));
+ else if(process.argv.includes('--verify'))verifyDocument(fs.readFileSync(filename,'utf8'));
  console.log('PASS 38/38 mapped to acceptance scenarios; this is coverage, not usable-completion.');
  if(process.argv.includes('--live'))console.log(await checkLive('https://skillketoan.pages.dev'));
 })().catch(err=>{console.error(err.message);process.exitCode=1;});
-module.exports={matrix,cases};
+module.exports={matrix,cases,synchronize,verifyDocument};
