@@ -94,6 +94,12 @@ function examine(data){
       throw Error('Nhật ký chung · '+refs.join(' và ')+': phạm vi đang ghi mã tổng hợp 112 nhưng có tài khoản chi tiết. Xác nhận mã chi tiết của đúng sao kê trong PhamVi; không gộp các tài khoản.');
     }
   }
+  // A generic 112 leg has no independently confirmed account when a specific detail is selected.
+  // Never drop it silently or use a matching amount to attribute it to the chosen bank.
+  if(bankDetail(s.tk_nhat_ky)&&(r.tk_no==='112'||r.tk_co==='112')){
+    const ref='NhatKy!'+(r.tk_no==='112'?'D':'E')+r.rowNumber+' (112)';
+    throw Error('Nhật ký chung · '+ref+': mã 112 chưa xác định thuộc sao kê nào. Đối chiếu chứng từ và bổ sung mã tài khoản chi tiết gốc; không tự gán vào '+s.tk_nhat_ky+'.');
+  }
   witnesses.set(rowID,r);vouchers.set(r.chung_tu,r.ngay);
   const sum=amount(r.so_tien,r.loc,{positive:true});
   if(r.tk_no!==s.tk_nhat_ky&&r.tk_co!==s.tk_nhat_ky){

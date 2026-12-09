@@ -257,9 +257,18 @@ const RawBundle=(()=>{
   const results=[];
   for(const [i,year] of years.entries()){
    const v=code=>rows.get(pair(year,code));
-   for(const [code,bases] of [['01',['01']],['02',['02']],['10',['01','02']],['11',['11']],['20',['01','02','11']],...added.map(code=>[code,[code]])]){
+   // Coefficients from TT133 B02-DNN, flattened to reviewed ledger inputs.
+   // [23] is a disclosure within [22], never a second subtraction.
+   const operations=[['01',1],['02',-1],['11',-1],['21',1],['22',-1],['24',-1]];
+   const other=[['31',1],['32',-1]], preTax=[...operations,...other];
+   const checks=[['01',[['01',1]]],['02',[['02',1]]],['10',[['01',1],['02',-1]]],['11',[['11',1]]],
+    ['20',operations.slice(0,3)],...added.map(code=>[code,[[code,1]]]),
+    ['30',operations],['40',other],['50',preTax],['60',[...preTax,['51',-1]]]];
+   for(const [code,terms] of checks){
+    if(!terms.every(([id])=>v(id)))continue; // No amount is imputed for missing evidence.
     const report=b02.amounts[code], observed=i?report.prior:report.current;
-    const trace=bases.map(v), expected=trace.reduce((a,z,j)=>a+(j?-z.amount:z.amount),0n);
+    const trace=terms.map(([id])=>v(id));
+    const expected=terms.reduce((a,[id,sign])=>a+BigInt(sign)*v(id).amount,0n);
     const source='01-1!'+(i?report.priorCell:report.currentCell)+' · '+trace.map(z=>z.loc+' ('+z.tham_chieu_so+'; '+z.nguoi_ra_soat+')').join(' | ');
     results.push({name:year+' · B02 ['+code+']',observed,expected,delta:observed-expected,ok:observed===expected,source});
    }
