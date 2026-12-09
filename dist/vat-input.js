@@ -38,7 +38,7 @@ async function zipReader(file){
   read.take=take;read.entries=[...entries.keys()];return read;
 }
 const colNo=s=>{let i=0;for(const c of (s.match(/^[A-Z]{1,3}/)||[''])[0])i=i*26+c.charCodeAt(0)-64;return i-1;};
-async function getSheets(file,{withPercentCells=false,withMoneyUnits=false}={}){
+async function getSheets(file,{withPercentCells=false,withMoneyUnits=false,withVisibility=false}={}){
   if(!file||!/\.xlsx$/i.test(file.name))throw Error('Chỉ nhận bảng Excel .xlsx.');
   const read=await zipReader(file);
   const wb=xmlDoc(await read('xl/workbook.xml')), rel=xmlDoc(await read('xl/_rels/workbook.xml.rels'));
@@ -79,8 +79,15 @@ async function getSheets(file,{withPercentCells=false,withMoneyUnits=false}={}){
     if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path))throw Error('Có sheet không phải bảng tính tiêu chuẩn.');
     const rows=[], exactFive=[],exactZero=[],exactTen=[];const percentCells=withPercentCells?new Set():null;
     const foreignMoneyCells=withMoneyUnits?new Set():null;
-    for(const r of els(xmlDoc(await read(path)),'row')){
+    const sheetDoc=xmlDoc(await read(path));
+    const hiddenRows=[],hiddenCols=[];
+    const hidden=e=>['1','true'].includes(e.getAttribute('hidden'));
+    if(withVisibility)for(const c of els(sheetDoc,'col')){
+      if(hidden(c))hiddenCols.push([Number(c.getAttribute('min')),Number(c.getAttribute('max'))]);
+    }
+    for(const r of els(sheetDoc,'row')){
       const at=Number(r.getAttribute('r'))-1;if(!Number.isInteger(at)||at<0||at>50000||++n>50000)throw Error('Workbook vượt giới hạn 50.000 dòng.');
+      if(withVisibility&&hidden(r))hiddenRows.push(at);
       if(Object.hasOwn(rows,at))throw Error('Sheet Excel có số dòng bị lặp.');
       const row=[];
       for(const c of els(r,'c')){
@@ -106,7 +113,7 @@ async function getSheets(file,{withPercentCells=false,withMoneyUnits=false}={}){
         row[i]=t==='s'?strings[Number(val)]:t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):t==='b'?({'0':'FALSE','1':'TRUE'})[val]??'BOOLEAN':val;
       }rows[at]=Array.from(row,x=>x??'');
     }
-    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,exactFive,exactZero,exactTen,...(percentCells?{percentCells}:{}),...(foreignMoneyCells?{foreignMoneyCells}:{}),rows:Array.from(rows,r=>r||[])});
+    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,exactFive,exactZero,exactTen,...(percentCells?{percentCells}:{}),...(foreignMoneyCells?{foreignMoneyCells}:{}),...(withVisibility?{hiddenRows,hiddenCols,sheetHidden:['hidden','veryHidden'].includes(sh.getAttribute('state'))}:{}),rows:Array.from(rows,r=>r||[])});
   }
   return out;
 }

@@ -95,15 +95,6 @@ const TndnCore=(()=>{
   return rc;
  }
  function traceRows(x){return [['tep_nguon','dong',...header,'trang_thai','ma_co','ghi_chu'],...x.ledger.map(r=>[r.source,r.line,...header.map(k=>r[k]),r.flags.length?'CAN_RA':'DA_CONG',r.flags.map(f=>f.code).join('; '),r.flags.map(f=>f.msg).join(' ')])];}
- const sample=[
-  ['2026-03-01','DT-01',keys[0],'100000000','DOANH_THU_MAU'],
-  ['2026-03-03','CP-01',keys[1],'60000000','CHI_PHI_MAU'],
-  ['2026-09-01','DC-01',keys[2],'5000000','BANG_DC_MAU'],
-  ['2026-09-02','DC-02',keys[3],'2000000','BANG_DC_MAU'],
-  ['2026-12-01','LO-01',keys[4],'10000000','BANG_LO_MAU'],
-  ['2026-11-01','TN-01',keys[5],'4500000','BIEN_LAI_MAU'],
-  ['2026-10-02','CP-02',keys[1],'123000','']
- ];
- return {header,keys,labels,validYear,fromRows,fromCsv:fromRows,review,summaryRows,traceRows,sample};
+ return {header,keys,labels,validYear,fromRows,fromCsv:fromRows,review,summaryRows,traceRows};
 })();
 if(typeof module!=='undefined')module.exports=TndnCore;

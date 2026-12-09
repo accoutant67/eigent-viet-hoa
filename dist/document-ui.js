@@ -118,7 +118,9 @@ function appointmentSource(on){
   .catch(()=>show('Chưa xác minh lại được nguồn trực tuyến. Có thể soạn bản nội bộ nếu đã kiểm căn cứ và thẩm quyền:'));
 }
 function fields(){
- const isResign=DocumentResignation.identify(f('dossier').value), isExactInvoice=DocumentDraft.invoice04Title(f('dossier').value);
+ const hasTemplate=!!f('template').files?.length;
+ // The user's own template wins at export; do not run the built-in route's lookup or hide template fields.
+ const isResign=!hasTemplate&&DocumentResignation.identify(f('dossier').value), isExactInvoice=DocumentDraft.invoice04Title(f('dossier').value);
  f('resign-fields').hidden=!isResign;
  for(const id of ['taxId','address','representative','notice'])f(id).closest('label').hidden=isResign;
  f('address').closest('label').hidden=isResign||isExactInvoice;

@@ -67,9 +67,17 @@
   const qtyCols=quantities.map(field=>rows[head].findIndex(v=>clean(v).toLowerCase()===field));
   const unitCol=rows[head].findIndex(v=>clean(v).toLowerCase()==='don_vi');
   if(qtyCols.some(i=>i<0))return rows;
-  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellHTML:false,cellText:false,cellFormula:false});
+  const book=XLSX.read(raw,{type:'array',raw:true,cellNF:true,cellStyles:true,cellHTML:false,cellText:false,cellFormula:false});
   const native=book.Sheets[nativeName];
   if(!native||book.SheetNames.length!==1)throw Error(label+': không đối chiếu được kiểu ô của tệp.');
+  if(book.Workbook?.Sheets?.[0]?.Hidden)throw Error(label+' · trang tính đang ẩn. Hiện trang tính và rà lại phạm vi trước khi đối chiếu.');
+  for(const [c,header] of rows[head].entries())
+   if(clean(header)&&native['!cols']?.[c]?.hidden)
+    throw Error(label+' · cột Excel '+XLSX.utils.encode_col(c)+' đang ẩn. Hiện cột và xác nhận số liệu trước khi đối chiếu.');
+  for(let r=head;r<rows.length;r++)
+   if(native['!rows']?.[r]?.hidden&&rows[r].some(v=>clean(v)))
+    throw Error(label+' · dòng Excel '+(r+1)+' đang ẩn. Hiện dòng và xác nhận phạm vi; không tự cộng hoặc bỏ qua.');
+
   for(let i=head+1;i<rows.length;i++)for(const [field,c] of cols){
    const value=clean(rows[i][c]);if(!value)continue;
    const cell=native[XLSX.utils.encode_cell({r:i,c})];

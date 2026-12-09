@@ -100,10 +100,20 @@
  }
  function balanceReader(period,meta){
   return {zipReader:VatInput.zipReader,async getSheets(file){
-   const sheets=await VatInput.getSheets(file);
+   const sheets=await VatInput.getSheets(file,{withVisibility:true});
    const cal=sheets.find(s=>s.name==='Can doi'),scope=sheets.find(s=>s.name==='Pham vi');
    const trace=sheets.find(s=>s.name==='Dong nguon S03a');
    if(!cal||!scope||sheets.length!==(trace?3:2))return sheets;
+   const filled=v=>String(v??'').trim()!=='';
+   if(trace)for(const sh of [cal,scope,trace]){
+    if(sh.sheetHidden)throw Error('Tệp S03a: sheet '+sh.name+' đang ẩn. Hiện lại để rà đủ dữ liệu trước khi xuất.');
+    const hiddenRow=sh.hiddenRows.find(i=>sh.rows[i]?.some(filled));
+    if(hiddenRow!==undefined)throw Error('Tệp S03a: sheet '+sh.name+', dòng '+(hiddenRow+1)+' có dữ liệu đang ẩn.');
+    const filledColumns=new Set();
+    for(const row of sh.rows)row.forEach((value,i)=>{if(filled(value))filledColumns.add(i+1);});
+    if(sh.hiddenCols.some(([min,max])=>[...filledColumns].some(i=>i>=min&&i<=max)))
+     throw Error('Tệp S03a: sheet '+sh.name+' có dữ liệu ở cột đang ẩn.');
+   }
    const rows=scope.rows;
    const text=v=>String(v??'').trim();
    const meaningful=rows.map(row=>row.map(text)).filter(row=>row.some(Boolean));

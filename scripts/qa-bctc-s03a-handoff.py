@@ -53,6 +53,7 @@ s=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=Path(sys.argv[2]).
 Thread(target=s.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{s.server_port}'
 old='--baseline' in sys.argv
+visibility_baseline='--visibility-baseline' in sys.argv
 with sync_playwright() as p:
     chrome=p.chromium.launch(executable_path=str(Path(sys.argv[1]).resolve()),args=['--no-sandbox','--single-process','--disable-gpu'])
     page=chrome.new_page(viewport={'width':390,'height':840},accept_downloads=True)
@@ -78,11 +79,22 @@ with sync_playwright() as p:
         mapping.active.append([tk,cat,'THONG_THUONG'])
     b('mapping').set_input_files(native(mapping,'phan-loai.xlsx'))
     xlsx='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    modes=['valid'] if old else ['valid','legacy','extra','no-trace','no-opening','scope-forged','different-amount','same-grand-different-account','duplicate-physical','wrong-month','wrong-format']
+    hidden=['hidden-trace-row','hidden-scope-row','hidden-balance-row','hidden-amount-col','hidden-trace-sheet']
+    modes=hidden if visibility_baseline else ['valid'] if old else ['valid','legacy','extra','no-trace','no-opening','scope-forged','different-amount','same-grand-different-account','duplicate-physical','wrong-month','wrong-format','empty-hidden']+hidden
     for mode in modes:
         book=load_workbook(BytesIO(original))
         trace=book['Dong nguon S03a'];scope=book['Pham vi'];cal=book['Can doi']
         expected=None
+        if mode=='hidden-trace-row': trace.row_dimensions[2].hidden=True;expected='dòng 2 có dữ liệu đang ẩn'
+        if mode=='hidden-scope-row': scope.row_dimensions[5].hidden=True;expected='dòng 5 có dữ liệu đang ẩn'
+        if mode=='hidden-balance-row': cal.row_dimensions[2].hidden=True;expected='dòng 2 có dữ liệu đang ẩn'
+        if mode=='hidden-amount-col': trace.column_dimensions.group('J','M',hidden=True);expected='dữ liệu ở cột đang ẩn'
+        if mode=='hidden-trace-sheet': trace.sheet_state='veryHidden';expected='sheet Dong nguon S03a đang ẩn'
+        if mode=='empty-hidden':
+            trace.row_dimensions[19].hidden=True
+            trace.column_dimensions['S'].hidden=True
+            trace['S19'].number_format='0'
+        if visibility_baseline: expected=None
         if mode=='legacy': book.remove(trace);scope.delete_rows(5)
         if mode=='extra': book.create_sheet('Sheet thua');expected='đúng một sheet'
         if mode=='no-trace': book.remove(trace);expected='không đúng cấu trúc'
@@ -118,11 +130,11 @@ with sync_playwright() as p:
             assert pairs['Vốn chủ sở hữu']==(1000000,1000000)
             assert pairs['Tài sản trừ nguồn vốn']==(0,0)
             assert pairs['Kỳ ghi trong tệp Kiểm nhật ký'][0]=='2025-03'
-            assert ('Đối chiếu nguồn nhật ký' in pairs)==(mode=='valid')
+            assert ('Đối chiếu nguồn nhật ký' in pairs)==(mode!='legacy')
             assert sh['B2'].border.bottom.style=='thin'
             assert 'Chưa phải báo cáo nộp' in b('status').inner_text()
             output.close()
-        print(mode,'reopened and checked',flush=True)
+        print(mode,'OLD false pass' if visibility_baseline else 'reopened and checked',flush=True)
     assert not errors,errors
     chrome.close()
 s.shutdown()
