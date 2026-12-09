@@ -32,6 +32,11 @@ function foreignMoney(X,style,value){
  try{return X.SSF.format(marked,value).includes(marker);}
  catch{return false;} // Unsupported formats alone do not prove foreign money.
 }
+function percentageMoney(X,style,value){
+ if(!Number.isFinite(value)||!/[％%‰‱]/u.test(style))return false;
+ try{return /[％%‰‱]/u.test(X.SSF.format(style,value));}
+ catch{return false;}
+}
 async function fileContents(id){
  const file=$(id).files?.[0], isInvoice=id==='aging-invoices';
  const label=isInvoice?'Công nợ':'Khoản thu';
@@ -69,6 +74,10 @@ async function fileContents(id){
   const addr=XLS.utils.encode_cell({r:row,c}),cell=sheet[addr];
   if(cell?.t==='d'||(typeof cell?.z==='string'&&XLS.SSF.is_date(cell.z)))
    throw Error(label+': '+moneyField+' tại ô '+addr+' có định dạng ngày/giờ. Đối chiếu và nhập lại số tiền từ chứng từ; chỉ đổi định dạng ô không xác minh được số.');
+  // A ratio rendered as a percent is not evidence of a payment or debt.
+  // Use only the current display section; padding and dormant sections do not count.
+  if(cell?.t==='n'&&typeof cell.z==='string'&&percentageMoney(XLS,cell.z,cell.v))
+   throw Error(label+': '+moneyField+' tại ô '+addr+' hiển thị phần trăm. Đối chiếu và nhập lại số tiền VND từ chứng từ; không tự quy đổi tỷ lệ.');
   if(cell?.t==='n'&&typeof cell.z==='string'&&foreignMoney(XLS,cell.z,cell.v))
    throw Error(label+': '+moneyField+' tại ô '+addr+' hiển thị ngoại tệ. Đối chiếu số tiền VND từ chứng từ; hệ thống không tự quy đổi tỷ giá.');
 
