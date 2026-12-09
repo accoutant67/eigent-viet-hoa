@@ -52,6 +52,27 @@ function invoiceSource(on,retry=false){
   .catch(()=>{stamp.failed=true;show('Chưa xác minh được nguồn. Điền thông tin rồi bấm Tạo văn bản để thử lại.');return false;});
  return stamp.promise;
 }
+let ordinaryLookup=null;
+function ordinarySource(on){
+ const row=f('ordinary-source');
+ row.hidden=!on;
+ if(!on){ordinaryLookup?.controller.abort();ordinaryLookup=null;row.replaceChildren();return;}
+ if(ordinaryLookup)return ordinaryLookup;
+ const controller=new AbortController(), entry={controller,status:'pending'};
+ ordinaryLookup=entry;
+ function show(message,state){
+  if(ordinaryLookup!==entry)return;
+  entry.status=state;
+  const a=e('a','Mẫu 1.5, Phụ lục III Nghị định 30/2020/NĐ-CP');
+  a.href=DocumentDraft.routes.letter.source;a.target='_blank';a.rel='noopener noreferrer';
+  row.replaceChildren(message+' ',a);
+ }
+ show('Đang đối chiếu thể thức công văn tham khảo:','pending');
+ DocumentDraft.verifySource({signal:controller.signal})
+  .then(()=>show('Đã đối chiếu khung công văn tham khảo (không phải mẫu nộp bắt buộc):','verified'))
+  .catch(()=>show('Chưa đối chiếu trực tuyến được nguồn. Vẫn có thể soạn theo khung tham khảo đã rà:','unverified'));
+ return entry;
+}
 function fields(){
  const isResign=DocumentResignation.identify(f('dossier').value), isExactInvoice=DocumentDraft.invoice04Title(f('dossier').value);
  f('resign-fields').hidden=!isResign;
@@ -65,6 +86,10 @@ function fields(){
  resignationLookup(isResign);
  const kind=HrDecisions.identify(f('dossier').value), open=!!kind;
  const data=values(), g=DocumentDraft.generalKind(data,!!DossierPlan.review(data));
+ // Source on title for ordinary letters only. Titled records and companion
+ // letters retain their own treatment; an uploaded template takes precedence.
+ ordinarySource(!!g&&!g.titled&&!g.companion&&!isResign&&!isExactInvoice&&!open&&
+   !(f('template').files?.length));
  f('invoice-box').hidden=!!g?.companion||DocumentDraft.routing(data)!=='invoice';
  f('number-box').hidden=!g||open;
  f('explanation-fields').hidden=g?.kind!=='explanation'&&DocumentDraft.routing(data)!=='invoice';
@@ -86,7 +111,7 @@ function fields(){
  f('hr-box').hidden=!open;f('hr-box').open=open;
  f('hrSalary').hidden=kind!=='salary-decision';f('hrAppointment').hidden=kind!=='appointment-decision';
 }
-for(const id of [...ids,...Object.values(hrIds),...Object.values(invIds),'hrAuthority','invConfirmed','template']) f(id).addEventListener(['template','hrAuthority','invConfirmed','invFlow','invKind','invMistake'].includes(id)?'change':'input',()=>{gen++;clear();busy(false);if(['dossier','notice','body','invFlow'].includes(id))fields();});
+for(const id of [...ids,...Object.values(hrIds),...Object.values(invIds),'hrAuthority','invConfirmed','template']) f(id).addEventListener(['template','hrAuthority','invConfirmed','invFlow','invKind','invMistake'].includes(id)?'change':'input',()=>{gen++;clear();busy(false);if(['dossier','notice','body','invFlow','template'].includes(id))fields();});
 function finishNumber(){
  const input=f('number'), value=input.value.trim();
  if(!f('number-box').hidden&&/^0[1-9]$/.test(value)){
