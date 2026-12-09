@@ -3,6 +3,12 @@ const assert=require('node:assert/strict');
 const C=require('../dist/invoice-core.js');
 const test=(label,fn)=>{fn();console.log('PASS '+label);};
 const fields=C.fields;
+const sample=[
+  {source:'gia-lap.xlsx',line:2,ngay:'2026-07-01',so:'0001',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'1000000',tien_thue:'80000',tong:'1080000'},
+  {source:'gia-lap.xlsx',line:3,ngay:'2026-07-02',so:'0002',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
+  {source:'gia-lap.xlsx',line:4,ngay:'2026-07-02',so:'2',ky_hieu:'testa',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'540000'},
+  {source:'gia-lap.xlsx',line:5,ngay:'2026-06-30',so:'0003',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'500000',tien_thue:'40000',tong:'530000'}
+ ];
 test('monthly and quarterly boundary, leap date and invalid rollover',()=>{
  assert(C.period('2026-07')('2026-07-01'));assert(C.period('2026-Q3')('2026-09-30'));
  assert(!C.period('2026-Q3')('2026-10-01'));assert(!C.period('2026-Q3')('2026-09-31'));
@@ -14,11 +20,11 @@ test('decimal exactness; rejects formulas, signs, scientific and comma formats',
  for(const bad of ['=1+1','-10','1e4','10,000','100.010','','10000000000000001'])assert.equal(C.money(bad),null);
 });
 test('sample expected clean, duplicate group and outside period / wrong total',()=>{
- const r=C.analyze(C.sample,'2026-07');
+ const r=C.analyze(sample,'2026-07');
  assert.deepEqual(r.map(x=>x.flags.map(f=>f.code)),[[],['TRUNG'],['TRUNG'],['KY','TONG']]);
 });
 test('unknown identity, absent numbers, invalid dates and foreign currency require review',()=>{
- const x=C.analyze([{...C.sample[0],ngay:'2026-02-31',so:'',mst_ban:'xyz',tien_thue:'',tien_te:'USD'}],'2026-Q1');
+ const x=C.analyze([{...sample[0],ngay:'2026-02-31',so:'',mst_ban:'xyz',tien_thue:'',tien_te:'USD'}],'2026-Q1');
  assert.deepEqual(x[0].flags.map(f=>f.code),['NGAY','DINH_DANH','TIEN_TE','SO_TIEN']);
 });
 test('a rejected file gives one file error, not manufactured invoice findings',()=>{
@@ -52,11 +58,11 @@ test('XML rejects DTD/entity and syntax, unsupported or ambiguous shape',()=>{
 test('supported XML paths and same-ID detection across Excel/XML',()=>{
  const x=C.xml('fake.xml','<HDon/>',dom(elm('HDon','',main)));
  assert.equal(x[0].tien_hang,'100.01');assert.equal(x[0].so,'0001');
- const all=C.analyze([C.sample[0],...x],'2026-07');
+ const all=C.analyze([sample[0],...x],'2026-07');
  assert.deepEqual(all.map(x=>x.flags.map(y=>y.code)),[['TRUNG'],['TRUNG']]);
 });
 test('report emits structured data for typed workbook cells',()=>{
- const x=C.analyze([{...C.sample[0],source:'=TEST.xlsx',so:'=001'}],'2026-07');
+ const x=C.analyze([{...sample[0],source:'=TEST.xlsx',so:'=001'}],'2026-07');
  const out=C.exportRows(x);
  assert.equal(out[1][0],'=TEST.xlsx');
  assert.equal(out[1][3],'=001');
@@ -69,10 +75,11 @@ test('purchase audit compares buyer only when explicitly requested; preserves br
  assert.equal(C.analyze(x,'2026-07','0000000002001')[0].flags.length,0);
  assert.equal(C.analyze(x,'2026-07','0000000002')[0].flags[0].code,'MST_MUA_LECH');
  assert.throws(()=>C.buyer('invalid'),/MST bên mua/);
- const row=fields.map(k=>C.sample[0][k]);
+ const row=fields.map(k=>sample[0][k]);
  const y=C.tabular([[...fields,'mst_mua'],[...row,'']],'sample.xlsx');
  assert.equal(C.analyze(y,'2026-07')[0].flags.length,0);
  assert.equal(C.analyze(y,'2026-07','0000000002')[0].flags[0].code,'MST_MUA_THIEU');
  assert.throws(()=>C.tabular([[...fields,'mst_mua','mst_mua'],[...row,'','']],'bad.xlsx'),/mst_mua/);
- assert.equal(C.exportRows(C.analyze(x,'2026-07'))[1].at(-1),'0000000002-001');
+ const out=C.exportRows(C.analyze(x,'2026-07'));
+ assert.equal(out[0][12],'mst_mua');assert.equal(out[1][12],'0000000002-001');
 });

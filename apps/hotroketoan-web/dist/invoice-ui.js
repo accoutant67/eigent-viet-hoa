@@ -48,7 +48,6 @@
    if(stamp===tick)draw(InvoiceCore.analyze(rows,p,buyer));
   }catch(e){if(stamp===tick)get('summary').textContent=e.message;}
  }
- const sampleRows=items=>[[...InvoiceCore.fields,'mst_mua','tien_te'],...items.map(r=>[...InvoiceCore.fields.map(k=>r[k]),r.mst_mua??'',r.tien_te??'VND'])];
  function download(name,sheet,rows){
   try{InvoiceFrame.save(name,{[sheet]:rows},{blank:sheet==='HoaDon'&&rows.length===1});}catch(e){get('summary').textContent=e.message;}
  }
@@ -58,15 +57,7 @@
  get('drop').addEventListener('dragover',e=>e.preventDefault());
  get('drop').addEventListener('drop',e=>{e.preventDefault();setFiles(e.dataTransfer.files);});
  get('run').addEventListener('click',run);
- get('sample').addEventListener('click',()=>{
-  clear();files=[];get('file').value='';get('names').textContent='4 dòng giả lập (không gửi đi).';
-  get('period').value='2026-07';get('buyer').value='';
-  const sampleXML='<HDon><DLHDon><TTChung><NLap>2026-07-01</NLap><SHDon>0001</SHDon><KHHDon>TESTA</KHHDon><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><MST>0000000001</MST></NBan><TToan><TgTCThue>1000000</TgTCThue><TgTThue>80000</TgTThue><TgTTTBSo>1080000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>';
-  try{
-   draw(InvoiceCore.analyze([...InvoiceCore.xml('gia-lap.xml',sampleXML),...InvoiceCore.tabular(sampleRows(InvoiceCore.sample.slice(1)),'gia-lap.xlsx')],'2026-07'));
-  }catch(e){get('summary').textContent=e.message||'Không đọc được số giả.';}
- });
- get('template').addEventListener('click',()=>download('HOA_DON_GIA_LAP.xlsx','HoaDon',sampleRows(InvoiceCore.sample)));
+ get('template').addEventListener('click',()=>download('Mau-hoa-don-trong.xlsx','HoaDon',[[...InvoiceCore.fields,'mst_mua','tien_te']]));
  get('report').addEventListener('click',()=>{if(results)download(results.some(r=>r.flags.some(f=>f.code==='TEP'))?'SOAT_XET_HOA_DON_CHUA_DU_TEP.xlsx':'SOAT_XET_HOA_DON.xlsx','SoatXet',InvoiceCore.exportRows(results));});
  get('reset').addEventListener('click',()=>{setFiles([]);get('period').value='';get('buyer').value='';});
 })();

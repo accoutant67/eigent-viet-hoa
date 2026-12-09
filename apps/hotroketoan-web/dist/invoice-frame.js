@@ -3,7 +3,9 @@
 const InvoiceFrame=(()=>{
  const edge=['left','right','top','bottom'].map(x=>`<${x} style="thin"><color rgb="FFBDD2E0"/></${x}>`).join('');
  const widths={HoaDon:[17,19,17,23,22,22,22,23,16],
-  SoatXet:[34,11,17,17,15,23,21,21,21,34,21,60,23,14]};
+  SoatXet:[34,11,17,17,15,23,21,21,21,34,21,60,23,14],
+  'Tong hop':[48,62],'Ket qua':[38,65,32,32,23,17,22,17,22],
+  'Dong nguon':[18,38,36,12,16,23,23,16,22,24,24,24]};
  function save(filename,tables,{blank=false}={}){
   const b=XlsxWorkflow.workbook(tables);
   for(const name of b.SheetNames){
@@ -12,7 +14,7 @@ const InvoiceFrame=(()=>{
    sh['!cols']=cols.map(wch=>({wch}));
    sh['!rows']=Array.from({length:blank?25:rows.length},(_,i)=>({hpt:i===0?28:name==='SoatXet'?30:22}));
    if(blank)sh['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:24,c:rows[0].length-1}});
-   if(!blank&&name==='SoatXet'&&rows.length>1)sh['!autofilter']={ref:sh['!ref']};
+   if(!blank&&['SoatXet','Ket qua','Dong nguon'].includes(name)&&rows.length>1)sh['!autofilter']={ref:sh['!ref']};
   }
   const zip=XLSX.CFB.read(new Uint8Array(XLSX.write(b,{type:'array',bookType:'xlsx'})),{type:'array'});
   const patch=(file,fn)=>{
@@ -35,7 +37,10 @@ const InvoiceFrame=(()=>{
   b.SheetNames.forEach((name,i)=>patch(`worksheets/sheet${i+1}.xml`,x=>{
    const rows=tables[name];
    const style=(c,r)=>r===1?1:
-    blank?(['A','B','C','D','H','I'].includes(c)?3:2):(['C','D','E','F','M','N'].includes(c)?3:2);
+    blank?(['A','B','C','D','H','I'].includes(c)?3:2):
+    (name==='SoatXet'?['C','D','E','F','M','N']:
+     name==='Ket qua'?['E','F','G','H','I']:
+     name==='Dong nguon'?['E','F','G','H','I','J','K','L']:[]).includes(c)?3:2;
    x=x.replace('<sheetView workbookViewId="0"/>','<sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView>')
     .replace(/<c r="([A-Z]+)(\d+)"/g,(m,c,r)=>`${m} s="${style(c,Number(r))}"`);
    if(blank){

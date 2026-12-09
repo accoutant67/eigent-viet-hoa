@@ -154,7 +154,7 @@ const BctcReadiness=(()=>{
   }
  }
  // Narrow two-component rollforward. A broader equity schedule remains outside this check.
- function checkEquityComponents(parts,financial,matches,issue){
+ function checkEquityComponents(parts,financial,profitLoss,matches,issue){
   const fields=['capitalOpen','capitalClose','retainedEarningsOpen','retainedEarningsClose'];
   const proof=financial?.equityRollforward;
   if(proof===undefined&&!fields.some(k=>parts.B01?.[k]!==undefined||financial?.amounts?.[k]!==undefined))return;
@@ -178,6 +178,23 @@ const BctcReadiness=(()=>{
   }
   if(!nz(exact(parts.B01?.equityOpen),equity.open)||!nz(exact(parts.B01?.equityClose),equity.close))
    issue('B09_EQUITY_TOTAL','Hai thành phần vốn theo phạm vi đã xác nhận không khớp chỉ tiêu [400].');
+  // This bridge is opt-in: dividend, allocation and prior-year movements
+  // can make the change in total TK 421 differ from current-period profit.
+  const closeProof=proof.retainedOnlyClosing;
+  if(closeProof===undefined)return;
+  const posted=exact(closeProof?.posted);
+  const mirrors=[parts.B01?.ref,parts.B02?.ref,parts.B09?.ref,financial?.ref,profitLoss?.ref,
+                 proof.ref,proof.retained.ref,proof.capital.ref];
+  if(closeProof?.reviewed!==true||closeProof.onlyProfitLossPosting!==true||!matches(closeProof.scope)||
+     !nonblank(closeProof.ref,240)||posted===null||
+     mirrors.some(ref=>typeof ref==='string'&&ref.normalize('NFC').trim()===closeProof.ref.normalize('NFC').trim())){
+   issue('B09_RETAINED_CLOSING_EVIDENCE','Cần chứng từ kết chuyển lãi/lỗ TK 911 và 421 đã rà, cùng đơn vị, kỳ và chế độ, độc lập với B01/B02/B09. Không suy biến động khác bằng 0.');return;
+  }
+  const {open,close}=proof.retained;
+  if(!nz(exact(close)-exact(open),posted)||!nz(exact(parts.B02?.profitAfterTax),posted)||
+     !nz(exact(profitLoss?.amounts?.profitAfterTax),posted))
+   issue('B09_RETAINED_CLOSING_MISMATCH','Biến động TK 421 và lợi nhuận sau thuế B02/B09 phải khớp số lãi (+) hoặc lỗ (−) đã kết chuyển trong phạm vi đã xác nhận: '+posted+' VND.');
+
  }
  // Opt-in source for B01a [110] and B03 cash totals. Does not classify B03 line transactions.
  function checkCashInstruments(parts,financial,matches,issue){
@@ -256,7 +273,7 @@ const BctcReadiness=(()=>{
    checkReceivableAllowance(parts,byId.get('financial-position'),matches,issue);
    checkStatePayables(parts,byId.get('financial-position'),matches,issue);
    checkBorrowingsAndFinanceLeases(parts,byId.get('financial-position'),matches,issue);
-   checkEquityComponents(parts,byId.get('financial-position'),matches,issue);
+   checkEquityComponents(parts,byId.get('financial-position'),byId.get('profit-and-loss'),matches,issue);
    checkCashInstruments(parts,byId.get('financial-position'),matches,issue);
   }
   const cross=[
