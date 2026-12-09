@@ -1,6 +1,18 @@
 'use strict';
 const QttMainReview=(()=>{
  const ids={'23':60,'24':61,'25':62,'31':73,'32':74,'33':75},limit=999999999999999n;
+ const formats=typeof XLSX!=='undefined'?XLSX.SSF:typeof require==='function'?require('./mst-vendor/xlsx.full.min.js').SSF:null;
+ function verifySavedVnd(cell,code,addr){
+  if(cell?.t!=='n'||typeof cell.z!=='string')return;
+  const fmt=cell.z.normalize('NFKC');
+  const report=reason=>{throw Error('05!'+addr+' ['+code+']: ô có định dạng '+reason+'; xác nhận số nguyên VND đã lưu, không tự quy đổi.');};
+  if(formats?.is_date(fmt))report('ngày/giờ');
+  if(/%/.test(fmt.replace(/"[^"]*"|\\.|_.|\*./g,'')))report('phần trăm');
+  const currency=fmt.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
+  if(/\[\$/.test(currency)||[...currency.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+    /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(currency))
+   report('ngoại tệ hoặc đơn vị chưa xác minh');
+ }
  function parseMain(book){
   const s=book?.Sheets?.['05'],h=book?.Sheets?.Header;
   if(s?.B1?.v!=='TỜ KHAI QUYẾT TOÁN THUẾ THU NHẬP CÁ NHÂN - MẪU 05/QTT-TNCN'||
@@ -14,7 +26,8 @@ const QttMainReview=(()=>{
   }))throw Error('Tệp có giá trị điều chuyển; cần đối chiếu riêng, không dùng phép cộng đơn giản.');
   const totals={};
   for(const [code,row] of Object.entries(ids)){
-   const c=s['U'+row];
+   const addr='U'+row,c=s[addr];
+   verifySavedVnd(c,code,addr);
    if(c?.t!=='n'||!Number.isSafeInteger(c.v)||c.v<0||BigInt(c.v)>limit)
     throw Error('Chỉ tiêu ['+code+'] thiếu giá trị số nguyên đã lưu; không coi ô trống là 0.');
    totals[code]=BigInt(c.v);

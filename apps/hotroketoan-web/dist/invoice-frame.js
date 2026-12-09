@@ -3,7 +3,7 @@
 const InvoiceFrame=(()=>{
  const edge=['left','right','top','bottom'].map(x=>`<${x} style="thin"><color rgb="FFBDD2E0"/></${x}>`).join('');
  const widths={HoaDon:[17,19,17,23,22,22,22,23,16],
-  SoatXet:[34,11,17,17,15,23,21,21,21,34,21,60,23]};
+  SoatXet:[34,11,17,17,15,23,21,21,21,34,21,60,23,14]};
  function save(filename,tables,{blank=false}={}){
   const b=XlsxWorkflow.workbook(tables);
   for(const name of b.SheetNames){
@@ -35,7 +35,7 @@ const InvoiceFrame=(()=>{
   b.SheetNames.forEach((name,i)=>patch(`worksheets/sheet${i+1}.xml`,x=>{
    const rows=tables[name];
    const style=(c,r)=>r===1?1:
-    blank?(['A','B','C','D','H','I'].includes(c)?3:2):(['C','D','E','F','M'].includes(c)?3:2);
+    blank?(['A','B','C','D','H','I'].includes(c)?3:2):(['C','D','E','F','M','N'].includes(c)?3:2);
    x=x.replace('<sheetView workbookViewId="0"/>','<sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView>')
     .replace(/<c r="([A-Z]+)(\d+)"/g,(m,c,r)=>`${m} s="${style(c,Number(r))}"`);
    if(blank){

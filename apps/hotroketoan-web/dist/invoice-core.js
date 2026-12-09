@@ -93,12 +93,28 @@ const InvoiceCore=(()=>{
    }
    return item;
   });
-  for(const group of seen.values())if(group.length>1)for(const r of group)
-   r.flags.push({code:'TRUNG',info:'Cùng MST người bán, ký hiệu và số hóa đơn trong lần đối chiếu.'});
+  for(const group of seen.values())if(group.length>1){
+   // Separate verified XML model signatures only. A missing or unverified model
+   // cannot safely identify an invoice from the rest of the visible key alone.
+   const known=new Map(), unsure=[];
+   for(const r of group){
+    const model=clean(r.mau_so);
+    if(!/^[12]$/.test(model)){unsure.push(r);continue;}
+    if(!known.has(model))known.set(model,[]);
+    known.get(model).push(r);
+   }
+   const certain=new Set();
+   for(const matches of known.values())if(matches.length>1)for(const r of matches){
+    certain.add(r);
+    r.flags.push({code:'TRUNG',info:'Cùng MST người bán, mẫu số, ký hiệu và số hóa đơn trong lần đối chiếu.'});
+   }
+   if(unsure.length)for(const r of group)if(!certain.has(r))
+    r.flags.push({code:'TRUNG',info:'Có thể trùng: cùng MST bên bán, ký hiệu và số hóa đơn nhưng còn dòng chưa xác minh mẫu số. So lại XML gốc; không tự gộp hoặc bỏ dòng.'});
+  }
   return out;
  }
  function exportRows(rows){
-  return [['tep_nguon','dong','ngay','so','ky_hieu','mst_ban','tien_hang','tien_thue','tong','ket_qua','ma_co','ghi_chu','mst_mua'],...rows.map(r=>[r.source,r.line,r.ngay,r.so,r.ky_hieu,r.mst_ban,r.tien_hang,r.tien_thue,r.tong,r.flags.length?'CAN_RA':'KHONG_PHAT_HIEN_SAI_LECH_CO_BAN',r.flags.map(x=>x.code).join('; '),r.flags.map(x=>x.info).join(' '),r.mst_mua])];
+  return [['tep_nguon','dong','ngay','so','ky_hieu','mst_ban','tien_hang','tien_thue','tong','ket_qua','ma_co','ghi_chu','mst_mua','mau_so'],...rows.map(r=>[r.source,r.line,r.ngay,r.so,r.ky_hieu,r.mst_ban,r.tien_hang,r.tien_thue,r.tong,r.flags.length?'CAN_RA':'KHONG_PHAT_HIEN_SAI_LECH_CO_BAN',r.flags.map(x=>x.code).join('; '),r.flags.map(x=>x.info).join(' '),r.mst_mua,r.mau_so])];
  }
  const sample=[
   {source:'gia-lap.xlsx',line:2,ngay:'2026-07-01',so:'0001',ky_hieu:'TESTA',mst_ban:'0000000001',tien_hang:'1000000',tien_thue:'80000',tong:'1080000'},
