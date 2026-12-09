@@ -73,6 +73,31 @@ function ordinarySource(on){
   .catch(()=>show('Chưa đối chiếu trực tuyến được nguồn. Vẫn có thể soạn theo khung tham khảo đã rà:','unverified'));
  return entry;
 }
+let salaryLookup=null;
+function salarySource(on){
+ const row=f('salary-source');
+ row.hidden=!on;
+ if(!on){salaryLookup?.controller.abort();salaryLookup=null;row.replaceChildren();return;}
+ if(salaryLookup)return;
+ const controller=new AbortController(), entry={controller};
+ salaryLookup=entry;
+ function show(message){
+  if(salaryLookup!==entry)return;
+  row.replaceChildren(message+' Bộ luật Lao động hợp nhất 18/VBHN-VPQH · ');
+  for(const [i,[article,page]] of [[21,10],[33,14],[90,37]].entries()){
+   const a=e('a','Điều '+article);
+   a.href=DocumentResignation.source.url.split('#')[0]+'#page='+page;
+   a.target='_blank';a.rel='noopener noreferrer';
+   if(i)row.append(' · ');
+   row.append(a);
+  }
+ }
+ show('Đang đối chiếu căn cứ tham khảo cho quyết định tăng lương:');
+ // The same pinned Công báo PDF also contains the salary provisions.
+ DocumentResignation.verify({signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])})
+  .then(()=>show('Đã đối chiếu căn cứ Công báo. Đây là quyết định nội bộ, không phải mẫu bắt buộc và không thay thỏa thuận sửa hợp đồng:'))
+  .catch(()=>show('Chưa xác minh lại được nguồn Công báo. Có thể soạn bản nội bộ nếu đã kiểm căn cứ và thẩm quyền:'));
+}
 function fields(){
  const isResign=DocumentResignation.identify(f('dossier').value), isExactInvoice=DocumentDraft.invoice04Title(f('dossier').value);
  f('resign-fields').hidden=!isResign;
@@ -86,6 +111,10 @@ function fields(){
  resignationLookup(isResign);
  const kind=HrDecisions.identify(f('dossier').value), open=!!kind;
  const data=values(), g=DocumentDraft.generalKind(data,!!DossierPlan.review(data));
+ const salaryTitle=data.dossier.normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/gi,'d').toLowerCase().trim();
+ salarySource(kind==='salary-decision'&&
+   /^(?:(?:hay )?(?:soan|tao|lap|viet)(?: (?:giup|cho)(?: toi| minh)?)? )?quyet dinh (?:ve viec )?(?:tang luong|nang luong)[.!?]?$/.test(salaryTitle)&&
+   !data.notice.trim()&&!(f('template').files?.length));
  // Source on title for ordinary letters only. Titled records and companion
  // letters retain their own treatment; an uploaded template takes precedence.
  ordinarySource(!!g&&!g.titled&&!g.companion&&!isResign&&!isExactInvoice&&!open&&
