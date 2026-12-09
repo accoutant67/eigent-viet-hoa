@@ -29,6 +29,14 @@ const VatLedger=(()=>{
   return x;
  }
  const code=x=>x.match(/^\[([0-9]+[a-z]?)\]$/i)?.[1].toLowerCase()??x;
+ function address(c,n){
+  let letter='';for(let j=c+1;j;j=Math.floor((j-1)/26))letter=String.fromCharCode(65+(j-1)%26)+letter;
+  return letter+(n+1);
+ }
+ function requireVnd(sh,col,n){
+  const ref=address(col,n);
+  if(sh.foreignMoneyCells?.has(ref))throw Error(sh.name+'!'+ref+': ô tiền có định dạng ngoại tệ. Đối chiếu số VND theo chứng từ; web không tự quy đổi.');
+ }
  function parse(sheets,side,restoreRefs=false){
   const found=[];
   for(const sh of sheets){
@@ -63,6 +71,7 @@ const VatLedger=(()=>{
    for(let n=i+1;n<sh.rows.length;n++){
     const r=sh.rows[n];if(!r.some(v=>s(v)))continue;
     V.rejectSpecial(r,special,sh.name,n+1);
+    for(const k of ['tien_hang','tien_thue','tong'])requireVnd(sh,cols[k][0],n);
     const o=Object.fromEntries(V.header.map(k=>[k,s(r[cols[k][0]])]));
     if(!Object.values(o).some(Boolean))throw Error(sh.name+' dòng '+(n+1)+': có dữ liệu ngoài các cột hóa đơn.');
     o.ngay=date(o.ngay,sh.date1904,sh.excel);o.ct_hang=code(o.ct_hang);o.ct_thue=code(o.ct_thue);
@@ -82,16 +91,18 @@ const VatLedger=(()=>{
  function convert(sheets){
   const required=['ChiTieu','Mua vào','Bán ra','PhamVi'];
   if(sheets.length!==required.length||required.some(n=>sheets.filter(sh=>sh.name===n).length!==1))throw Error('Chọn đúng Excel bảng kê 01/GTGT do trang này tạo.');
-  const rows=n=>sheets.find(sh=>sh.name===n).rows;
+  const sheet=n=>sheets.find(sh=>sh.name===n), rows=n=>sheet(n).rows;
   const meta=rows('PhamVi'), val=k=>{
    const found=meta.filter(r=>r[0]===k);
    if(found.length!==1)throw Error('Excel thiếu hoặc trùng mục '+k+'.');
    return s(found[0][1]);
   };
   if(val('Định dạng')!=='SKILL_01GTGT_LEDGER_V1')throw Error('Không nhận diện được định dạng bảng kê 01/GTGT.');
+  const indicator=sheet('ChiTieu');
+  for(let i=1;i<indicator.rows.length;i++)requireVnd(indicator,2,i);
   const fields=rows('ChiTieu').slice(1), byCode=new Map(fields.map(r=>[s(r[0]),s(r[2])]));
   if(fields.length!==V.order.length||byCode.size!==V.order.length||!V.order.every(k=>byCode.has(k)))throw Error('Bảng chỉ tiêu đã thiếu, bị lặp hoặc đổi mã.');
-  const {x}=review([{sheets:[{name:'Mua vào',rows:rows('Mua vào')}],side:'Mua'},{sheets:[{name:'Bán ra',rows:rows('Bán ra')}],side:'Bán'}],{
+  const {x}=review([{sheets:[sheet('Mua vào')],side:'Mua'},{sheets:[sheet('Bán ra')],side:'Bán'}],{
    version:val('Mẫu đối chiếu'),period:val('Kỳ'),taxpayer:val('MST'),opening:byCode.get('22'),deductible:byCode.get('25'),scope:true
   },true);
   if(!x.complete)throw Error('Excel có ngoại lệ: '+x.errors[0].ref+' · '+x.errors[0].reason);

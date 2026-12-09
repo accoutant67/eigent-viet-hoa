@@ -22,7 +22,7 @@
  function validFile(x){return Boolean(x&&/\.xlsx$/i.test(x.name)&&x.size>0&&x.size<=15*1024*1024);}
  async function readExcel(x){
   if(!validFile(x))throw Error('Chỉ nhận Excel .xlsx, tối đa 15 MiB mỗi tệp.');
-  try{return await VatInput.getSheets(x);}
+  try{return await VatInput.getSheets(x,{withMoneyUnits:true});}
   catch(e){if(/CSV|TSV/i.test(e.message||''))throw Error('Không đọc được gói Excel. Hãy lưu lại dưới dạng Excel .xlsx rồi thử lại.');throw e;}
  }
  function setFile(x,side=''){

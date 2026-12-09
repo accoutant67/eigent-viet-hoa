@@ -38,7 +38,7 @@ async function zipReader(file){
   read.take=take;read.entries=[...entries.keys()];return read;
 }
 const colNo=s=>{let i=0;for(const c of (s.match(/^[A-Z]{1,3}/)||[''])[0])i=i*26+c.charCodeAt(0)-64;return i-1;};
-async function getSheets(file){
+async function getSheets(file,{withMoneyUnits=false}={}){
   if(!file||!/\.xlsx$/i.test(file.name))throw Error('Chỉ nhận bảng Excel .xlsx.');
   const read=await zipReader(file);
   const wb=xmlDoc(await read('xl/workbook.xml')), rel=xmlDoc(await read('xl/_rels/workbook.xml.rels'));
@@ -55,13 +55,24 @@ async function getSheets(file){
       (id==='9'||id==='10'||(Number(id)>=164&&/^0(?:\.0+)?%$/.test(custom.get(id)||'')));
   }):[];
 
+  const foreignStyles=withMoneyUnits&&cellFormats?Array.from(cellFormats.children,r=>{
+    if(r.localName!=='xf'||r.getAttribute('applyNumberFormat')==='0')return false;
+    const id=Number(r.getAttribute('numFmtId')||'0');
+    if([5,6,7,8,42,44].includes(id))return true;
+    const fmt=(custom.get(String(id))||'').normalize('NFKC');
+    // These dollar-prefixed Excel tags identify a locale or explicit VND, not a foreign unit.
+    const unit=fmt.replace(/\[\$(?:VND|₫|Đ|đ)?(?:-[a-z0-9-]+)?\]/giu,'');
+    return [...unit.matchAll(/\p{Sc}/gu)].some(m=>m[0]!=='₫')||
+      /(?:^|[^a-z])(?:USD|EUR|GBP|JPY|CNY|RMB|KRW|SGD|THB|AUD|CAD|CHF|HKD|TWD|MYR|IDR|PHP|INR)(?=$|[^a-z])/i.test(unit);
+  }):[];
   const refs=new Map(els(rel,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
   const out=[];let n=0;
   for(const sh of els(wb,'sheet')){
     const id=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
     const raw=refs.get(id)||'';const path=raw.startsWith('/')?raw.slice(1):'xl/'+raw;
     if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path))throw Error('Có sheet không phải bảng tính tiêu chuẩn.');
-    const rows=[], exactFive=[],exactZero=[],exactTen=[];
+    const rows=[], exactFive=[];
+    const foreignMoneyCells=withMoneyUnits?new Set():null;
     for(const r of els(xmlDoc(await read(path)),'row')){
       const at=Number(r.getAttribute('r'))-1;if(!Number.isInteger(at)||at<0||at>50000||++n>50000)throw Error('Workbook vượt giới hạn 50.000 dòng.');
       if(Object.hasOwn(rows,at))throw Error('Sheet Excel có số dòng bị lặp.');
@@ -74,18 +85,17 @@ async function getSheets(file){
         if(els(c,'f').length)throw Error('Bảng có ô công thức. Hãy xác minh dữ liệu và dán giá trị vào bản sao trước khi rà.');
         const val=els(c,'v')[0]?.textContent||'';
         const style=c.getAttribute('s')||'0';
-        if((!t||t==='n')&&/^\d+$/.test(style)&&exactPercentStyle[Number(style)]){
-          if(/^0?\.050*$/.test(val))(exactFive[at]??=[]).push(i);
-          if(/^0?\.10*$/.test(val))(exactTen[at]??=[]).push(i);
-          if(/^0+(?:\.0+)?$/.test(val))(exactZero[at]??=[]).push(i);
-        }
+        if(foreignMoneyCells&&(!t||t==='n')&&val&&/^\d+$/.test(style)&&foreignStyles[Number(style)])
+          foreignMoneyCells.add(c.getAttribute('r'));
+        if((!t||t==='n')&&/^\d+$/.test(style)&&exactPercentStyle[Number(style)]&&/^0?\.050*$/.test(val))
+          (exactFive[at]??=[]).push(i);
 
         if((!t||t==='n')&&/^[-+]?\d{16,}$/.test(val))throw Error('Số trong ô '+(c.getAttribute('r')||'')+' vượt giới hạn 15 chữ số của Excel; xác minh lại nguồn và lưu dạng Văn bản.');
         if(t==='s'&&(!/^\d+$/.test(val)||!Object.hasOwn(strings,Number(val))))throw Error('Không đọc được ô văn bản của Excel.');
         row[i]=t==='s'?strings[Number(val)]:t==='inlineStr'?els(c,'t').map(k=>k.textContent).join(''):t==='b'?({'0':'FALSE','1':'TRUE'})[val]??'BOOLEAN':val;
       }rows[at]=Array.from(row,x=>x??'');
     }
-    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,exactFive,exactZero,exactTen,rows:Array.from(rows,r=>r||[])});
+    out.push({name:sh.getAttribute('name')||'Sheet',excel:true,date1904,exactFive,...(foreignMoneyCells?{foreignMoneyCells}:{}),rows:Array.from(rows,r=>r||[])});
   }
   return out;
 }

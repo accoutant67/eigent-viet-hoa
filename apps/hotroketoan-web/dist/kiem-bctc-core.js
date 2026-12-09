@@ -10,6 +10,7 @@ for(const schema of Object.values(specs))schema.PhamVi=head;
 const keys=['TAI_SAN','NO_PHAI_TRA','VON_CHU','TIEN_VA_TUONG_DUONG','TIEN_GUI_TK_KIEM'];
 const posKeys=new Set(['TAI_SAN','NO_PHAI_TRA','TIEN_VA_TUONG_DUONG','TIEN_GUI_TK_KIEM']);
 const idRule=/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/;
+const bankDetail=v=>v.length>3&&v.startsWith('112');
 const tag={report:'BCTC',journal:'Nhật ký chung',bank:'Sao kê'};
 const code=s=>String(s??'').trim();
 const location=(kind,sheet,i)=>tag[kind]+' · '+sheet+' · dòng '+(i+1);
@@ -40,8 +41,6 @@ function items(kind,book){
   });
  }
  const scope=map.PhamVi[0];
- if(map.PhamVi.length===1&&scope.tk_nhat_ky==='112')
-  throw Error(tag[kind]+' · PhamVi!F'+scope.rowNumber+': 112 là tài khoản tổng hợp. Chọn mã tài khoản chi tiết 112 của đúng tài khoản sao kê đang kiểm.');
  if(map.PhamVi.length!==1||!head.every(k=>scope[k])||!idRule.test(scope.don_vi)||
    !date(scope.tu_ngay)||!date(scope.den_ngay)||scope.tu_ngay>scope.den_ngay||
    scope.tien_te!=='VND'||!idRule.test(scope.ma_tai_khoan_ngan_hang)||!/^112[0-9A-Za-z./-]{0,32}$/.test(scope.tk_nhat_ky))
@@ -86,6 +85,15 @@ function examine(data){
      !idRule.test(r.tk_no)||!idRule.test(r.tk_co)||r.tk_no===r.tk_co||
      witnesses.has(rowID)|| (vouchers.has(r.chung_tu)&&vouchers.get(r.chung_tu)!==r.ngay))
     throw Error(r.loc+': tài khoản/mã dòng sai hoặc lặp, hoặc cùng chứng từ khác ngày.');
+  // An explicitly affirmed legacy 112 remains usable only if no detailed 112 row can be omitted.
+  if(s.tk_nhat_ky==='112'){
+    const detailed=[['D',r.tk_no],['E',r.tk_co]].filter(([,v])=>bankDetail(v));
+    if(detailed.length){
+      const row=r.rowNumber;
+      const refs=detailed.map(([col,v])=>'NhatKy!'+col+row+' ('+v+')');
+      throw Error('Nhật ký chung · '+refs.join(' và ')+': phạm vi đang ghi mã tổng hợp 112 nhưng có tài khoản chi tiết. Xác nhận mã chi tiết của đúng sao kê trong PhamVi; không gộp các tài khoản.');
+    }
+  }
   witnesses.set(rowID,r);vouchers.set(r.chung_tu,r.ngay);
   const sum=amount(r.so_tien,r.loc,{positive:true});
   if(r.tk_no!==s.tk_nhat_ky&&r.tk_co!==s.tk_nhat_ky){

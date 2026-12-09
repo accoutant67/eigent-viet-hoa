@@ -2,6 +2,7 @@
 const Inventory=(()=>{
 const definitions=[['ma_hang','don_vi','ton_dau','ton_cuoi_doi_chieu'],['ngay','so_ct','dong','ma_hang','don_vi','loai','so_luong']];
 const clean=x=>String(x??'').trim().normalize('NFC');
+const invisibleCode=/[\p{Cf}\u034F\uFE00-\uFE0F]/u;
 function quantity(x){if(!/^\d{1,12}(?:\.\d{1,3})?$/.test(x))return null;const [i,f='']=x.split('.');return BigInt(i)*1000n+BigInt(f.padEnd(3,'0'));}
 function fmt(x){if(x===null)return '';const n=x<0n?-x:x;return (x<0n?'-':'')+String(n/1000n)+(n%1000n?'.'+String(n%1000n).padStart(3,'0').replace(/0+$/,''):'');}
 function date(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!s.startsWith('0000')&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;}
@@ -29,6 +30,7 @@ function report(opening,movement,period){
  for(const r of b){
   const v=r.v,item=items.get(v.ma_hang),q=quantity(v.so_luong),reason=[];
   if(r.badWidth||!r.key)reason.push('Thiếu cột hoặc khóa số chứng từ + dòng');
+  if(invisibleCode.test(v.so_ct))reason.push('Số chứng từ có ký tự ẩn; đối chiếu lại mã trên chứng từ gốc, không tự gộp');
   if(r.key&&keys.get(r.key)>1)reason.push('Trùng số chứng từ + dòng');
   if(!date(v.ngay)||!v.ngay.startsWith(period+'-'))reason.push('Ngày không hợp lệ hoặc ngoài kỳ');
   if(!item)reason.push('Mã không có trong tồn đầu');
@@ -56,7 +58,7 @@ const tables=r=>[
  ['NhapXuatTon',[['Mã hàng','Đơn vị','Tồn đầu','Nhập','Xuất','Tồn tính','Tồn kiểm kê','Chênh','Trạng thái'],...r.summary]],
  ['DongDaTinh',[['Dòng nguồn','Ngày','Số chứng từ','Dòng CT','Mã hàng','Đơn vị','Loại','Số lượng','Tồn chạy'],...r.audit]],
  ['CanRa',[['Nguồn','Dòng','Mã hàng','Lý do'],...r.errors]],
- ['PhamVi',[['Kỳ',r.period],['Dòng nhập xuất',r.sourceMovements],['Dòng chưa tính',r.heldMovements],['Có ngoại lệ chưa gán mã',r.unassigned?'Có':'Không'],['Mã chênh kiểm kê',r.differences],['Thứ tự cùng ngày','Theo dòng Excel của tệp nhập xuất, không suy giờ hoặc tự xếp nhập trước xuất. Rà chứng từ nếu chưa rõ thứ tự.'],['Phạm vi','Chỉ số lượng một kho, không tính giá vốn. Tồn tính không xác nhận việc khóa sổ.']]]
+ ['PhamVi',[['Kỳ',r.period],['Dòng nhập xuất',r.sourceMovements],['Dòng chưa tính',r.heldMovements],['Có ngoại lệ chưa gán mã',r.unassigned?'Có':'Không'],['Mã chênh kiểm kê',r.differences],['Phạm vi','Chỉ số lượng một kho, không tính giá vốn. Tồn tính không xác nhận việc khóa sổ.']]]
 ];
 function exportTables(r){
  const numeric=(value,location)=>{
