@@ -1,0 +1,236 @@
+Subject: BCTC quý dương lịch, luồng soát xét thử từ ba tháng VND đã duyệt
+
+Chỉ để rà soát, chưa tích hợp vào nhánh hoặc Cloudflare. Bản nền đối chiếu
+là 088788de-318a-4bda-a821-9276931b5472. Nhánh nháp hiện dùng bản tháng cũ,
+thiếu bctc-import.js và bctc-trial.js: không ép áp bản vá lên nhánh cũ và
+không sao chép cả bản web. Trước khi tích hợp, cần đồng bộ có kiểm thử riêng
+cho đúng nền tháng và rà các tài sản phụ thuộc. Nội dung dưới đây chỉ gồm
+delta cho bốn tệp BCTC trên nền đã đối chiếu.
+
+Phạm vi: một đơn vị, đúng hai tài khoản ngân hàng VND, một quý dương lịch.
+Giữ từng tháng đã rà trong cùng phiên, hiện B01/B02/B03 và cầu nối trước khi
+tải XLSX. Không dùng lại Excel báo cáo tháng đã xuất. Không có B09, không
+khóa sổ, không xác thực chữ ký, không sinh XML nộp HTKK.
+
+Ca Chromium giả lập, tải và mở lại bằng openpyxl:
+- Q1: tài sản 2448 = nợ 106 + vốn 2342; sau thuế 92; tiền 1500 + 71 −
+  141 + 17 = 1447. Loại chuyển nội bộ 470/470 và giữ 26 cầu tài khoản.
+- Mỗi tháng dùng Nhật ký 6 cột, hai sao kê, NoiMa xác nhận từng vế và đối
+  chiếu sáu cột Cân đối nguồn. Đủ 30 dấu vết tệp; bỏ vế NoiMa, thay bảng
+  nối sau duyệt, lệch ±1 ở TK131/156 dù tổng không đổi, sai đơn vị đều
+  giữ tháng ngoài quý. Phục hồi tháng đúng không mất hai tháng khác.
+- Q2 nhập tháng đảo thứ tự: tài sản 4640 = 169 + 4471; sau thuế 221;
+  tiền 2750 + 392 − 133 + 13 = 3022.
+- Q3: lãi 231, lỗ 174, hòa vốn 0 cho quý 57. Giả lập tăng doanh thu
+  1 đồng thì quý 58 và TK421 tăng đúng 1. Hoàn khách 19 xuất một lần
+  trong dòng tiền kinh doanh; tiền cuối 3003 không đổi.
+- Bản thử chặn đổi mã tài khoản ngân hàng, đổi bản chất/nhóm tài khoản
+  kể cả số dư 0, thiếu tháng và lệch ±1 giữa hai tháng.
+- Cần chạy lại ca tháng/ba quý trên đúng nhánh sau đồng bộ, cạnh đó xác
+  minh trình duyệt khác và trường hợp thiếu chứng từ. Không tự phát hành.
+
+--- a/dist/bctc-import.js
++++ b/dist/bctc-import.js
+@@ -392,7 +392,7 @@
+      el('sample').append(table('Nối từng vế · xem tối đa 10 dòng, tải tệp kiểm để xem đủ',data.trace[0],data.trace.slice(1,11)));
+      el('link-label').hidden=false;
+     }
+-    ready=data;
++    ready={...data,originals:[...inputs.map((x,i)=>[keys[i],x.input.files[0]]),...(link.infoData?[['raw-links',link.input.files[0]]]:[])]};
+     el('approval').hidden=false;
+     status.textContent='Đã đối chiếu từng mã theo TK và kiểm số dư hai sao kê. Xem tối đa bốn dòng đầu mỗi trang. Chưa kiểm sổ khóa hoặc đủ nguồn lập bộ.';
+    }catch(e){if(rev===seq)status.textContent=e.message;}
+@@ -426,7 +426,7 @@
+    });
+    try{XlsxWorkflow.save('Doi-chieu-dong-goc.xlsx',report);}catch(e){status.textContent=e.message;}
+   };
+-  return {update,scope:()=>{if(toggle.checked)invalidate();},files:()=>active};
++  return {update,scope:()=>{if(toggle.checked)invalidate();},files:()=>active,sourceFiles:()=>active&&ready?.originals?ready.originals.slice():null};
+  }
+  return {mount};
+ })();
+--- a/dist/bctc-ui.js
++++ b/dist/bctc-ui.js
+@@ -13,12 +13,13 @@
+  ];
+  const cellCols=['sheet','group','label_cell','label','opening','closing'];
+  const files={}, defaults={}, money=new Intl.NumberFormat('vi-VN'),max=8*1024*1024;
+- let revision=0, templateRun=0, result=null, demo=false, filling=false;
++ let revision=0, templateRun=0, result=null, demo=false, filling=false,qVersion=0,qResult=null; const qMonths=new Map();
+  const node=(tag,txt)=>{const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;return el;};
+  const painter=(group,value)=>{group.textContent=value;};
+  const closedHeads=['Tài khoản','Dòng cân đối','Dòng phân loại','Phát sinh Nợ VND','Phát sinh Có VND'];
+  const closedRows=r=>r.closedProfitLoss.map(x=>[x.account,x.sourceLine,x.mappingLine,x.debit,x.credit]);
+  function setButtons(){
++  $('q-capture').disabled=!result?.out||!result?.linkedSet||demo;
+   $('download').disabled=!result?.out;
+   $('download').textContent=result?.linkedSet?'Tải bộ liên kết Excel':'Tải Excel soát xét';
+   $('fill').disabled=!!result?.linkedSet||!result?.out||demo||!files.template||!files.cells||filling;
+@@ -421,6 +422,7 @@
+       proof??=await BctcLinked.read(files.proof,'proof');
+       if(seq!==revision)return;
+       review.linkedSet=BctcLinked.check({rules,proof,review,trial:data[0],period,business,approvals});
++      review.qSource={proof,map:data[1],period,business,sources:[...(raw?importer.sourceFiles()??[]:[['journal',picked.journal],['bank',picked.bank],['bank2',picked.bank2]]),['opening',picked.opening],['mapping',picked.mapping],['rules',picked.rules],['proof',picked.proof],['trial',picked.source],...(local&&files.source?[['trial-compare',files.source]]:[])],raw};
+      }
+     }
+    }
+@@ -432,6 +434,52 @@
+  function download(name,blob){
+   const url=URL.createObjectURL(blob),anchor=node('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
++ function qRefresh(){
++  qResult=null;$('q-download').disabled=true;
++  $('q-preview').replaceChildren();
++  const monthList=node('ul');
++  for(const m of [...qMonths.values()].sort((a,b)=>a.period.localeCompare(b.period))){
++   const li=node('li');li.append(node('strong',m.period+' · '+m.business));
++   li.append(node('p','Tiền đầu '+money.format(m.b03[1][3])+' · tiền cuối '+money.format(m.b03[7][3])+' · sau thuế '+money.format(m.b02[17][1])+'.'));
++   const e=node('details'),a=node('summary','Phạm vi và số nguồn tháng '+m.period);
++   e.append(a,node('p',m.scope.map(([account,code])=>'TK '+account+' ↔ '+code).join(' · ')+' · VND'));
++   e.append(node('p','Ghi SHA-256 cho các tệp đúng phiên đã rà; không xác thực chứng từ hoặc chữ ký.')); for(const z of m.manifest)e.append(node('p',z[0]+' · '+z[1]+' · '+z[2]+' byte · '+z[3]));
++   li.append(e);
++   const rm=node('button','Bỏ tháng '+m.period);rm.type='button';rm.className='action alt';
++   rm.onclick=()=>{qVersion++;qMonths.delete(m.period);qRefresh();};
++   li.append(rm);monthList.append(li);
++  }
++  $('q-months').replaceChildren(...(qMonths.size?[monthList]:[]));
++  if(qMonths.size<3){painter($('q-status'),qMonths.size+' / 3 tháng đã giữ trong phiên.');return;}
++  try{
++   qResult=BctcQuarter.combine([...qMonths.values()]);
++   painter($('q-status'),'Đã đối chiếu '+qResult.quarter+' · '+qResult.unit+' · '+qResult.bridge+' cầu tài khoản. Tiền cuối '+money.format(qResult.cashClose)+'; kết quả sau thuế '+money.format(qResult.profit)+'.');
++   const out=qResult.tables;
++   for(const [key,title] of [['B01 noi bo','Tình hình tài chính (B01 nội bộ)'],['B02 noi bo','Kết quả kinh doanh (B02 nội bộ)'],['B03 noi bo','Lưu chuyển tiền (B03 nội bộ)']]){
++    const [header,...rows]=out[key];
++    $('q-preview').append(table(title,header,rows));
++   }
++   const e=node('details');e.append(node('summary','Xem '+qResult.bridge+' số dư nối giữa các tháng'));
++   const [header,...rows]=out['Cau noi TK'];e.append(table('Đối chiếu Nợ/Có theo tài khoản',header,rows));$('q-preview').append(e);
++   $('q-download').disabled=false;
++  }catch(e){painter($('q-status'),e.message);}
++ }
++ $('q-reset').onclick=()=>{qVersion++;qMonths.clear();qRefresh();};
++ $('q-capture').onclick=async()=>{
++  const r=result,seq=revision,ver=++qVersion;
++  if(!r?.out||!r.linkedSet||!r.qSource||demo)return;
++  const a=r.qSource;
++  try{
++   if(qMonths.has(a.period))throw Error('Tháng '+a.period+' đã được giữ. Không tự ghi đè; bỏ đúng tháng đó nếu cần đổi nguồn.');
++   if(qMonths.size===3)throw Error('Đã có ba tháng; tải kết quả hoặc bỏ tháng cần thay.');
++   const manifest=[];for(const [kind,file] of a.sources){ if(!(file instanceof File))throw Error('Thiếu dấu nguồn '+kind+'.'); const bytes=await file.arrayBuffer(); if(seq!==revision||ver!==qVersion||r!==result)return; if(file.size!==bytes.byteLength)throw Error('Kích thước tệp đổi sau kiểm '+kind+'.'); const dig=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(c=>c.toString(16).padStart(2,'0')).join(''); manifest.push([kind,file.name,file.size,dig]); }
++   if(seq!==revision||ver!==qVersion||r!==result)return;
++   const month=BctcQuarter.collect({review:r,proof:a.proof,period:a.period,business:a.business,manifest,nature:a.map,raw:a.raw});
++   qMonths.set(a.period,month);qRefresh();
++  }catch(e){if(seq===revision&&ver===qVersion)painter($('q-status'),e.message);}
++ };
++ $('q-download').onclick=()=>{if(qResult)try{XlsxWorkflow.save('BCTC-quy-soat-xet-'+qResult.quarter+'.xlsx',qResult.tables);}catch(e){painter($('q-status'),e.message);}};
++ qRefresh();
+  $('run').onclick=run;
+  $('sample-source').onclick=()=>BctcBalanceFrame.blank('Mau-can-doi-phat-sinh-trong.xlsx','Can doi',B.sourceCols);
+  $('sample-mapping').onclick=()=>BctcBalanceFrame.blank('Mau-phan-loai-tai-khoan-trong.xlsx','Phan loai',B.mappingCols);
+--- a/dist/bctc.html
++++ b/dist/bctc.html
+@@ -14,7 +14,7 @@
+ <script src="/bctc-import.js?v=17b" defer></script>
+ <script src="/journal-frame.js?v=20261208-khung-nhat-ky" defer></script>
+ <script src="/bctc-trial.js?v=18a" defer></script>
+-<script src="/bctc-ui.js?v=doi-chieu-hien-thi-20261213" defer></script></head>
++<script src="/bctc-quarter.js" defer></script><script src="/bctc-ui.js?v=doi-chieu-hien-thi-20261213" defer></script></head>
+ <body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">Xử lý trên thiết bị</span></header>
+ <main><section class="hero htkk-hero"><div><p class="eyebrow">BÁO CÁO TÀI CHÍNH</p><h1>Soát xét bảng cân đối</h1><p>Thả bảng cân đối phát sinh đã kiểm và bảng phân loại tài khoản. Sau khi khớp số, tải bảng soát xét hoặc điền ba chỉ tiêu tổng vào mẫu Excel bạn chọn.</p></div></section>
+ <div class="htkk-entry"><div><b>Soát xét nội bộ, chưa phải bộ BCTC để nộp</b><p>Để xem thêm kết quả kinh doanh và lưu chuyển tiền, chọn đối chiếu sổ gốc, hai tài khoản và bộ liên kết theo tháng. Không tự kết chuyển hoặc lập thuyết minh. Tệp không tải lên máy chủ.</p></div></div>
+@@ -129,4 +129,14 @@
+ <p>Ghi tên sheet, mã nhóm, địa chỉ ô nhãn và nhãn đúng như trong mẫu, sau đó là địa chỉ hai ô dư đầu và cuối kỳ trong cùng dòng. Hai ô số phải thực sự trống, không có số 0 hoặc công thức. Chức năng chỉ điền tổng; không ghi đè mẫu gốc. Mở bản sao trong ứng dụng bảng tính để tính lại và kiểm số công thức trước khi sử dụng.</p>
+ <p id="bctc-template-status" class="status" role="status" aria-live="polite"></p><button class="action alt" id="bctc-fill" type="button" disabled>Điền và tải XLSX</button>
+ </details></section></div>
++<section class="workspace" aria-labelledby="qhdr">
++<h2 id="qhdr">Nối ba tháng đã soát xét · Bản thử cục bộ</h2>
++<p>Soát từng tháng như trên, rồi giữ kết quả trong phiên này. Không tải lên báo cáo tháng đã xuất. Chỉ dùng cho hai tài khoản và VND, không lập B09 hay hồ sơ nộp.</p>
++<div class="row"><button class="action alt" id="bctc-q-capture" type="button" disabled>Giữ tháng đã đối chiếu</button>
++<button class="action alt" id="bctc-q-reset" type="button">Xóa ba tháng trong phiên</button>
++<button class="action" id="bctc-q-download" type="button" disabled>Tải Excel quý soát xét</button></div>
++<div id="bctc-q-months" aria-label="Tháng đã giữ"></div>
++<p id="bctc-q-status" role="status"></p>
++<div id="bctc-q-preview" aria-label="Đối chiếu quý trước khi tải"></div>
++</section>
+ <footer><a href="/">Về Skill Kế Toán</a> · Không gửi báo cáo ra ngoài.</footer></main></body></html>
+--- /dev/null
++++ b/dist/bctc-quarter.js
+@@ -0,0 +1,78 @@
++'use strict';
++// Local review prototype. Only accepts results from this tab's verified month UI.
++const BctcQuarter=(()=>{
++ const need=(ok,msg)=>{if(!ok)throw Error(msg);};
++ const money=(x)=>{need(typeof x==='bigint'&&x>=-999999999999999n&&x<=999999999999999n,'Số tiền vượt độ chính xác Excel.');return x;};
++ const cell=(x)=>x===null||x===undefined?null:money(x);
++ const token=(s)=>String(s).padStart(2,'0');
++ const append=(arr)=>arr.map(row=>[...row]);
++ const collect=({review,proof,period,business,manifest,nature,raw})=>{
++  need(review.out&&review.linkedSet?.flow?.registerVerified&&review.books?.scopes?.length===2,'Chỉ giữ tháng đã đối chiếu đủ sổ gốc và hai sao kê.');
++  const required=['journal','bank','bank2','opening','mapping','rules','proof','trial'];
++  need(new Set(manifest.map(m=>m[0])).size===manifest.length&&required.every(x=>manifest.some(m=>m[0]===x))&&manifest.every(m=>typeof m[1]==='string'&&m[1]&&Number.isSafeInteger(m[2])&&m[2]>0&&/^[a-f0-9]{64}$/.test(m[3])),'Chưa nhận diện đủ các tệp đã đối chiếu.');
++  const kindByTK=new Map(nature.map(m=>[m.tai_khoan.toUpperCase(),m.tinh_chat]));
++  const mode=raw?'File gốc và cân đối đã kiểm trong phiên':'Tệp chuẩn hóa đã kiểm trong phiên';
++  const t=review.linkedSet.tables;
++  const scope=review.books.scopes.map(s=>[s.tk_nhat_ky,s.ma_tai_khoan_ngan_hang]).sort(([a],[b])=>a.localeCompare(b));
++  need(scope.flat().every(s=>typeof s==='string'&&s.length)&&new Set(scope.map(s=>s[0])).size===2&&new Set(scope.map(s=>s[1])).size===2,'Định danh hai tài khoản chưa đủ.');
++  const acct=new Map(),meta=new Map(proof.SoDu.map(s=>[s.tai_khoan,[s.nhom,s.vai_tro]]));
++  for(const [tk,role,,,,firstDebt,firstCredit,lastDebt,lastCredit] of t['Noi so'].slice(1)){
++   need(typeof tk==='string'&&tk.length>0&&meta.get(tk)?.[1]===role&&!acct.has(tk),'Tài khoản hoặc vai trò của nguồn tháng không khớp: '+tk);
++   const k=kindByTK.get(tk.toUpperCase());need(k,'Thiếu tính chất TK '+tk);
++   acct.set(tk,[...meta.get(tk),...([firstDebt,firstCredit,lastDebt,lastCredit].map(money)),k]);
++  }
++  need(acct.size&&acct.size===meta.size,'Mất tài khoản trong đối chiếu tháng.');
++  const p=proof.Nguon[0];
++  need(p.don_vi===business&&p.ky===period&&p.tien_te==='VND'&&p.co_so==='POSTED_PRE_CLOSE','Sai kỳ, đơn vị hoặc cơ sở soát xét.');
++  const label=t.B02.at(-1)[0];
++  need(label.startsWith('Đã chuyển vào ')||label.startsWith('Hòa vốn · TK '),'Chưa có chứng cứ kết chuyển tháng.');
++  const retained=label.startsWith('Đã')?label.slice('Đã chuyển vào '.length):label.slice('Hòa vốn · TK '.length,-' không đổi'.length);
++  const b02=t.B02.slice(1).map(r=>[r[0],cell(r[1])]);
++  if(b02.at(-1)[1]===null){need(b02.at(-2)[1]===0n,'Chưa kiểm đủ hòa vốn.');b02.at(-1)[1]=0n;}
++  need(b02.at(-1)[1]===b02.at(-2)[1],'Lãi/lỗ khác số kết chuyển.');
++  return {period,business,manifest:append(manifest),mode,proofRef:p.ma_so_tien,cashRef:p.pham_vi_tien,scope,retained,acct,b01:append(t.B01),b02,b03:append(t.B03),moneyTrace:append(t['Vet dong tien'])};
++ };
++ const combine=(snapshots)=>{
++  need(snapshots.length===3,'Cần ba tháng khác nhau đã duyệt ở cùng quý.');
++  const arr=[...snapshots].sort((a,b)=>a.period.localeCompare(b.period)),first=arr[0],last=arr[2];
++  const [year,month]=first.period.split('-').map(Number),q=Math.floor((month-1)/3)+1;
++  need(q>=1&&q<=4&&arr.every((x,i)=>x.period===year+'-'+token((q-1)*3+i+1)),'Ba tháng phải là một quý dương lịch đầy đủ.');
++  const holds=[],bridge=[['Tháng trước','Tháng sau','Tài khoản','Nợ cuối','Có cuối','Nợ đầu','Có đầu','Nhóm','Vai trò','Tính chất']];
++  for(let i=1;i<3;i++){
++   const a=arr[i-1],b=arr[i],tag=a.period+' → '+b.period;
++   if(a.business!==b.business)holds.push(tag+' · khác đơn vị.');
++   if(a.retained!==b.retained||a.cashRef!==b.cashRef)holds.push(tag+' · khác TK nhận kết quả hoặc phạm vi tiền.');
++   if(JSON.stringify(a.scope)!==JSON.stringify(b.scope))holds.push(tag+' · khác định danh cặp ngân hàng.');
++   for(const k of new Set([...a.acct.keys(),...b.acct.keys()])){
++    const x=a.acct.get(k),y=b.acct.get(k);
++    if(!x||!y){holds.push(tag+' · thiếu tài khoản '+k+'.');continue;}
++    if(x[0]!==y[0]||x[1]!==y[1]||x[6]!==y[6])holds.push(tag+' · '+k+' khác nhóm, vai trò hoặc tính chất.');
++    if(x[4]!==y[2]||x[5]!==y[3])holds.push(tag+' · '+k+' cuối Nợ/Có '+x[4]+'/'+x[5]+' ≠ đầu '+y[2]+'/'+y[3]+'.');
++    bridge.push([a.period,b.period,k,x[4],x[5],y[2],y[3],x[0],x[1],x[6]]);
++   }
++   if(a.b03[7][3]!==b.b03[1][3])holds.push(tag+' · lệch số dư tiền.');
++  }
++  need(!holds.length,holds.slice(0,12).join(' '));
++  const total=(list)=>money(list.reduce((a,b)=>a+money(b),0n));
++  const b01=[['Chỉ tiêu nội bộ','Đầu quý VND','Cuối quý VND'],...first.b01.slice(1).map((r,i)=>[r[0],money(r[1]),money(last.b01[i+1][2])])];
++  const b02=[['KQKD nội bộ','Phát sinh quý VND'],...first.b02.map((r,i)=>[i===18?'Đã kết chuyển trong quý':r[0],total(arr.map(m=>m.b02[i][1]))])];
++  need(b02[19][1]===b02[18][1],'Lãi/lỗ quý khác kết chuyển.');
++  const op=first.b03[1][3],cl=last.b03[7][3];
++  const b03=[['Lưu chuyển nội bộ','Vào','Ra','Ròng / số dư VND'],['Tiền đầu quý',null,null,money(op)]];
++  for(let i=2;i<6;i++){
++   const vin=total(arr.map(m=>m.b03[i][1])),vout=total(arr.map(m=>m.b03[i][2]));
++   b03.push([first.b03[i][0],vin,vout,money(vin-vout)]);
++  }
++  const net=total(b03.slice(2,5).map(r=>r[3]));
++  need(b03[5][3]===0n&&cl-op===net&&b01[5][1]===op&&b01[5][2]===cl,'B03 quý chưa khép với tiền B01.');
++  b03.push(['Biến động ròng',null,null,net],['Tiền cuối quý',null,null,money(cl)],['Lệch với B01',null,null,0n]);
++  return {quarter:year+'-Q'+q,unit:first.business,cashClose:cl,profit:b02[18][1],net,bridge:bridge.length-1,tables:{
++   'Pham vi':[['Soát xét nội bộ · Không nộp',year+'-Q'+q],['Đơn vị',first.business],['Tiền','Đúng hai TK ngân hàng đã xác nhận; VND'],['Giới hạn','Không có B09 hoặc XML HTKK, không xác thực bên phát hành.'],['Nguồn','Chỉ từ kết quả kiểm tháng trong phiên, không nạp bảng kết quả tháng bên ngoài.']],
++   'B01 noi bo':b01,'B02 noi bo':b02,'B03 noi bo':b03,'Cau noi TK':bridge,
++   'Theo thang':[['Tháng','Tài sản cuối','Nợ cuối','Vốn cuối','Kết quả sau thuế','Tiền đầu','Tiền cuối','KD','ĐT','TC','Chuyển nội bộ loại'],...arr.map(m=>[m.period,m.b01[1][2],m.b01[2][2],m.b01[3][2],m.b02[17][1],m.b03[1][3],m.b03[7][3],m.b03[2][3],m.b03[3][3],m.b03[4][3],m.b03[5][1]])],
++   'Vet dong tien':[['Tháng',...first.moneyTrace[0]],...arr.flatMap(m=>m.moneyTrace.slice(1).map(row=>[m.period,...row]))],
++   'Bang chung':[['Tháng','Loại tệp','Tên tệp trong phiên','Số byte','SHA-256 (nhận diện tệp, không xác thực)','Chế độ nguồn'],...arr.flatMap(m=>m.manifest.map(z=>[m.period,...z,m.mode]))]
++  }};
++ };
++ return {collect,combine};
++})();
