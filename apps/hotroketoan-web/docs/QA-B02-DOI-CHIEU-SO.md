@@ -1,0 +1,9 @@
+# Đối chiếu B02-DNN với số từ sổ đã rà — 07/12/2026, 20:00 ICT
+
+Bản nháp PR #6. Đối chiếu chỉ đọc trong luồng B01a/S03a/sao kê, không lập hay sửa BCTC. Khi chọn kiểm công thức B02 và xác nhận có nguồn độc lập, workbook căn cứ có thể thêm SoDoiChieuB02. Sáu số liệu nguồn (ba mã mỗi năm trong hai năm), cùng MST, TT133, VND, có mã tham chiếu và mã người rà. Mã [01] doanh thu, [02] giảm trừ thương mại và [11] giá vốn lấy riêng từ sổ đã khóa; [10] = [01] − [02] và [20] = [10] − [11]. Hệ thống không tự suy mã, đọc Sổ Cái gốc hoặc xác minh nguồn là độc lập, không chấp nhận thiếu rồi xem là 0. Nguồn quy tắc: [Thông tư 133, mục lập B02-DNN](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=36).
+
+Đối chứng nghiệp vụ độc lập đã tính tình huống riêng: 12 triệu TK511, 1 triệu giảm trừ thương mại (thuế gián thu không tính giảm trừ), 6 triệu giá vốn đã ghi giảm; [10] 11 triệu, [20] 5 triệu. Nếu cộng nhầm 1 đồng vào [01] và [11], [20] vẫn 5 triệu. Kiểm thử giao diện giữ cấu trúc file nền đã kiểm và áp dụng biến động tương đương: [01], [10], [11] cùng lệch +1 đồng, trong khi lãi sau thuế 17 triệu và cả 12 phép kiểm tổng nội bộ vẫn khớp. Tệp B02DoiChieuSo tải lại cho thấy ba chênh có dấu kèm ô B02, dòng Excel căn cứ, mã nguồn sổ và mã người rà.
+
+- Chromium 390 px, mẫu B01a HTKK 5.8.6, dữ liệu giả: 37 ca trước + 15 ca công thức B02 + 12 ca mới đối chiếu sổ. Excel tải xuống được mở lại độc lập. Ca đủ số, lệch 1 đồng, 0 rõ ràng, thiếu dòng/dữ liệu, trùng mã, lệch MST/năm, ô ngày, công thức, sheet ẩn, không có sheet đã kiểm. Không phát sinh yêu cầu ngoài loopback.
+- Chưa đối chiếu các mã chi phí khác với sổ, chưa B09, chưa xử lý nhiều tài khoản; không xác nhận toàn bộ BCTC, xuất XML pháp định hoặc nhập HTKK Windows.
+- Hồi quy nhóm bảo toàn chạy trên bản nền tham chiếu: 682 đạt, 1 bỏ qua; nhóm BCTC 5 đạt, 1 bỏ qua; VAT 2 đạt. Không sửa mã Đăng ký MST, Soạn văn bản và BHXH.

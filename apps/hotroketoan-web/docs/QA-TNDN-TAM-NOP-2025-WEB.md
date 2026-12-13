@@ -1,0 +1,4 @@
+
+## 09/12: khung tệp không chứa số liệu giả
+Ba mẫu tải dạng Excel có tiêu đề cố định/viền, giữ mã và ngày dưới dạng Văn bản; không có đơn vị, số quyết toán, số nộp, ngày hoặc mã chứng từ mẫu. Chỉ khung riêng “không phát sinh” giữ trạng thái `none` để người dùng biết ô cần chọn; thiếu mã/ngày không được coi là đã xác nhận bằng 0. Việc bỏ các dòng viền trống cuối bảng không cắt dữ liệu hoặc đổi dòng chứng từ. Excel đối chiếu có hai sheet đã đóng khung; vẫn là soát xét nội bộ, không có XML/tờ khai. Công thức 80% và kỳ áp dụng không thay đổi.
+Kiểm với chứng từ giả được tạo **trong bài kiểm thử** sau khi mở mẫu: 20 triệu nộp sau hạn không được cộng vào 60 triệu tại hạn; chuyển ngày hiệu lực sang hạn thì đủ 80 triệu; hồ sơ đã xác nhận không phát sinh tính đúng 0. Các ca sai năm/đơn vị/trùng chứng từ và khung chưa điền bị chặn. [Căn cứ kỳ 2025](https://xaydungchinhsach.chinhphu.vn/huong-dan-quyet-toan-thue-thu-nhap-doanh-nghiep-nam-2025-119260327172451238.htm).

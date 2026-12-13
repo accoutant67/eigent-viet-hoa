@@ -1,0 +1,8 @@
+# Chốt đối chiếu Kiểm BCTC: Chọn chi tiết 112 nhưng NKC còn mã tổng hợp
+
+11:30 ICT 09/12/2026; dữ liệu giả. [Công báo TT133/2016, TK112 điểm c, trang 8](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15520?format=pdf#page=8) dùng làm tham chiếu hạch toán chi tiết từng tài khoản ngân hàng; không kết luận chế độ áp dụng của doanh nghiệp. Đây là chốt đối chiếu đúng phạm vi từng sao kê, không sinh bút toán, không tự phân loại hay gán mã.
+
+- Ca cũ: 1121 đã chọn, thu 45.000, dư đầu 100.000. Khi hồ sơ thử cố tình để một khoản chi 8.000 ở mã tổng hợp 112 thay vì mã gốc của tài khoản đang kiểm, mã cũ bỏ dòng mặc dù số dư đối chứng đúng 137.000, vẫn báo khớp/xuất 145.000. Đổi chiều thành thu 8.000 cũng có lỗi; đối chứng đúng 153.000. Nếu dòng 112 là của ngân hàng khác, phần mềm vẫn không được quyết định thay người có chứng từ.
+- Sau vá: giữ kết quả và chỉ đúng ô NKC ghi 112 (E11/D11), kể cả một cặp hai chân 112 và 1121 cùng dòng (E5). Hướng dẫn đối chiếu chứng từ và mã tài khoản chi tiết gốc; không tự đưa 8.000 vào 1121.
+- Khi TK 1121 chỉ có mã rõ, riêng TK 1122 không bị gộp. TK 112 đứng riêng còn hoạt động và nếu số sao kê chênh 1 VND vẫn báo 3 sai lệch. Cổng chiều thuận (chọn 112 nhưng sổ có 1121) còn nguyên. Kiểm mở lại XLSX: mã 0007 là văn bản, tiền 45.000 là số, đúng hàng khung báo cáo.
+- Bằng chứng: Chromium đi qua giao diện Kiểm BCTC với các mẫu đầu vào tải trực tiếp từ trang. HTML và JS đã tải từ URL web chính và đối chiếu byte với bản 11:00 dùng để tái hiện. `python scripts/qa-bctc-bank-scope-inverse.py <dist> <Chromium> [baseline]`. Không dùng chứng từ thật, không phát hành hay kiểm tương thích HTKK.

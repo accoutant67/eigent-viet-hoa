@@ -1,0 +1,7 @@
+# Đối chiếu B02-DNN TT133 [22] với bút toán kết chuyển TK 635
+
+08/12/2026 ICT. Mã [22] được đối chứng tùy chọn với số đã rà ở bút toán Nợ TK 911/Có TK 635, theo [Công báo TT133, phần lập B02-DNN trang 37](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=36) và [Điều 63 TK 635, trang 75–76](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15522?format=pdf#page=75). Không lấy tổng phát sinh Có TK635, không lấy riêng lãi vay [23], không tự kết chuyển. Mỗi kỳ dùng bản đã rà, MST/TT133/VND độc lập và dấu vết nguồn. Phạm vi đã kiểm chỉ số không âm (0 phải ghi rõ); giá trị âm chưa được xác nhận. Không đặt luật so sánh [23] ≤ [22] vì số chi phí tài chính sau hoàn nhập và số lãi vay là hai số khác phạm vi.
+
+CFO độc lập: Nợ TK635 14 triệu, trong đó lãi vay 3 triệu. Hoàn nhập 4 triệu ghi Có TK635; chi phí kết chuyển sang TK911 là 10 triệu. Bản sai [22] 14 triệu và [21] 7 triệu thay vì 3 triệu che được chênh lệch vì LNST vẫn 5 triệu. 12 phép kiểm công thức và 14 phép so cũ không báo. Khi bật đối chiếu [22] của cả hai năm, báo chính xác J28 lệch +4 triệu so với dòng nguồn 12 (không kết luận J27 đã được kiểm). Bản đúng 10 triệu năm nay và 2 triệu năm trước khớp. Thiếu năm hoặc phạm vi âm bị chặn. Không ảnh hưởng các căn cứ [23]/[24].
+
+Bằng chứng: 12 ca Chromium ở 390 px, 8 Excel tải và mở lại được bằng openpyxl, 4 ca Node hồi quy [23]. Chỉ soát xét nếu cung cấp số sổ đã rà; không phát hành BCTC, không kiểm Windows HTKK, không sử dụng dữ liệu thật.

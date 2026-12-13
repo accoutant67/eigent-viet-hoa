@@ -1,0 +1,7 @@
+# Quyết định tăng lương — đối chiếu căn cứ ngay khi gõ tên
+09/12/2026, bản thử nhánh nháp.
+
+- Chỉ tên quyết định tăng/nâng lương phổ thông, không mở luồng nguồn này cho tên bổ nhiệm, yêu cầu gộp, mã mẫu riêng hoặc tệp mẫu riêng. Giữ form tăng lương và cổng xác nhận thẩm quyền đã có. Công báo là căn cứ tham khảo, không phải mẫu bắt buộc; quyết định không thay thỏa thuận sửa hợp đồng.
+- [Công báo 18/VBHN-VPQH ngày 12/02/2026](https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-18-vbhn-vpqh-468971.htm); PDF gốc 2.296.937 byte, SHA-256 `9f0ead44c45112ca46882b01036179c23772d1494f7af32024c07f2366a62d27`. Đối chiếu trực tiếp trang PDF 10 Điều 21, 14 Điều 33 và 37 Điều 90, mỗi điều một link đúng điểm. Cùng tệp đã kiểm ở luồng nghỉ việc (nhưng điều khoản khác); CSP hiện hành không đổi.
+- Chromium 390 px, cấp đúng bytes PDF Công báo qua route. Chỉ một GET URL cố định, không có từ khóa người dùng, post body, Referer hoặc Cookie. Khi nguồn sai 1 byte cùng kích thước chỉ báo chưa xác minh; không gọi đây là thủ tục bắt buộc hay đã được ký/nộp. Không dùng nguồn để suy thẩm quyền hoặc trường còn thiếu.
+- Trước vá không có kết quả theo tên; bản mới mở đúng trường lương và giữ cổng thẩm quyền. Word tải về và mở lại độc lập có lương 9.000.000 → 10.750.000, ngày hiệu lực 01/01/2027, số 05/QĐ-TL và người ký đúng. Bổ nhiệm, yêu cầu gộp và mã mẫu riêng không nhận nhầm; không triển khai production.

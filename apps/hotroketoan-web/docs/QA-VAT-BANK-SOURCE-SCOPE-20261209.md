@@ -1,0 +1,5 @@
+# Kiểm phạm vi nguồn GTGT và ngân hàng
+Bằng chứng chỉ dùng Excel giả, không đổi công thức hay xác nhận nhập HTKK.
+- GTGT 01/GTGT TT80 tháng 03/2025: một hóa đơn 4.200.000đ + 420.000đ nằm trước tiêu đề. Trước đây kết quả và file chỉ có hóa đơn còn lại; [32]/[33] là 10.000.000đ / 1.000.000đ. Chặn tại dòng vật lý Excel, kể cả khi đưa bảng riêng mua/bán. Đưa hóa đơn về đúng vị trí dưới tiêu đề: [32]/[33] là 14.200.000đ / 1.420.000đ, mã 0001/0002 giữ dạng chữ, file mở lại thành công. Dòng nhan đề có ghi chú, không giống hóa đơn, vẫn hợp lệ. Chỉ nhận dạng dòng bám cột và có bằng chứng hóa đơn, không coi các dòng ghi chú là hóa đơn.
+- Ngân hàng: cột ẩn ở dữ liệu đối soát hoặc kiểm số dư không được dùng để báo khớp. Chỉ rõ ô tiêu đề gốc để hiện lại; mã 0007 và số 270.000đ vẫn giữ kiểu khi xuất ca nhìn thấy đủ nguồn.
+- Chạy `python scripts/qa-vat-before-header.py <dist> <Chromium>` và `python scripts/qa-bank-hidden-columns.py <dist> <Chromium>`. Thêm `--before` để tái hiện kết quả sai trên bản cũ. Không đưa file giả lên web.

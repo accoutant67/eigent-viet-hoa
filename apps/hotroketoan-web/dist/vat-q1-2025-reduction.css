@@ -1,0 +1,8 @@
+body{margin:0;background:#f4f9fb;color:#173952;font:16px/1.5 system-ui,sans-serif}
+main{max-width:50rem;margin:auto;padding:1rem}
+fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.7rem;border:1px solid #b3cbd5;margin:0;padding:.8rem}
+legend{padding:0 .4rem} label{display:block}
+input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;font:inherit;border:1px solid #b3cbd5;padding:.4rem}
+form>label,button{margin-top:.65rem} button{font:inherit;padding:.45rem .8rem;background:#fff;color:#173952;border:1px solid #6bafc7}
+dl{display:grid;grid-template-columns:max-content auto;gap:.25rem .9rem} dd{margin:0}
+h1{line-height:1.2}

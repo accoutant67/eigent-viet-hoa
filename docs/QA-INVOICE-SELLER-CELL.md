@@ -1,0 +1,4 @@
+# Hóa đơn: MST bên bán hiển thị khác giá trị lưu
+On an unchanged Chromium/mobile invoice page, XLSX raw seller MST 1234567890 with display format `0"-001"` rendered 1234567890-001. The row's 550000 VND total was wrongly counted as clear (combined clear 1210000); adding a real parent invoice with the same number caused two false duplicate flags. Both wrong outcomes were checked by reopening the real XLSX report.
+
+Now the report holds the exact physical seller cell, leaves the raw MST and the original amount intact for audit, and doesn't assert a duplicate using the unresolved seller identity. The same 13 digits formatted with the conventional branch hyphen remain accepted. Browser verification reopened seven bordered native XLSX reports; clean sibling is independently 660000 and valid case 1210000. True duplicates still carry TRUNG. Node invoice suite: 26 checks, zero failures. Synthetic only, not deployed.

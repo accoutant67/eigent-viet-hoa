@@ -1,0 +1,9 @@
+.cat-tools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:1rem}
+.cat-tools input,.cat-tools select{width:100%;min-width:0}
+.cat-results{display:grid;gap:.7rem}
+.cat-row{background:#f8fbff;border:1px solid #d6e5f3;border-radius:12px;padding:.8rem 1rem}
+.cat-row h3{margin:.2rem 0;font-size:1.04rem}
+.cat-row p{margin:.35rem 0}
+.cat-row summary{cursor:pointer;color:#174766}
+.cat-row ul{padding-left:1.3em}
+@media(max-width:660px){.cat-tools{grid-template-columns:1fr;gap:.55rem}}

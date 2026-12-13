@@ -1,0 +1,3 @@
+# Excel giữ nguyên mã hàng và mã đối tượng
+07/12/2026. Bản cũ trên trang công khai: danh mục mã hàng Excel lưu số 1 với định dạng 0000 hiển thị 0001, cho trạng thái đã duyệt và xuất mã 1. Không được suy mã qua giá trị hiển thị. Bản vá yêu cầu ô mã/MST khác trống trong cả hai tệp phải là văn bản, nêu đúng tọa độ và chặn xuất; ô mã trống vẫn đề xuất như cũ. Không tự thêm 0, không xác thực MST pháp lý.
+Bản thử 92639194; bản công khai 03b310cd; khôi phục 98cd12de. Chỉ master-data.html và master-data-ui.js khác trong đúng 334 tệp tĩnh. Chromium 390px với 7 ca, mở lại 3 Excel, kiểm nhánh cũ 0001 → 1 và nhánh đúng 0001 → 0001. Kiểm khớp byte trang chính và tài nguyên của phân hệ lân cận. Tệp thử tạo nội bộ; không triển khai demo.

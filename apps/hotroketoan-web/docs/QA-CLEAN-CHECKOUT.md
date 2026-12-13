@@ -1,0 +1,5 @@
+# Kiểm thử web từ bản clone sạch
+Tách bản web khỏi cấu hình ESM của ứng dụng Electron. Ba tệp sinh ra (SheetJS 0.20.3, giấy phép, bảng mã hành chính) bị loại khỏi Git, nhưng cả trang web lẫn các bài thử hiện có vẫn tham chiếu chúng. Thiếu tệp không phải bằng chứng nghiệp vụ sai hoặc đạt.
+1. Dùng một thư mục `dist` chứa ba tệp đã có và đúng dấu kiểm; hoặc chuẩn bị ở một checkout dùng riêng với `bash scripts/vendor-mst-sheetjs.sh` và `bash scripts/vendor-mst-admin.sh`. Các bộ nạp đã ghim phiên bản/dấu kiểm nguồn; trang web không gọi CDN khi đọc hồ sơ.
+2. Từ thư mục `apps/hotroketoan-web`: `bash scripts/qa-reproducible.sh /duong-dan/toi/dist /tmp/skill-qa-moi`. Chọn thư mục báo cáo mới mỗi lượt. Lệnh kiểm dấu kiểm trước, sau đó sao chép mã sang thư mục tạm, không đưa tệp nghiệp vụ vào.
+3. Đọc `tests.tap`, `matrix.log` và `run.log`. Mã thoát 65 nghĩa là chưa chạy kiểm thử do thiếu hoặc khác tệp ghim. Mã 1 là có kiểm thử không đạt. Ma trận 38 chỉ kiểm ánh xạ ca thử, không đánh dấu 38 mục hoàn tất.

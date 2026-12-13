@@ -1,0 +1,7 @@
+# TT133 · Rà biến động lợi nhuận chưa phân phối khi chỉ có bút toán kết chuyển
+
+09/12/2026, bản nháp. Căn cứ [Công báo Thông tư 133/2016/TT-BTC](https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048/15524.htm), PDF Công báo số 1103 + 1104: trang PDF 20 hướng dẫn B01a-DNN [417] là dư Có TK 421 hoặc dư Nợ thể hiện âm; trang PDF 37 hướng dẫn B02-DNN [60] là kết quả sau thuế phát sinh trong năm ([50] − [51]). Một số dư tại ngày báo cáo không tự bằng lợi nhuận cả kỳ.
+
+Bộ rà nội bộ dưới TT133 / B01a-DNN chỉ đối chiếu khi nhập bằng chứng kết chuyển độc lập đã rà, đúng kỳ/đơn vị/chế độ và xác nhận không có biến động khác trong phạm vi: số kỳ sau trừ số kỳ đầu của TK 421 phải bằng lãi (+) hoặc lỗ (−) đã kết chuyển, và B02 [60] cùng cột đối chiếu của B09 phải khớp số đó. Không tự tính bút toán; nếu thiếu bằng chứng tùy chọn thì không coi là 0 hay đánh đồng số lợi nhuận với biến động. Nếu đã đưa bằng chứng nhưng sai kỳ, sai phạm vi, thiếu số hoặc trùng nguồn báo cáo, chặn.
+
+Đối chứng trên sổ giả: đầu kỳ 15, cuối kỳ 22 → tăng 7, nguồn độc lập ghi +7. Hai báo cáo cùng ghi 8 không qua, cuối kỳ 21 cũng không qua dù tổng tài sản và nguồn vốn vẫn cân. Kỳ lỗ -7 cho dư cuối 8; trường hợp không phát sinh cần khai 0 thật. Số nguyên VND so chính xác; kiểm chênh 1 đồng tại ngưỡng vừa vượt khả năng biểu diễn số nguyên an toàn của JavaScript. Tất cả chỉ là bằng chứng nội bộ ở module rà, chưa nối giao diện, không mở Excel/XML pháp định, chưa kiểm HTKK. Ba ca bị bỏ lọt ở bản trước; sau vá chạy 7/7 bộ kiểm trực tiếp.

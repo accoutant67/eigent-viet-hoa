@@ -1,0 +1,4 @@
+# Đơn nghỉ việc: ưu tiên tệp mẫu người dùng
+Khi đã chọn tệp mẫu, tiêu đề “Đơn xin nghỉ việc” trước đây vẫn bật tra Công báo và ẩn trường địa chỉ/người đại diện, dù nút Tạo xuất theo tệp Word riêng. Nay ẩn khối riêng cho đơn nghỉ, không tra nguồn khung dựng sẵn và cho nhập các trường chung để ráp ô đánh dấu. Gỡ tệp thì khôi phục luồng đơn, trường riêng và xác minh nguồn đã ghim. Không coi tệp cung cấp là mẫu pháp định; không thay quy tắc tạo/sao chép, định dạng hay API.
+
+Chromium 390 px: `python scripts/qa-resignation-custom-template.py dist /path/chromium /path/official-pinned.pdf`; thêm `--baseline` để tái hiện lỗi. Dùng tệp kiểm thử Word tự tạo, mở lại bản đã điền và kiểm nội dung địa chỉ/người đại diện nguyên văn. Không có request nguồn khung mặc định lúc có tệp; bỏ chọn tệp mới GET đúng PDF Công báo đã xác minh. Nguồn cũ [18/VBHN-VPQH 12/02/2026](https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-18-vbhn-vpqh-468971.htm) giữ nguyên.

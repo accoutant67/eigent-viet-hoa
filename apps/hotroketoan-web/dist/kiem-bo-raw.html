@@ -1,0 +1,47 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu tệp B01a, Nhật ký chung và sao kê · Skill Kế Toán</title>
+<link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/kiem-bctc.css?v=20261207a">
+<script src="/vat-input.js?v=excel-xml-20261204-r2" defer></script><script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
+<script src="/b03-direct-htkk-xlsx.js?v=ty-gia-20261208" defer></script><script src="/b02-dnn-htkk-xlsx.js?v=20261207a" defer></script><script src="/b01a-htkk-xlsx.js?v=kiem-gia-tri-bdsdt-160-20261209" defer></script><script src="/journal-s03a.js?v=20261207" defer></script><script src="/kiem-bo-raw-core.js?v=b03-luong-ngoai-tk-20261209" defer></script><script src="/kiem-bo-raw-ui.js?v=doi-chieu-tk353-20261209" defer></script></head>
+<body><header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>SOÁT XÉT BCTC</small></div></a><span class="private">◈ Xử lý tại thiết bị</span></header>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">BẢN KIỂM TRA PHẠM VI HẸP</p><h1>Đối chiếu B01a, Nhật ký chung và sao kê</h1><p>Giữ nguyên bố cục B01a và S03a đúng mẫu; chỉ cần chuẩn hóa một workbook căn cứ ngân hàng. Không sửa tài liệu gốc, không gửi dữ liệu lên máy chủ.</p></div></section>
+<section class="workspace htkk-card">
+<h2>Chọn ba Excel .xlsx</h2>
+<p>Chỉ hỗ trợ B01a-DNN giữ bố cục HTKK 5.8.6, S03a-DNN TT133 một sheet/một trang đầy đủ, một năm dương lịch và một tài khoản ngân hàng VND có TK112 chi tiết. Không dùng tổng tiền [110] làm số dư một tài khoản.</p>
+<div class="check-fields">
+<div><label for="raw-b01"><b>1. B01a, giữ sheet 01</b></label><input id="raw-b01" type="file" accept=".xlsx"><label><input type="checkbox" id="raw-with-b03"> Kiểm thêm B03-DNN trực tiếp (sheet 01-2 cùng workbook)</label><label><input type="checkbox" id="raw-with-b02"> Kiểm công thức B02-DNN (sheet 01-1 cùng workbook)</label></div>
+<div><label for="raw-nkc"><b>2. Nhật ký chung S03a</b></label><input id="raw-nkc" type="file" accept=".xlsx"></div>
+<div><label for="raw-evidence"><b>3. Excel căn cứ ngân hàng</b></label><input id="raw-evidence" type="file" accept=".xlsx"><button type="button" class="action alt" id="raw-blank">Tải mẫu Excel căn cứ trống</button></div>
+</div>
+<details><summary>Điền Excel căn cứ ngân hàng thế nào?</summary><ul>
+<li><b>PhamVi:</b> MST, năm dương lịch, VND, mã tài khoản sao kê và mã TK112 chi tiết duy nhất. S03a phải có tên đơn vị và năm, cùng phạm vi với B01a.</li>
+<li><b>SoDu:</b> điền cả đầu/cuối kỳ của sao kê và đầu/cuối kỳ của sổ chi tiết đã kiểm độc lập. Đừng chép số sao kê sang cột sổ để làm khớp.</li>
+<li><b>SaoKe:</b> điền ngày ISO, mã gốc duy nhất, chiều VAO/RA và số VND dương. Giữ mã dưới dạng Văn bản để không mất số 0 đầu.</li>
+<li><b>DoiChieu:</b> mỗi mã sao kê ghép một <em>dòng vật lý</em> Excel của Nhật ký (không phải STT dòng), kèm số chứng từ gốc, căn cứ chứng từ có thể tra lại. Thiếu liên kết thì báo cần rà, không đoán từ số tiền. Chưa hỗ trợ một-nhiều, nhiều-một, đa tài khoản, PDF, XML hoặc Excel sao kê bất kỳ.</li>
+</ul></details>
+<details><summary>Đối chiếu thêm mã dòng tiền B03 (tùy chọn)</summary>
+<p><label><input id="raw-with-class" type="checkbox"> Đọc PhanLoaiB03 trong Excel căn cứ (chọn cùng B03 trực tiếp); tải mẫu trống sau khi bật để thấy cột.</label></p>
+<p>Chỉ so [01] thu bán hàng, [02] chi nhà cung cấp hàng hóa/dịch vụ và [03] chi người lao động từ chứng từ đã rà. Dùng mã gốc dạng văn bản, không đoán từ diễn giải. Khoản không thuộc ba chỉ tiêu ghi NGOAI_PHAM_VI sau khi so chứng từ. Không tự loại chuyển nội bộ khi chưa có hai đầu hoặc suy mã từ tài khoản.</p>
+<p><label><input id="raw-class-full" type="checkbox"> Tôi đã kiểm toàn kỳ: cả ba chỉ tiêu không có phát sinh từ quỹ, tiền đang chuyển, tài khoản khác hay khoản cần phân bổ; nguồn đưa vào bao phủ toàn bộ cả ba chỉ tiêu.</label> Nếu còn dòng NGOAI_PHAM_VI hoặc chưa đủ căn cứ, để trống: chỉ cộng phần đã ghép, không báo khớp hoặc chênh toàn đơn vị.</p></details>
+<details><summary>So chỉ tiêu [61] tỷ giá B03 với sổ (tùy chọn)</summary>
+<p>Bật B03 và tải mẫu căn cứ trống. Trong SoDoiChieuTyGia, khai cùng MST và năm, phạm vi TOAN_BO_TIEN_VA_TUONG_DUONG, số VND có dấu đã rà từ sổ tiền và tương đương tiền đối chiếu TK 413. Điền mã tra nguồn và mã người rà. Không chép số trên B03; một sao kê VND hay đơn vị trình bày VND không đủ để kết luận bằng 0. Có thể nhập một dòng cho mỗi năm dương lịch: năm nay và/hoặc năm trước liền kề, cùng MST. Thiếu năm nào ghi chưa đối chứng năm đó.</p></details>
+<details><summary>So doanh thu và giá vốn B02 với sổ (tùy chọn)</summary>
+<p><label><input id="raw-b02-ledger" type="checkbox"> Tôi có số từ sổ đã khóa và rà độc lập đủ hai năm; đối chiếu thêm B02 (bật Kiểm công thức B02 trước).</label></p>
+<p>Tải mẫu căn cứ trống sau khi bật. Điền SoDoiChieuB02: cùng MST, TT133, VND, mỗi năm đủ [01] doanh thu, [02] giảm trừ thương mại (không gồm thuế gián thu) và [11] giá vốn sau ghi giảm. Có thể thêm [21] doanh thu tài chính thuần theo kết chuyển Nợ TK 515, Có TK 911 đã rà cho cả hai năm; không lấy tổng phát sinh Có TK 515 hoặc tiền lãi thực thu trên B03. Phạm vi đã kiểm chỉ nhận số không âm. Có thể thêm [23] chi phí lãi vay trên sổ chi tiết TK 635 đã rà cho cả hai năm. Không lấy tiền lãi đã trả trên B03 và không cộng lãi đã vốn hóa. Có thể thêm [22] theo số kết chuyển chi phí tài chính Nợ TK 911, Có TK 635 đã rà (không lấy tổng phát sinh Có và không lấy riêng [23]); phạm vi đã kiểm nhận số không âm của cả hai năm. Có thể thêm [24] chi phí quản lý kinh doanh theo bút toán kết chuyển Có TK 642, Nợ TK 911 đã rà; phải có số cho cả hai năm. Có thể thêm [31] thu nhập khác đã rà của cả hai năm: Nợ TK 711/Có TK 911 loại phần thu gộp do thanh lý, nhượng bán TSCĐ; riêng thanh lý, chỉ cộng chênh lệch lãi sau giá trị còn lại và chi phí thanh lý. Không lấy khoản lỗ thanh lý đưa vào [31]. Có thể thêm [32] chi phí khác đã rà cho cả hai năm: Nợ TK 911/Có TK 811 đã loại chi phí gộp từ thanh lý, nhượng bán TSCĐ; riêng thanh lý chỉ cộng khoản lỗ tính bằng giá trị còn lại và chi phí thanh lý trừ khoản thu, ghi số dương. Không đưa lãi thanh lý vào [32]. Có thể thêm [51] chi phí thuế TNDN kế toán theo kết chuyển đã rà của cả hai năm: dương khi Nợ TK 911/Có TK 821, âm khi Nợ TK 821/Có TK 911. Không lấy tiền nộp, thuế còn phải nộp, tờ khai hoặc tự nhân thuế suất. Ghi số 0 nếu sổ xác nhận không phát sinh, kèm mã tra về nguồn và mã người rà. Không chép lại số từ B02. Các mã, năm và MST lưu dạng Văn bản.</p></details>
+<details><summary>So số dư nhà cung cấp TK 331 (tùy chọn)</summary>
+<p><label><input id="raw-with-331" type="checkbox"> Tôi đã rà sổ chi tiết TK 331 toàn đơn vị ở cả hai thời điểm; đối chiếu [132] và [311] riêng.</label></p>
+<p>Bật mục này trước khi tải mẫu Excel căn cứ. Trong SoDoiChieu331, điền một dòng cho mỗi mã nhà cung cấp, cùng MST/kỳ, TT133, VND, TK 331 và mã tra nguồn. Điền rõ số 0 nếu đã kiểm không có số dư ở một bên. Không lấy số dư một tài khoản ngân hàng, số gộp TK 331 hay bù trừ giữa nhà cung cấp.</p></details>
+<details><summary>So số dư khách hàng TK 131 (tùy chọn)</summary>
+<p><label><input id="raw-with-131" type="checkbox"> Tôi đã rà đầy đủ sổ chi tiết TK 131 cả đầu và cuối năm; so [131] phải thu và [312] khách trả trước riêng.</label></p>
+<p>Tải Excel căn cứ sau khi chọn. Điền SoDoiChieu131: một dòng mỗi khách hàng, cùng MST/kỳ, TT133, VND, TK 131, mã tra nguồn và người rà. Số không phát sinh ghi rõ 0. Không dùng số thu ngân hàng, không bù khác khách hàng, không lấy doanh thu nhận trước thay chỉ tiêu [312].</p></details>
+<details><summary>So quỹ khen thưởng, phúc lợi TK 353 (tùy chọn)</summary>
+<p><label><input id="raw-with-353" type="checkbox"> Tôi đã rà tổng dư Có TK 353 toàn đơn vị ở đầu và cuối năm để so riêng [319].</label></p>
+<p>Tải mẫu sau khi bật. Trong SoDoiChieu353, cung cấp đúng một dòng số tổng dư Có từ sổ hoặc bảng cân đối phát sinh đã rà, cùng MST, kỳ, TT133, VND, mã TK 353 và căn cứ. Không lấy mức trích quỹ trong năm, doanh số Có hoặc số sao chép lại từ B01a; số dư không phát sinh ghi rõ 0.</p></details>
+<p><label><input id="raw-confirm" type="checkbox"> Tôi xác nhận ba nguồn đầy đủ trong phạm vi trên, số dư lấy độc lập và khóa ghép đã so theo chứng từ.</label></p>
+<button type="button" id="raw-run" class="action">Chạy đối chiếu</button>
+</section>
+<section class="workspace htkk-card"><h2>Kết quả soát xét</h2><p id="raw-status" role="status">Chưa kiểm.</p><div id="raw-result"></div><p><button type="button" id="raw-save" class="action alt" disabled>Tải Excel soát xét</button></p></section>
+<footer><a href="/kiem-bctc.html">Về luồng kiểm BCTC</a> · Không kết luận toàn bộ BCTC đúng, không hạch toán, ký hay nộp.</footer>
+</main></body></html>

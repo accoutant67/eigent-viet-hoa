@@ -1,0 +1,8 @@
+# Soạn văn bản: chọn nguồn 04/SS-HĐĐT từ tên
+
+Bản ứng viên, 09/12/2026. Không đổi quy tắc hóa đơn, không ký/nộp, không phát hành.
+
+- Đối chứng: [Thông tư 91/2026/TT-BTC](https://vanban.chinhphu.vn/?classid=1&docid=219006&orggroupid=4&pageid=27160), Điều 10 khoản 1 điểm a; Phụ lục III, PDF trang 50 (số trang PDF, không phải số trang in). [PDF gốc](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/91-btc.signed.pdf#page=50), SHA-256 `3986d7970bd3658ce66523d8f8fcfca22c34abffb807e733b459e4729e06aab6`. Đối chiếu tên và bảng 9 cột trên trang mẫu, ngày hiệu lực 01/07/2026.
+- Chỉ riêng tên chính xác “Thông báo hóa đơn điện tử đã lập sai” hoặc mã “04/SS-HĐĐT” thì bắt đầu kiểm tra ngay khi nhập tên. Không yêu cầu chép mã vào ô khác. Với các mô tả có thể thuộc quy trình khác, không tự kết luận về mẫu. Người dùng vẫn xác nhận điều kiện bên bán và điền đúng trường của hóa đơn. Bản Word để rà, không phải tệp nộp điện tử.
+- Chỉ GET một URL PDF công khai đã biết, không gửi tên gõ, mã số thuế, số hóa đơn, file, cookie hay Referer; không tự suy mẫu từ HTML trả về. Dùng CSP hiện hành, kiểm độ dài, SHA-256 và thời gian chờ; không kết xuất khi chưa đối chiếu được. Có thể thử lại bằng nút tạo.
+- Trình duyệt Chromium 390px tái hiện bản cũ không chọn nguồn theo tên. Với PDF gốc tải chính thức và cấp vào route kiểm thử, bản mới chạy từ gõ tên đến tải lại DOCX và mở bằng python-docx: kiểm tên, MST, người ký, 9 cột, số hóa đơn 000045, ngày, phân loại và giải trình. Chặn hóa đơn lập trước 01/07/2026, nhánh điều chỉnh, PDF cùng kích thước nhưng sai một byte; thử lại thành công khi bytes đúng. Kiểm không gửi thông tin riêng ra ngoài. Đây là kiểm thử ứng viên, không phải thử nộp hay xác nhận nguồn trực tiếp trong trình duyệt live.

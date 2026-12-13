@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Lập tờ khai 01/GTGT · Skill Kế Toán</title>
+<link rel="stylesheet" href="/style.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/htkk.css?v=xanh-bien-20261207"><link rel="stylesheet" href="/vat.css?v=xanh-bien-20261207">
+<script src="/mst-vendor/xlsx.full.min.js" defer></script><script src="/xlsx-workflow.js?v=excel-xml-20261204-r2" defer></script>
+<script src="/vat-engine.js?v=invoice-dedup-20261204" defer></script><script src="/vat-template.js?v=gtgt-khung-20261208" defer></script><script src="/lap-to-khai-review-frame.js?v=20261208-khung-noi-bo" defer></script><script src="/lap-to-khai-tt80.js?v=20261208-khung-noi-bo" defer></script>
+</head><body>
+<header><a class="brand no-line" href="/"><span class="mark" aria-hidden="true">▦</span><div><b>Skill Kế Toán</b><small>PHÒNG NGHIỆP VỤ</small></div></a><span class="private">Xử lý trên thiết bị</span></header>
+<main>
+<section class="hero htkk-hero"><div><p class="eyebrow">LUỒNG KÊ KHAI THUẾ</p><h1>Lập tờ khai <em>01/GTGT</em></h1><p>Nhập số, xem số vào đúng chỉ tiêu của khung TT80 ngay bên dưới.</p></div><div class="hero-stats"><b>01/GTGT</b><span>BẢN ĐỐI CHIẾU</span><small>Chưa dùng để nộp hoặc nhập HTKK.</small></div></section>
+<div class="htkk-entry"><div><b>Chỉ mở hai kỳ đã đối chiếu</b><p>Tháng 03/2025 hoặc quý I/2025. Không tự chọn TT89, kỳ khác hoặc khai bổ sung.</p></div><a class="action alt" href="/vat.html">Đối chiếu từ bảng kê hóa đơn</a></div>
+<div class="vat-layout">
+<section class="workspace vat-panel" aria-labelledby="entry"><p class="subtag">BƯỚC 1</p><h2 id="entry">Nhập số từ bảng kê và tờ khai kỳ trước</h2>
+<form id="guided-form" autocomplete="off">
+<div class="vat-fields"><label for="guided-period">Kỳ khai theo tháng hoặc quý
+<select id="guided-period" name="period"><option value="">Chọn kỳ</option><option value="2025-03">Tháng 03/2025</option><option value="2025-Q1">Quý I/2025</option></select></label></div>
+<p class="hint">Nhập số nguyên đồng, không dấu tách. Đổi kỳ sẽ xóa số và xác nhận của kỳ cũ. Ô trống nghĩa là chưa có dữ liệu. Chỉ gõ 0 khi đã xác nhận dòng đó không phát sinh.</p>
+<h3>Số chuyển kỳ và mua vào</h3><div id="guided-buy" class="vat-fields"></div>
+<h3>Bán ra</h3><p class="hint">Lấy doanh thu chưa thuế và tiền thuế thực tế từ từng nhóm. Không nhầm 0% với không chịu thuế.</p><div id="guided-sell" class="vat-fields"></div>
+<div id="guided-annex" hidden><h3>Đối chiếu Phụ lục IV khi có nhóm 8%</h3><div id="guided-annex-fields" class="vat-fields"></div><label class="vat-check"><input type="checkbox" name="reduced"> Tôi đã xác nhận hàng hóa đủ điều kiện giảm thuế và số lấy từ Phụ lục IV của chính kỳ đã chọn.</label></div>
+<label class="vat-check"><input type="checkbox" name="scope"> Đây là tờ khai lần đầu theo phương pháp khấu trừ, có phát sinh mua/bán; không có số điều chỉnh, bàn giao, bù trừ dự án đầu tư hay đề nghị hoàn thuế.</label>
+</form></section>
+<section class="workspace vat-panel" aria-labelledby="preview"><p class="subtag">BƯỚC 2</p><h2 id="preview">Xem số trên khung 01/GTGT TT80</h2>
+<p class="status" id="guided-status" role="status">Chọn kỳ và nhập số để xem bản đối chiếu.</p>
+<div class="vat-table-wrap" tabindex="0"><table class="vat-table"><caption>Các dòng đã đối chiếu theo thứ tự 01/GTGT</caption><thead><tr><th scope="col">Nội dung</th><th scope="col">Giá trị chưa thuế</th><th scope="col">Thuế GTGT</th></tr></thead><tbody id="guided-result"></tbody></table></div>
+<p class="hint">Cộng doanh thu 8% và 10% vào [32], cộng tiền thuế thực tế của hai nhóm vào [33]. Không nhân tất cả [32] với 10%.</p>
+<h3>Tải tờ khai đã điền</h3>
+<p class="hint" id="guided-frame-note">Chọn kỳ để xem cách xuất. File Excel dùng để đối chiếu, chưa dùng để nộp hoặc nhập HTKK.</p>
+<div id="guided-template-label" hidden><label class="drop" for="guided-template"><strong>Chọn file đúng mẫu 01/GTGT TT80 tháng nếu đã có bản được kiểm</strong><input id="guided-template" type="file" accept=".xlsx"></label></div>
+<button class="action" id="guided-export" type="button" disabled>Tải Excel tờ khai 01/GTGT</button>
+<button class="action alt" id="guided-export-review" type="button" disabled>Tải bảng chỉ tiêu nội bộ</button><p class="status" id="guided-export-status" aria-live="polite"></p></section>
+</div>
+<footer><a href="https://congbao.chinhphu.vn/van-ban/thong-tu-so-80-2021-tt-btc-34774.htm">Thông tư 80/2021/TT-BTC</a> · <a href="https://congbao.chinhphu.vn/van-ban/nghi-dinh-so-180-2024-nd-cp-43749.htm">Nghị định 180/2024/NĐ-CP và Phụ lục IV</a> · Dữ liệu không gửi lên máy chủ. Không xuất XML kê khai.</footer>
+</main></body></html>

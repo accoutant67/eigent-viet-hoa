@@ -1,0 +1,6 @@
+# 01/GTGT: web gắn đúng khung, người dùng tải tờ khai đã điền
+
+- Gắn tự động chỉ cho **01/GTGT TT80, mã 842, khung phiên bản 2.8.3, Quý I/2025, tờ khai lần đầu, phương pháp khấu trừ, có phát sinh và không có nghiệp vụ ngoài phạm vi**. [Mẫu gốc tại Công báo – Thông tư 80](https://congbao.chinhphu.vn/tai-ve-van-ban-so-80-2021-tt-btc-34774-37499?format=pdf#page=18).
+- Workbook xuất đối chứng được làm sạch khỏi danh tính và số tiền doanh nghiệp, giữ nguyên khung và công thức, chỉ tải cùng miền không gửi dữ liệu. Xác minh SHA-256 trước khi điền. Không tự thay phiên bản hoặc xuất nhầm tờ khai khi mất asset hay fingerprint sai.
+- Ca đối chứng độc lập (VND): mua 60 triệu, thuế được khấu trừ 6 triệu, doanh thu 10% 100 triệu, thuế bán 10 triệu, số kỳ trước 1 triệu. [36] = 4 triệu, [40] = 3 triệu, [43] = 0. Kiểm lại 13 ô số đầu vào, 10 ô công thức tổng và kỳ Quý I/2025, giữ công thức, màu/kiểu, toàn bộ phụ lục. Không tạo dữ liệu người dùng hay điền danh tính không được cung cấp.
+- Tháng 03/2025 giữ đường kiểm trước đó, chưa gắn tự động. Nhóm 8% cần kiểm Phụ lục IV và chỉ xem trong phạm vi hiện tại; không phát sinh, khai bổ sung, TT89 và XML nhập HTKK chưa mở theo đường này. Không ký, không nộp.

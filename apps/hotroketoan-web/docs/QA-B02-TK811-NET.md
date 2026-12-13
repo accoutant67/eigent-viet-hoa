@@ -1,0 +1,7 @@
+# B02-DNN TT133 [32]: đối chiếu chi phí khác với số từ sổ đã rà
+
+08/12/2026 ICT. [Công báo TT133, trang in 38](https://congbao.chinhphu.vn/tai-ve-van-ban-so-133-2016-tt-btc-21048-15524?format=pdf#page=37): dùng số kết chuyển Nợ 911/Có 811 đã loại phần chi phí thanh lý/nhượng bán TSCĐ ghi gộp; riêng nghiệp vụ đó cộng số lỗ dương khi khoản thu thấp hơn giá trị còn lại cộng chi phí thanh lý. Loại giao dịch nội bộ nếu chế độ báo cáo yêu cầu. Không tự suy số từ sổ gộp, số tiền đã chi, B03 hoặc từ chính B02. Nhận tối đa hai năm đã rà cùng phạm vi, số VND nguyên không âm và tham chiếu. Thiếu một năm không tự lấy 0.
+
+CFO độc lập: năm nay chi phí khác ngoài thanh lý 6 triệu, giá trị còn lại 8 triệu, chi phí thanh lý 2 triệu, thu thanh lý chưa thuế gián thu 7 triệu; lỗ thanh lý 3 triệu, [32] phải là 9 triệu, thu nhập khác không do thanh lý [31]=3 triệu. Năm trước [31]=1 triệu, [32]=4 triệu. Nếu ghi gộp năm nay thành [31]=10 và [32]=16, [40]=-6 triệu và LNST 5 triệu vẫn đúng, toàn bộ 12 phép kiểm công thức vẫn khớp. Khi chỉ chọn [32], Excel báo đúng J33 +7 triệu và dòng nguồn 16; nếu chọn thêm [31], báo thêm J32 +7 triệu, căn cứ [32] ở dòng 18. Không tuyên bố đã rà số [31] nếu không có bằng chứng của nó.
+
+Dùng `tests/qa-b02-515-net-browser.py` trên khung HTKK 5.8.6, Chrome 390px. Mở lại Excel kết quả để so số, ô, nguồn và kiểm hồi quy vắng tùy chọn. Kết quả nội bộ, không phát hành hoặc xác nhận nhập HTKK Windows.
